@@ -311,9 +311,6 @@ verification and approval.
   [MVP security support policy](10-development-workflow.md#supported-versions). Weigh the difficulty
   of upgrading against the cost of maintaining and testing fixes for older releases, including
   possible LTS.
-- **CI job timeouts** — The [initial limits](10-development-workflow.md#ci-job-timeouts) may leave
-  stalled jobs running too long. At M0.8, measure each job across successful runs including setup.
-  Allow for normal variation and present any proposed changes for approval.
 
 - **CI caching** — Reassess the [pnpm store cache](10-development-workflow.md#ci-caching) if
   installations consistently exceed 15 seconds or registry failures recur. Compare representative
@@ -362,10 +359,6 @@ verification and approval.
   [artifact exposure](https://playwright.dev/docs/ci-intro) in public CI. Check who can download
   artifacts and whether reports, traces or screenshots contain credentials, session data or
   sensitive content.
-
-- **Playwright timing** — At M0.8, compare
-  [timeout settings](09-testing.md#playwright-timeouts-and-retries) with measured local and CI
-  performance, including server startup. Investigate slow or flaky tests before proposing changes.
 
 - **Scaling** — For DEF-034 and DEF-035, compare `host.com/api/v1/tasks` and `api.host.com/v1/tasks`
   during deployment planning and before opening external access. Evaluate independent scaling, proxy
