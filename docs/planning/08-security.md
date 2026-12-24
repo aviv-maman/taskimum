@@ -201,7 +201,14 @@ Coordinate authentication limits with
 
 - Use the verified user ID where appropriate for authenticated requests. Give each MCP agent
   connection a separate limit.
-- For anonymous requests, use a [verified client IP](#client-ip-handling).
+- For the private API, set `global: true`, `max: 1_000` and `timeWindow: 60_000` ms. The
+  [default key generator](https://github.com/fastify/fastify-rate-limit#options) groups
+  [client IPs](#client-ip-handling) by IPv4 address or IPv6 `/64` subnet. IPv4-mapped IPv6 addresses
+  share the corresponding IPv4 counter.
+- Count unmatched requests and malformed URLs against the same limit. Exempt only the two
+  [internal health probes](03-architecture.md#health-and-readiness).
+- Reassess this provisional limit against measured traffic. Until the proxy chain is verified,
+  requests from Next.js can share a single counter.
 - Start with in-memory counters for a single Fastify instance. Revisit shared storage before scaling
   out.
 
