@@ -70,6 +70,14 @@ try {
   assert.equal(git("config", "--get", "core.hooksPath").trim(), "custom");
   git("config", "core.hooksPath", ".githooks");
   assert.equal(install().status, 0);
+  // A relative pnpm link from an app can point back into the workspace store.
+  // Check the staged workspace directly, even on machines using absolute junctions.
+  const validator = join(cwd, "scripts/check-env.mts");
+  writeFileSync(
+    validator,
+    readFileSync(validator, "utf8") +
+      '\nif (!existsSync("node_modules/.pnpm")) throw new Error("Missing staged package store");\n',
+  );
   git("add", ".");
   run(["pre-commit"], /switch -c/);
   git("add", "--chmod=+x", ".githooks");

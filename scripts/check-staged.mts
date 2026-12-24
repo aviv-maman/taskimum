@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -56,8 +64,9 @@ try {
   execFileSync("git", ["checkout-index", "--all", `--prefix=${cwd}${sep}`]);
   // Isolate tool discovery from the parent checkout and its ignored scratch directory.
   execFileSync("git", ["init", "--quiet"], { cwd, env });
-  for (const app of ["apps/api", "apps/web"]) {
-    symlinkSync(resolve(app, "node_modules"), join(cwd, app, "node_modules"), "junction");
+  // Keep relative pnpm links into the root store valid in the staged workspace.
+  for (const path of ["node_modules", "apps/api/node_modules", "apps/web/node_modules"]) {
+    symlinkSync(realpathSync.native(path), join(cwd, path), "junction");
   }
   const paths = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=d", "-z"], {
     encoding: "utf8",
