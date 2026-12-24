@@ -233,6 +233,10 @@ automatically during `pnpm install`.
 Use native Git hooks without additional hook dependencies. Keep pre-commit checks fast and
 non-destructive. GitHub Actions remains mandatory.
 
+Track the files in `.githooks/` with mode `100755`. When adding hooks on Windows, use
+[`git add --chmod=+x .githooks`](https://git-scm.com/docs/git-add). CI verifies the committed modes
+with [`git ls-tree`](https://git-scm.com/docs/git-ls-tree) before testing hook behavior.
+
 ### Checkout and merge reminders
 
 Share notification logic between two native Git hooks.
@@ -260,10 +264,17 @@ files.
 
 1. Inspect every remote destination. Reject the entire push if any update targets `refs/heads/main`,
    including force pushes, deletions and pushes from differently named branches.
-2. Run the [environment consistency checks](#environment-checks) for committed templates,
+2. Require the checked-out branch and commit. If any update would send another branch or commit,
+   stop and ask the maintainer to switch first. Allow deletion of other remote branches without
+   running checks for deleted refs.
+3. Check the outgoing commit once in a temporary copy under `.tmp-review/`. Keep staged, unstaged
+   and untracked changes out of it. Use a separate
+   [offline frozen install](https://pnpm.io/cli/install) with install scripts disabled. Remove the
+   copy on success or failure.
+4. Run the [environment consistency checks](#environment-checks) for committed templates,
    configuration and documentation.
-3. Run `pnpm typecheck` across all TypeScript projects.
-4. Run `pnpm test:unit`.
+5. Run `pnpm typecheck` across all TypeScript projects.
+6. Run `pnpm test:unit`.
 
 Keep GitHub branch protection independent of local hooks. Require type checking and unit tests in
 [CI](#ci) and omit both from `pre-commit`.
@@ -567,6 +578,14 @@ the default
 
 ### CI security
 
+Keep
+[GitHub secret scanning and push protection](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning)
+enabled for this public repository. Coverage depends on supported patterns. In `quality`, check
+workflows with [actionlint](https://github.com/rhysd/actionlint) for syntax and expressions and
+[zizmor](https://docs.zizmor.sh/usage/) in offline mode for unsafe permissions and workflow
+practices. Verify release archives by SHA-256 before use. Offline checks do not monitor new
+advisories.
+
 In
 [GitHub Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository),
 select **Require approval for all external contributors** for fork PR workflows. Review workflow and
@@ -585,7 +604,8 @@ every external action to a full commit SHA and include its readable version in a
 third-party actions and review each before use. Automate workflow dependency updates through pull
 requests with manual review.
 
-Dependabot does not alert on SHA-pinned actions. Alongside Renovate, enable
+[Dependabot](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts)
+does not alert on SHA-pinned actions. Alongside Renovate, enable
 [release notifications](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 for each external action's repository. Review the
 [GitHub Advisory Database](https://github.com/advisories) weekly for affected actions. Investigate
@@ -635,7 +655,10 @@ write access. Limit the GitHub App to Taskimum. If free use becomes unavailable 
 pause and review alternatives under the [cost policy](../../AGENTS.md#cost-policy). Keep automatic
 merging disabled and require passing CI and manual review.
 
-Use one `.github/renovate.jsonc` for the entire monorepo. Require configuration validation in CI.
+Use one `.github/renovate.jsonc` for the entire monorepo. Run
+[strict configuration validation](https://docs.renovatebot.com/config-validation/) in CI with the
+digest-pinned `ghcr.io/renovatebot/renovate:45.50.3` image. Mount only the configuration, read-only,
+and disable container networking.
 
 | Setting                                                                                          | Policy                                                                                                                     |
 | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -665,6 +688,9 @@ Use `branchPrefix: "renovate/"` and `semanticCommits: "enabled"`. Apply the
 [commit rules](#commit-messages) to generated subjects and PR titles. Set
 `semanticCommitType: "chore"` for routine updates and `"fix"` for security fixes. Set
 `semanticCommitScope: "deps"` except for GitHub Actions, which use `"ci"`.
+
+Exclude `:semanticPrefixFixDepsChoreOthers` from `config:recommended` using `ignorePresets`.
+Otherwise the preset labels routine runtime updates as fixes.
 
 Set
 [`commitMessageLowerCase: "never"`](https://docs.renovatebot.com/configuration-options/#commitmessagelowercase)

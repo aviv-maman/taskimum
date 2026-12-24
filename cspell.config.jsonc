@@ -16,11 +16,13 @@
   "useGitignore": true,
   "version": "0.2",
   "words": [
+    "actionlint",
     "Astryx",
     "astryxdesign",
     "ASVS",
     "blockquotes",
     "Bowser",
+    "cacheinfo",
     "Collina",
     "conninfo",
     "domutils",
@@ -56,6 +58,7 @@
     "redeployments",
     "regclass",
     "regtype",
+    "renovatebot",
     "reparenting",
     "resends",
     "Restic",
@@ -77,6 +80,7 @@
     "unreviewable",
     "uuidv",
     "WCAG",
+    "zizmor",
     "מערכת",
     "ניהול"
   ]

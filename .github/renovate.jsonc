@@ -1,0 +1,91 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "automerge": false,
+  "branchPrefix": "renovate/",
+  "commitMessageAction": "Update",
+  "commitMessageLowerCase": "never",
+  "extends": ["config:recommended"],
+  "ignorePresets": [":semanticPrefixFixDepsChoreOthers"],
+  "lockFileMaintenance": {
+    "commitMessageAction": "Refresh",
+    "commitMessageTopic": "lock file",
+    "enabled": true,
+    "minimumReleaseAge": null,
+    "schedule": ["* * 1 * *"]
+  },
+  "minimumReleaseAge": "1 day",
+  "packageRules": [
+    {
+      "groupName": "other dependencies",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "groupName": "Next.js",
+      "matchPackageNames": ["next", "@next/**"]
+    },
+    {
+      "groupName": "Playwright",
+      "matchPackageNames": ["@playwright/**", "playwright"]
+    },
+    {
+      "groupName": "TypeScript",
+      "matchPackageNames": ["typescript"]
+    },
+    {
+      "groupName": "Biome",
+      "matchPackageNames": ["@biomejs/**"]
+    },
+    {
+      "groupName": "React",
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"]
+    },
+    {
+      "groupName": "Astryx Design",
+      "matchPackageNames": ["@astryxdesign/**"]
+    },
+    {
+      "groupName": "Fastify",
+      "matchPackageNames": ["fastify", "@fastify/**"]
+    },
+    {
+      "groupName": "Better Auth",
+      "matchPackageNames": ["better-auth", "@better-auth/**"]
+    },
+    {
+      "groupName": "database tooling",
+      "matchPackageNames": [
+        "drizzle-kit",
+        "drizzle-orm",
+        "postgres",
+        "@better-auth/drizzle-adapter"
+      ]
+    },
+    {
+      "allowedVersions": "26.x",
+      "matchPackageNames": ["@types/node"]
+    },
+    {
+      "groupName": "GitHub Actions",
+      "matchManagers": ["github-actions"],
+      "semanticCommitScope": "ci"
+    }
+  ],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "schedule": ["* * * * 1"],
+  "semanticCommitScope": "deps",
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "separateMajorMinor": true,
+  "timezone": "UTC",
+  "vulnerabilityAlerts": {
+    "commitMessageAction": "Fix",
+    "enabled": true,
+    "groupName": null,
+    "minimumReleaseAge": null,
+    "schedule": ["at any time"],
+    "semanticCommitType": "fix",
+    "vulnerabilityFixStrategy": "lowest"
+  }
+}

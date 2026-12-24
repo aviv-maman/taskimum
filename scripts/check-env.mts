@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import {
   apiVariableNames,
@@ -82,8 +83,9 @@ for (const file of [
         : "invalid example settings";
     problems.push(`${template}: ${reason}`);
   }
-  if (existsSync(file)) {
-    const actual = structure(file, readFileSync(file, "utf8"), names);
+  const privateFile = resolve(process.argv[2] ?? ".", file);
+  if (existsSync(privateFile)) {
+    const actual = structure(file, readFileSync(privateFile, "utf8"), names);
     for (let i = 0; i < Math.max(expected.length, actual.length); i++) {
       if (actual[i] !== expected[i])
         problems.push(`${file}:${i + 1}: structure differs from ${template}`);

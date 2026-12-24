@@ -8,7 +8,10 @@
     "api:spec": "pnpm --filter @taskimum/api api:spec",
     "api:types": "pnpm --filter @taskimum/web api:types",
     "build": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web build",
-    "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"CHANGELOG.md\" \"docs/**/*.md\" && cspell --no-progress && pnpm env:check && pnpm api:spec --check && pnpm api:types --check && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
+    "build:ci": "pnpm --filter @taskimum/api exec tsc --noEmit --incremental false && pnpm --filter @taskimum/web build",
+    "check": "pnpm quality && pnpm check:types && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
+    "check:hooks": "node scripts/check-hooks.mts",
+    "check:types": "pnpm api:spec --check && pnpm api:types --check && node scripts/check-boundaries.mts",
     "db:generate": "pnpm --filter @taskimum/api db:generate",
     "db:migrate": "pnpm --filter @taskimum/api db:migrate",
     "db:migrate:test": "pnpm --filter @taskimum/api db:migrate:test",
@@ -17,12 +20,15 @@
     "dev:web": "pnpm --filter @taskimum/web dev",
     "env:check": "node scripts/check-env.mts",
     "format": "biome format --write .",
+    "hooks:install": "node scripts/install-hooks.mts",
     "lint": "biome check .",
+    "quality": "pnpm lint && markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/*.md\" && cspell --no-progress && pnpm env:check",
     "test": "playwright test && pnpm test:e2e",
     "test:api": "playwright test --project=api",
     "test:e2e": "playwright test --config=playwright.e2e.config.ts",
     "test:unit": "playwright test --project=unit",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.playwright.json && pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.playwright.json && pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck",
+    "typecheck:ci": "tsc --incremental false && tsc -p tsconfig.playwright.json --incremental false && pnpm --filter @taskimum/api exec tsc --incremental false && pnpm --filter @taskimum/web exec next typegen && pnpm --filter @taskimum/web exec tsc --incremental false"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

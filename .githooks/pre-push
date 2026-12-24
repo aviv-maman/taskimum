@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+branch=$(git symbolic-ref -q HEAD || :)
+head=$(git rev-parse --verify -q HEAD || :)
+check=false
+other=false
+while read -r local_ref local_oid remote_ref remote_oid; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "Push a feature branch and open a PR instead of updating main." >&2
+    exit 1
+  fi
+  case "$local_oid" in
+    *[!0]*) check=true ;;
+    *) continue ;; # Deleting a remote ref sends no commit.
+  esac
+  case "$local_ref" in
+    refs/heads/*) if [ "$local_ref" != "$branch" ]; then other=true; fi ;;
+  esac
+  # An annotated tag has its own object ID. Compare the commit it points to.
+  commit=$(git rev-parse --verify -q "$local_oid^{commit}") || other=true
+  if [ "$commit" != "$head" ]; then other=true; fi
+done
+if [ "$other" = true ]; then
+  echo "Switch to the branch or commit you want to push first, then retry." >&2
+  exit 1
+fi
+if [ "$check" = true ]; then
+  exec node scripts/check-staged.mts --push "$head"
+fi

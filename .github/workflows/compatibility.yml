@@ -1,0 +1,63 @@
+name: Compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforms to verify
+        type: choice
+        required: true
+        default: Both
+        options: [Windows, ARM64, Both]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.run_id }}"
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  windows:
+    name: Windows
+    if: inputs.platform == 'Windows' || inputs.platform == 'Both'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - &install
+        run: pnpm install --frozen-lockfile
+      - run: pnpm quality
+      - run: pnpm typecheck:ci
+      - run: pnpm check:hooks --committed
+      - run: pnpm test:unit
+      - run: pnpm build:ci
+
+  arm64:
+    name: ARM64
+    if: inputs.platform == 'ARM64' || inputs.platform == 'Both'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm lint
+      - run: pnpm build:ci
+      - run: bash scripts/ci-database.sh startup

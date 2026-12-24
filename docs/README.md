@@ -2,18 +2,24 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.7 testing foundation is under local review.**
+**M0.8 development workflow and CI is awaiting GitHub verification.**
 
 ## Current topic
 
-Review the [Playwright projects](planning/09-testing.md#playwright-projects),
-[test database safeguards](planning/09-testing.md#test-database-safeguards) and
-[browser server isolation](planning/09-testing.md#browser-test-servers).
+Review [local hooks](planning/10-development-workflow.md#local-hooks-and-editor),
+[architecture checks](planning/05-coding-conventions.md#architecture-lint-rules) and
+[CI](planning/10-development-workflow.md#ci). After the first successful PR checks, finish
+[branch protection](planning/10-development-workflow.md#version-control). Run
+[compatibility](planning/10-development-workflow.md#compatibility-workflow) with `Both` once GitHub
+can dispatch the workflow from `main`.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
 Restore [project skills](development/skills.md) separately. Configure
-[branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone.
+[branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone. Follow
+the [hook setup](../CONTRIBUTING.md#git-hooks) and run `pnpm check:hooks`. If VS Code omits
+installed versions on Windows,
+[verify them with pnpm](../CONTRIBUTING.md#missing-installed-versions-in-vs-code-on-windows).
 
 For local API development, [configure PostgreSQL](development/postgresql.md) and start the Windows
 service manually. Run `pnpm env:check` and `pnpm dev:api`. Check
