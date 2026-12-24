@@ -1,0 +1,61 @@
+{
+  "skills": {
+    "diagnosing-bugs": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "handoff": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "d3129d8175cfd80911ffae9c0ee8685688a679dbe5c02428fc2bbce6de8e900d",
+      "ref": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "security-best-practices": {
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "computedHash": "f3a018deca655724357a5576d36026b78f174a97094d42d3ef5f7ff08c9c1f27",
+      "ref": "49f948faa9258a0c61caceaf225e179651397431",
+      "skillPath": "skills/.curated/security-best-practices/SKILL.md",
+      "source": "openai/skills",
+      "sourceType": "github"
+    },
+    "typescript-project-setup": {
+      "commit": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "computedHash": "28bfd845e93f9453bf7a6e165e86169c0bed2a8a93bcbad0cf6b816e5743f3fa",
+      "ref": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "skillPath": "plugins/typescript/skills/typescript-project-setup/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-strict": {
+      "commit": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "computedHash": "5e568717133062bb5fb2329547acc86e8acd3162568f1cfa09aa08f2a19ad3df",
+      "ref": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "skillPath": "plugins/typescript/skills/typescript-strict/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

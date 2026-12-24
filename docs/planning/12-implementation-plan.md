@@ -1,0 +1,141 @@
+# Implementation plan
+
+Follow the [current milestone](../README.md#current-topic). Complete one sub-milestone at a time.
+Define scope, dependencies, tests and acceptance criteria, verify the outcome and update
+documentation before proceeding. Include security and quality throughout. Introduce
+[supporting dependencies](02-technology-stack.md#supporting-dependencies-by-milestone) at their
+assigned milestones.
+
+## Configuration review
+
+Before implementation and again before production deployment, check the following against official
+documentation, applicable free skills and available measurements. Keep provisional values open to
+revision and obtain approval before materially changing them.
+
+- Check [environment variables and validation](04-configuration.md#environment-validation),
+  defaults, TypeScript and Biome compatibility.
+- Review Fastify timeouts, PostgreSQL connection and query limits, CI performance and timeouts,
+  ARM64 compatibility and actual Raspberry Pi capacity. Keep checks that require a running system at
+  their assigned milestones.
+- Verify dependency versions, advisories, licenses and costs. Do not enable paid services or
+  automatic billing without approval.
+
+## Architecture checks before each milestone
+
+Before implementing each relevant milestone, Codex must check the affected tables, columns,
+constraints, indexes, foreign key deletion rules, transactions and rollback against the
+requirements, security rules and test plan. Verify workspace and project isolation, concurrent
+writes and duplicate prevention. Check migrations, inferred database types and generated API types
+with the selected tools. Measure relevant queries with representative data. If a check requires the
+milestone implementation, define the acceptance test before coding and verify it before closing that
+milestone. Flag conflicts before changing agreed decisions.
+
+## UI checks before each milestone
+
+Before implementing each relevant milestone, review available Astryx components, responsive layouts,
+light and dark themes, keyboard and screen-reader interaction, and
+[shared interface states](07-ui-ux.md#shared-interface-states), including permission denial. Check
+official documentation and relevant free skills. Include the applicable cases in acceptance tests.
+
+Complete a [UX review](09-testing.md#ux-reviews) before closing each milestone that changes a
+user-facing workflow.
+
+## M0 — Foundation
+
+At the skills installation stage, complete the
+[full planning review](11-ai-agents.md#development-skills), including security. Follow the
+[milestone skill workflow](11-ai-agents.md#milestone-skill-workflow) throughout implementation.
+
+| Milestone | Name                                       | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0.1      | Preparation and compatibility              | Complete the [implementation readiness review](11-ai-agents.md#implementation-readiness), resolve blockers and obtain user approval of the report before coding                                                                                                                                                                                                                                                                                                                                                                         |
+| M0.2      | Monorepo initialization and common tooling | pnpm workspaces, existing Git state, license, TypeScript, Biome and repository structure                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| M0.3      | Frontend foundation                        | Next.js, React, Astryx, `lucide-react`, plain CSS and next-intl. Verify that [Astryx Icon](07-ui-ux.md#icons) controls the size and color of a Lucide icon.                                                                                                                                                                                                                                                                                                                                                                             |
+| M0.4      | Backend foundation                         | Fastify, Zod, logging, configuration and error handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| M0.5      | Database foundation                        | PostgreSQL, Drizzle, provisional Postgres.js, migrations and schema type inference including the [registration mode enum](03-architecture.md#application-settings) check and [database permission tests](09-testing.md#database-permission-tests)                                                                                                                                                                                                                                                                                       |
+| M0.6      | API contracts and integration              | REST, OpenAPI, Swagger, Hey API and native fetch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| M0.7      | Testing foundation                         | Playwright, Fastify inject, isolated test database and browser smoke tests                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| M0.8      | Development workflow and CI                | Git hooks, GitHub Actions, dependency boundaries, automated checks. Activate and test [Protect main](10-development-workflow.md#version-control). Evaluate automated [action advisory monitoring](10-development-workflow.md#ci-security). Run [compatibility checks](10-development-workflow.md#compatibility-workflow) with `Both`. Verify dependency installation and production builds on Windows and ARM64. Review [job timeouts](10-development-workflow.md#ci-job-timeouts) against measured runtimes, including both platforms. |
+| M0.9      | Foundation review                          | Clean installation, production builds, code review, security review and documentation verification                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+
+Check the existing Git directory before any initialization decision. Creating a GitHub remote is
+separate and remains unauthorized.
+
+Foundation ends with a working web → API → PostgreSQL path, generated contracts, tests, CI and
+[verification checks](09-testing.md). Authentication, product features, MCP and Pi hosting follow
+separately.
+
+### Fastify timeout evaluation
+
+At M0.4 compare idle connections with slow but valid requests. Test whether a handler timeout stops
+downstream work or only ends the response. Report measured results before choosing either
+[timeout](04-configuration.md#fastify-timeouts). Recheck at M0.9 and with long-lived MCP connections
+at M5.
+
+### Declaration checks
+
+Keep `skipLibCheck: false` in both apps. Check each dependency group as it enters the project.
+Include Biome and VS Code in the tooling compatibility review. Investigate alternatives before
+proposing a TypeScript downgrade or weaker checks.
+
+| Milestone | Type-check scope                                                                 |
+| --------- | -------------------------------------------------------------------------------- |
+| M0.3      | Next.js, React, Astryx, `lucide-react` and next-intl                             |
+| M0.4      | Fastify, Zod and plugins                                                         |
+| M0.5      | `drizzle-orm`, `drizzle-kit`, provisional `postgres` and inferred database types |
+| M0.6      | Hey API and generated contracts                                                  |
+| M0.7      | Playwright                                                                       |
+| M0.9      | Mandatory compatibility and type-check performance review for both apps          |
+
+If blocked, investigate immediately. Check duplicate declarations, dependency versions and upstream
+fixes. Measure local and CI costs before proposing a change. Obtain approval before relaxing checks.
+Reassess if upgrades introduce problems.
+
+## Product milestones
+
+Apply the [M3 first-use criteria](01-product-vision.md#m3-first-usable-version) and
+[M9 completion criteria](01-product-vision.md#m9-complete-mvp) when assessing those milestones.
+
+| ID  | Outcome                           | Acceptance focus                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| M1  | Authentication and workspace      | Email OTP, [recovery codes](08-security.md#regular-user-recovery), protected routes, sessions, sign-out and isolated automatic personal workspace. Include [security events](08-security.md#security-events), [scheduled cleanup](08-security.md#scheduled-cleanup) and [personal activity](07-ui-ux.md#personal-security-activity). Verify expired session and verification record cleanup and measure email delivery time.               |
+| M2  | Projects                          | Shell, sidebar, creation, settings and project lifecycle                                                                                                                                                                                                                                                                                                                                                                                   |
+| M3  | Core tasks and first personal use | Create and manage tasks with readable identifiers, rich text, list, search and filters. Meet the [migration and recovery requirements](01-product-vision.md#m3-first-usable-version) before using Taskimum for its own development.                                                                                                                                                                                                        |
+| M4  | Task organization                 | Subtasks, labels, links, dates, relationships, comments, activity and repository references                                                                                                                                                                                                                                                                                                                                                |
+| M5  | MCP integration                   | Before integration, check [SDK advisories](https://github.com/modelcontextprotocol/typescript-sdk/security/advisories), applicable patches, authentication compatibility and [permission boundaries](11-ai-agents.md#runtime-mcp-integration). Connect an external agent, scope access, exercise authorized actions and verify revocation. Review [idempotency keys](deferred-decisions.md#open-planning-questions) for repeated requests. |
+| M6  | Ideas, milestones and documents   | Link planning records, calculate progress and round-trip Markdown                                                                                                                                                                                                                                                                                                                                                                          |
+| M7  | Views and usability               | Overview, [Kanban](07-ui-ux.md#kanban), sorting, search and view preferences                                                                                                                                                                                                                                                                                                                                                               |
+| M8  | Authentication enhancements       | Passkeys, GitHub sign-in with [token safeguards](08-security.md#oauth-token-storage), secure linking, invitation-only registration and account controls                                                                                                                                                                                                                                                                                    |
+| M9  | MVP completion                    | Address real-use issues, review security and documentation and verify end-to-end workflows                                                                                                                                                                                                                                                                                                                                                 |
+
+### Product sub-milestones
+
+Work through each row in order. Apply the acceptance focus above and the
+[detailed tests](09-testing.md#product-coverage) as each capability becomes available.
+
+| Stage | Sequence                                                                                                                                                                                           | Completion check                                                                                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1    | M1.1 Database and Better Auth • M1.2 Email OTP • M1.3 Sessions and recovery • M1.4 Personal workspace • M1.5 Administration and security                                                           | Verify sign-in, recovery, sign-out, workspace isolation, owner controls and cleanup.                                                              |
+| M2    | M2.1 Application shell • M2.2 Project creation • M2.3 Settings • M2.4 Archive and deletion                                                                                                         | Exercise the entire project lifecycle and reject unauthorized access across accounts.                                                             |
+| M3    | M3.1 Database and identifiers • M3.2 Creation and editing • M3.3 Rich text • M3.4 Lists and search • M3.5 Lifecycle and verification                                                               | Meet the [first-use criteria](01-product-vision.md#m3-first-usable-version) and begin tracking Taskimum development in Taskimum.                  |
+| M4    | M4.1 Dates and labels • M4.2 Subtasks and relationships • M4.3 Links and repositories • M4.4 Comments • M4.5 Activity                                                                              | Verify the organization features together, including transaction rollback and conflicting edits.                                                  |
+| M5    | M5.1 Authentication • M5.2 Permissions, project access, revocation and [Connected agents](07-ui-ux.md#connected-agents) • M5.3 Read tools • M5.4 Write tools • M5.5 Comprehensive security testing | Test security at each step. Verify that an external agent can act only within explicit project grants and loses access immediately on revocation. |
+| M6    | M6.1 Ideas • M6.2 Milestones • M6.3 Documents • M6.4 Markdown • M6.5 Integration                                                                                                                   | Verify lifecycle operations, cross-record associations, progress and Markdown round trips.                                                        |
+| M7    | M7.1 Overview • M7.2 Kanban • M7.3 Preferences • M7.4 Responsive design and accessibility                                                                                                          | Perform core workflows on desktop, tablet and mobile and with keyboard navigation.                                                                |
+| M8    | M8.1 Passkeys • M8.2 GitHub sign-in • M8.3 Account linking • M8.4 Invitation-only registration • M8.5 Account controls                                                                             | Verify each sign-in method, recovery, linking and account protections.                                                                            |
+| M9    | M9.1 Real-world feedback • M9.2 Security review • M9.3 Performance • M9.4 Recovery and documentation • M9.5 Release readiness                                                                      | Meet all [MVP criteria](01-product-vision.md#m9-complete-mvp), including at least four weeks of real project use.                                 |
+
+### Sub-milestone completion
+
+Apply the [security verification workflow](08-security.md#security-verification) throughout each
+milestone and before production.
+
+For every sub-milestone, including M0, review the applicable skills and official documentation.
+Verify architecture, configuration and security requirements. Pass relevant automated tests, type
+checking and linting. Check affected UI and accessibility throughout development. Update
+documentation, resolve blocking defects and report remaining risks and deferred work.
+
+Deliver each workflow incrementally. Extend and retest earlier workflows as dependencies arrive. For
+example, verify task deletion at M3, then retest with comments at M4 and milestone and idea
+associations at M6. M7 and M9 consolidate earlier accessibility and security checks. After M9,
+complete the [stable release review](01-product-vision.md#release-stages) before releasing `1.0.0`.

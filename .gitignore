@@ -1,0 +1,26 @@
+node_modules/
+*.tsbuildinfo
+.next/
+.next-e2e/
+coverage/
+test-results/
+playwright-report/
+**/playwright/.auth/
+/apps/api/src/db/migrations/
+
+.env
+.env.*
+!/apps/web/.env.example
+!/apps/api/.env.example
+!/apps/api/.env.migration.example
+!/apps/api/.env.test.example
+!/apps/api/.env.test.migration.example
+
+# Restore these third-party skills from skills-lock.json.
+/.agents/skills/diagnosing-bugs/
+/.agents/skills/handoff/
+/.agents/skills/ponytail-review/
+/.agents/skills/security-best-practices/
+/.agents/skills/typescript-project-setup/
+/.agents/skills/typescript-strict/
+/.agents/skills/writing-for-agents/

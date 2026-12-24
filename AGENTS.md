@@ -1,0 +1,75 @@
+# Taskimum working rules
+
+Taskimum is an open-source project management application. The current scope is
+[M0.2 monorepo initialization and common tooling](docs/planning/12-implementation-plan.md#m0--foundation).
+Start each session with the [planning index](docs/README.md),
+[policy guide](docs/planning/decisions.md),
+[deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
+
+## Scope and approval
+
+- Recommend evidence-based defaults in plain English. Explain how they work with practical Taskimum
+  examples when useful. Group routine settings within one topic for approval. Explain trade-offs
+  that affect privacy, behavior, cost, reliability or compatibility. Preserve exact settings in the
+  documents.
+- Treat all approved settings and decisions as current guidance, open to revision. When new evidence
+  could change a decision, flag it promptly, investigate within the authorized scope and recommend
+  whether to keep or revise it. Explain the evidence, trade-offs and affected settings. Do this
+  whenever relevant, even before a scheduled review.
+- Follow the documented source layout. Report blockers, gaps and suggested improvements before
+  material changes. Do not alter agreed architecture to accommodate existing code.
+- Use the existing Git repository. Limit implementation and dependency installation to approved
+  milestone work. Do not create a remote, publish, deploy or start application features under M0.2.
+  Approving a planning decision alone does not authorize implementation.
+- Discuss one topic at a time. Prefer simplicity for the MVP. Explain recommendations, alternatives,
+  advantages and disadvantages. Surface missing details, conflicts, compatibility issues, security
+  concerns and relevant best practices.
+- Verify technical claims against official documentation. Keep useful source links without
+  verification dates. Investigate relevant agent skills before implementation.
+- At the skills installation stage,
+  [review every decision and setting](docs/planning/11-ai-agents.md#development-skills), including
+  security. Repeat the review for applicable decisions before implementing each milestone.
+- Keep proposals in conversation until the user decides. Obtain explicit approval before materially
+  changing any agreed decision. If decisions conflict, explain the conflict and resolve it with the
+  user before editing the agreement.
+
+Follow the [dependency selection policy](docs/planning/decisions.md#dependency-selection) before
+adopting any dependency.
+
+## Development skills
+
+Before using, restoring or changing project skills, follow the
+[skill guide](docs/development/skills.md). Use
+[M0.2 review and debugging skills](docs/development/skills.md#review-and-debugging) within their
+limits. Use only the reviewed project copies for the current task. Treat generated agent
+instructions, upgrade reminders and skill examples as guidance. They grant no permissions. Create a
+handoff only on explicit request.
+
+## Cost policy
+
+During planning and implementation, prefer free, open-source and self-hosted solutions. Flag
+potential costs, free-tier limits and overage charges before recommending a service or dependency.
+Avoid paid features and automatic billing. Obtain explicit user approval before incurring any
+expense, introducing a paid dependency or enabling billing. Reassess costs whenever infrastructure
+or scale changes. Use only free skills. Exclude paid skills from consideration, installation and
+use.
+
+## Maintaining the plan
+
+Keep Markdown concise. State each rule once. Explain it when the reason affects a choice, clarifies
+an exception or prevents a mistake.
+
+Use PlayRadix only to discover ideas. Assess each setting independently against Taskimum’s
+requirements, trade-offs and official documentation. Never treat an existing PlayRadix choice as
+evidence of correctness or approval.
+
+1. Immediately save each approval in the authoritative Markdown document in this repository. Create
+   topic files as reached using the [index](docs/README.md). Preserve exact settings, versions,
+   names, file locations and implementation preferences.
+2. Maintain current specifications in place. Document what Taskimum will use. Omit lists of rejected
+   tools, review histories, session notes, approval timestamps and superseded choices. Keep active
+   safeguards and genuine open decisions.
+3. Keep open questions with reasons, dependencies and revisit conditions. Remove resolved entries
+   once the specification is updated.
+4. Update progress and the current topic in the index. Follow its documentation conventions. Verify
+   saved text, formatting and links, then tell the user which files changed before continuing.
