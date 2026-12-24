@@ -8,6 +8,7 @@ node_modules/
 coverage/
 test-results/
 playwright-report/
+.tmp-review/
 **/playwright/.auth/
 /apps/api/src/db/migrations/
 

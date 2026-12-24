@@ -8,12 +8,15 @@ minimumReleaseAge: 480
 minimumReleaseAgeStrict: true
 strictDepBuilds: true
 overrides:
+  "@esbuild-kit/core-utils@3.3.2>esbuild": "0.25.12"
   "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
 patchedDependencies:
+  "drizzle-kit@0.31.11": patches/drizzle-kit@0.31.11.patch
   "fastify@5.12.10": patches/fastify@5.12.10.patch
 allowBuilds:
   "@astryxdesign/core": false
   "@astryxdesign/cli": false
   "@parcel/watcher": false
   "@swc/core": false
+  esbuild: false

@@ -5,6 +5,7 @@
     "erasableSyntaxOnly": true,
     "lib": ["es2026"],
     "module": "nodenext",
+    "skipLibCheck": true,
     "target": "es2026",
     "types": ["node"]
   },

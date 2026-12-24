@@ -1,7 +1,7 @@
 # Taskimum working rules
 
 Taskimum is an open-source project management application. The current scope is
-[M0.4 backend foundation](docs/planning/12-implementation-plan.md#m0--foundation). Start each
+[M0.5 database foundation](docs/planning/12-implementation-plan.md#m0--foundation). Start each
 session with the [planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
 [deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
 
