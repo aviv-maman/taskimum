@@ -312,14 +312,13 @@ verification and approval.
   of upgrading against the cost of maintaining and testing fixes for older releases, including
   possible LTS.
 - **CI job timeouts** — The [initial limits](10-development-workflow.md#ci-job-timeouts) may leave
-  stalled jobs running too long. At M0.8, measure each job across successful CI runs, including
-  setup and both cache hits and misses where applicable. Recommend shorter limits wherever possible,
-  allowing for normal variation. Present the measurements and proposed changes for approval.
+  stalled jobs running too long. At M0.8, measure each job across successful runs including setup.
+  Allow for normal variation and present any proposed changes for approval.
 
-- **CI caching** — At M0.8, compare cold and warm runs with uncached installs using the
-  [pnpm store cache](10-development-workflow.md#ci-caching). Revisit Next.js build caching and
-  TypeScript incremental caching if measured savings justify the extra setup and cache isolation
-  requirements.
+- **CI caching** — Reassess the [pnpm store cache](10-development-workflow.md#ci-caching) if
+  installations consistently exceed 15 seconds or registry failures recur. Compare representative
+  runs before adding cache maintenance. Revisit Next.js and TypeScript caches if measured savings
+  justify the setup and isolation requirements.
 
 - **Renovate PR access** — At M0.8, verify that the
   [Renovate app](https://docs.renovatebot.com/security-and-permissions/) can open an update PR under
