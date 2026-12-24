@@ -101,7 +101,7 @@ files. Verify `**/playwright/.auth/` is ignored before saving session state.
 | Merge strategy                                                                                                                                              | Squash merge                                                                        |
 | Merge commits                                                                                                                                               | Disabled                                                                            |
 | Rebase merging                                                                                                                                              | Disabled                                                                            |
-| Delete merged branches                                                                                                                                      | Automatically                                                                       |
+| Delete merged branches                                                                                                                                      | [Automatic cleanup](#merged-branch-cleanup)                                         |
 | Force pushes to `main`                                                                                                                                      | Disabled                                                                            |
 | Required human approvals                                                                                                                                    | `0` initially                                                                       |
 | Automatic PR merging                                                                                                                                        | Disabled initially                                                                  |
@@ -139,6 +139,34 @@ automation is useful.
 
 Use ADRs for material architectural changes when needed. Use the [GNU AGPL](../../LICENSE)
 (`AGPL-3.0-only`).
+
+### Merged branch cleanup
+
+Keep
+[automatic head branch deletion](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches)
+enabled on GitHub. Run `git config --local fetch.prune true` once per clone.
+[Fetch pruning](https://git-scm.com/docs/git-fetch#_pruning) removes stale remote-tracking
+references. Only the clone running the merge command gets automatic local cleanup.
+
+1. After merge approval, fetch `origin`. Verify both branches belong to this repository and the PR
+   targets `main`. Never delete `main`. Require a clean working tree, no other worktree using the
+   source branch and an exact match between its local tip, remote tip and reviewed PR head SHA. Stop
+   and report any mismatch.
+2. From the repository root, use [GitHub CLI](https://cli.github.com/manual/gh_pr_merge) to merge
+   the reviewed commit and remove the branch locally and remotely.
+
+   ```sh
+   gh pr merge <number> --squash --match-head-commit <reviewed-sha> --delete-branch
+   ```
+
+3. Confirm GitHub reports the PR merged. Fetch `origin`, switch to `main`, fast-forward with
+   `git merge --ff-only origin/main` and verify both branch copies are gone.
+
+For merges made elsewhere or incomplete cleanup, confirm the PR merged into this repository’s `main`
+and its squash commit is on `origin/main`. With a clean worktree on `main`, delete only the same
+repository’s local PR branch if it is unused by other worktrees and still points to the exact merged
+PR head SHA. Use [`git branch -D <branch>`](https://git-scm.com/docs/git-branch) when squash history
+prevents normal deletion. A missing upstream alone is insufficient.
 
 ## GitHub issue management
 
