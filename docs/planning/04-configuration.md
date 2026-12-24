@@ -19,12 +19,12 @@ configuration packages or project references initially.
 | File                     | Extends                    | Responsibility                                         |
 | ------------------------ | -------------------------- | ------------------------------------------------------ |
 | `tsconfig.base.json`     | None                       | Shared strictness, compilation and performance options |
-| `tsconfig.json`          | `./tsconfig.base.json`     | Root tooling including `playwright.config.ts`          |
+| `tsconfig.json`          | `./tsconfig.base.json`     | Root scripts and Playwright tooling                    |
 | `apps/web/tsconfig.json` | `../../tsconfig.base.json` | Next.js and browser settings                           |
 | `apps/api/tsconfig.json` | `../../tsconfig.base.json` | Fastify and native Node.js settings                    |
 
 Introduce each consuming config with its first TypeScript input. Check the web app at M0.3, the API
-at M0.4 and root Playwright tooling at M0.7. Empty file scopes fail with TS18003.
+at M0.4 and root scripts at M0.6. Add `playwright.config.ts` to the root scope at M0.7.
 
 Keep module settings, libraries, aliases, plugins and file scopes in the consuming configs. Relative
 paths resolve from the file that declares them.
@@ -41,12 +41,14 @@ resolution. Expand `include` as root tooling is added.
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "module": "nodenext",
     "target": "es2026",
     "lib": ["es2026"],
     "types": ["node"]
   },
-  "include": ["playwright.config.ts"],
+  "include": ["scripts/**/*.mts"],
   "exclude": ["node_modules"]
 }
 ```
@@ -156,7 +158,9 @@ This skips internal checks of all declaration files in that application. Keep ap
 tests strict.
 
 - `apps/web/tsconfig.json` — The next-intl plugin declarations reference Webpack types even with
-  Turbopack. Recheck when upgrading next-intl.
+  Turbopack. Hey API declarations reference unused clients and contain circular type aliases. Keep
+  [generated contract checks](09-testing.md#foundation-acceptance-checks) strict. Recheck when
+  upgrading next-intl, Hey API or TypeScript and at M0.9.
 - `apps/api/tsconfig.json` —
   [Drizzle ORM declarations](https://github.com/drizzle-team/drizzle-orm/issues/5187) fail full
   checking, including the PostgreSQL adapter. Require
@@ -654,6 +658,15 @@ stays within a trusted, isolated network where HTTP is permitted. Allow custom p
 embedded credentials, query strings and fragments. Remove the trailing slash during normalization.
 Keep `/api/v1` in the API routes, separate from the base URL.
 
+Declare `server-only@^0.0.1` in `apps/web/package.json` so Biome can resolve
+[`import "server-only"`](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning).
+Use the marker in private API and runtime configuration modules so Next.js rejects client imports.
+
+Use `apps/web/src/lib/config/env.ts` for runtime access. The web package maps `#env-schema` to
+`./src/lib/config/schema.mts` so the root template check can reuse validation without loading
+runtime settings. Allow production HTTP only on loopback until the deployment review confirms
+another isolated network.
+
 | Area                               | Plan                                             |
 | ---------------------------------- | ------------------------------------------------ |
 | Environment loading                | Native Node.js and Next.js                       |
@@ -694,6 +707,7 @@ minimumReleaseAgeStrict: true
 strictDepBuilds: true
 overrides:
   "@esbuild-kit/core-utils@3.3.2>esbuild": "0.25.12"
+  "@hey-api/json-schema-ref-parser@0.0.0-next-20260930190945>js-yaml": "5.6.1"
   "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
 patchedDependencies:
@@ -709,6 +723,11 @@ allowBuilds:
 
 No blanket build approval or age exemptions. Review native bindings with the scripts denied. Add a
 targeted override only for a verified blocker with explicit approval.
+
+Override only `@hey-api/json-schema-ref-parser@0.0.0-next-20260930190945>js-yaml` at `5.6.1` for the
+[parser advisory](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Require a clean audit,
+TypeScript 7 checks, reproducible types-only generation and a production build. Recheck on upgrades
+and remove the override once the parser resolves a fixed version without it.
 
 For Drizzle Kit's deprecated loader, override only the affected
 [esbuild dependency](https://github.com/advisories/GHSA-67mh-4wv8-2f99). Require passing schema

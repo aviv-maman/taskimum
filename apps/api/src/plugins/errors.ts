@@ -1,6 +1,7 @@
 import { STATUS_CODES } from "node:http";
 import { hasZodFastifySchemaValidationErrors } from "@fastify/type-provider-zod";
 import type { FastifyReply } from "fastify";
+import { z } from "zod";
 
 const codes = new Map([
   [400, "BAD_REQUEST"],
@@ -15,6 +16,17 @@ const codes = new Map([
   [500, "INTERNAL_SERVER_ERROR"],
   [503, "SERVICE_UNAVAILABLE"],
 ]);
+
+export const problem = z
+  .strictObject({
+    code: z.enum([...codes.values(), "VALIDATION_ERROR"]),
+    errors: z.array(z.strictObject({ code: z.string(), field: z.string() })).optional(),
+    requestId: z.uuid(),
+    status: z.int().min(400).max(599),
+    title: z.string(),
+    type: z.literal("about:blank"),
+  })
+  .meta({ id: "Problem" });
 
 export function sendProblem(reply: FastifyReply, status: number, error?: unknown) {
   const errors = hasZodFastifySchemaValidationErrors(error)

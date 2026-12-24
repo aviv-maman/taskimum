@@ -484,14 +484,6 @@ verification and approval.
   [PostgreSQL conventions](05-coding-conventions.md#postgresql). Resolve conflicts before defining
   migrations.
 
-- **Hey API verification** — Before M0.6 adoption resolve the
-  [js-yaml advisory](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). The
-  [parser](https://registry.npmjs.org/@hey-api/json-schema-ref-parser/0.0.0-next-20260930190945) for
-  the current `next` build pins affected `js-yaml@5.3.0`. Verify the resolved graph,
-  [TypeScript compatibility](https://github.com/hey-api/hey-api/issues/4235) and absence of the
-  [affected SDK template](https://github.com/advisories/GHSA-hhx9-57xq-r5rw) in generated output.
-  Obtain approval before any override or channel change.
-
 - **Foundation** — Confirm exact compiler flags, Next.js settings, Fastify plugin options, database
   configuration, environment variable inventory, logging levels, Playwright projects, timeouts,
   retries, hooks and CI workflow. Distinguish defaults from explicit requirements. Validate the

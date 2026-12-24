@@ -234,8 +234,10 @@ before allowing parallel database tests.
   values. Verify scalar and nullability preservation and reject writes at compile time for both
   nullable and required generated columns. Evaluate a narrow final-column correction only after
   reproducing the issue.
-- Generate OpenAPI and Hey API output reproducibly, check for drift and verify actual request and
-  response types. Confirm the output contains no SDK or HTTP client runtime. Check the parser
+- Generate OpenAPI and Hey API output reproducibly and
+  [check for drift](10-development-workflow.md#root-script-names). Compile
+  `apps/web/tests/fixtures/api-types.ts` with the web app to verify request paths, inputs, responses
+  and error codes. Confirm the output contains no SDK or HTTP client runtime. Check the parser
   dependency chain and compatibility with the selected stable compiler.
 
 ### Handler timeout check

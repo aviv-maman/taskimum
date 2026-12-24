@@ -110,15 +110,18 @@ notifications and large background imports and exports.
   environment and MCP inputs.
 - Select compatible stable versions of Drizzle ORM, Drizzle Kit, Postgres.js and the Better Auth
   adapter together under the [dependency policy](decisions.md#dependency-selection).
-- At M0.6 select `@hey-api/openapi-ts@next` for
-  [TypeScript compatibility](https://github.com/hey-api/hey-api/issues/4235). This is an approved
-  exception to stable-first selection. Resolve the tag at adoption and verify the resolved release
-  under the [M0.6 checks](09-testing.md#foundation-acceptance-checks). Keep the shared lockfile and
-  security safeguards.
+- Generate OpenAPI 3.1 offline using
+  [`@fastify/swagger`](https://github.com/fastify/fastify-swagger) `^9.10.0` in API development
+  dependencies. Register it before routes only in the generator.
+- Use `@hey-api/openapi-ts` `^0.0.0-next-20260930190945` in web development dependencies for
+  [TypeScript compatibility](https://github.com/hey-api/hey-api/issues/4235). Recheck the `next`
+  channel exception against stable releases on upgrades. Verify the lockfile and
+  [contract checks](09-testing.md#foundation-acceptance-checks).
 - Use only the
   [`@hey-api/typescript` plugin](https://heyapi.dev/docs/openapi/typescript/plugins/typescript) to
-  generate types. Use native `fetch` without a generated SDK or HTTP client. Check transitive
-  dependencies before adopting any override. Never suppress advisories.
+  generate types. Use native `fetch`. Exclude runtime clients and
+  [SDK templates](https://github.com/advisories/GHSA-hhx9-57xq-r5rw) from output. Follow the
+  [parser override policy](04-configuration.md#workspace-toolchain).
 
 ## Release references
 

@@ -5,18 +5,24 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from "@fastify/type-provider-zod";
-import Fastify from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import manifest from "../../../package.json" with { type: "json" };
 import type { ApiEnv } from "./config/env.ts";
-import { errorStatus, sendProblem } from "./plugins/errors.ts";
+import { errorStatus, problem, sendProblem } from "./plugins/errors.ts";
 import { ApiLogController, logCompletion, loggerOptions } from "./plugins/logging.ts";
 
-export function buildInfo(env: ApiEnv) {
+type AppSettings = Pick<ApiEnv, "GIT_COMMIT_SHA" | "LOG_LEVEL">;
+
+export function buildInfo(env: AppSettings) {
   return { commit: env.GIT_COMMIT_SHA?.slice(0, 12) ?? null, version: manifest.version };
 }
 
-export function buildApp(env: ApiEnv, checkReady?: (signal: AbortSignal) => Promise<void>) {
+export function buildApp(
+  env: AppSettings,
+  checkReady?: (signal: AbortSignal) => Promise<void>,
+  registerSpec?: (app: FastifyInstance) => void,
+) {
   const app = Fastify({
     bodyLimit: 1_048_576,
     connectionTimeout: 60_000,
@@ -60,6 +66,7 @@ export function buildApp(env: ApiEnv, checkReady?: (signal: AbortSignal) => Prom
     );
   });
 
+  registerSpec?.(app);
   app.register(rateLimit, { global: true, max: 1_000, timeWindow: 60_000 });
   app.register(async (instance) => {
     const api = instance.withTypeProvider<ZodTypeProvider>();
@@ -73,13 +80,21 @@ export function buildApp(env: ApiEnv, checkReady?: (signal: AbortSignal) => Prom
       if (request.is404) await limitUnmatched.call(api, request, reply);
     });
     const querystring = z.strictObject({});
-    const probe = {
+    const failures = { 400: problem, 500: problem, 503: problem };
+    const probe = (operationId: string) => ({
       config: { rateLimit: false },
-      schema: { querystring, response: { 200: z.strictObject({ status: z.literal("ok") }) } },
-    };
+      schema: {
+        operationId,
+        querystring,
+        response: {
+          200: z.strictObject({ status: z.literal("ok") }).describe("Healthy"),
+          ...failures,
+        },
+      },
+    });
     const healthy = { status: "ok" } as const;
-    api.get("/health/live", probe, async () => healthy);
-    api.get("/health/ready", probe, async (request, reply) => {
+    api.get("/health/live", probe("getLiveness"), async () => healthy);
+    api.get("/health/ready", probe("getReadiness"), async (request, reply) => {
       try {
         await checkReady?.(request.signal);
       } catch {
@@ -92,15 +107,21 @@ export function buildApp(env: ApiEnv, checkReady?: (signal: AbortSignal) => Prom
       "/version",
       {
         schema: {
+          operationId: "getVersion",
           querystring,
           response: {
-            200: z.strictObject({
-              commit: z
-                .string()
-                .regex(/^[a-f\d]{12}$/i)
-                .nullable(),
-              version: z.string(),
-            }),
+            200: z
+              .strictObject({
+                // OpenAPI patterns omit JavaScript regex flags, so spell out both cases.
+                commit: z
+                  .string()
+                  .regex(/^[a-fA-F0-9]{12}$/)
+                  .nullable(),
+                version: z.string(),
+              })
+              .describe("Build identification"),
+            429: problem,
+            ...failures,
           },
         },
       },
