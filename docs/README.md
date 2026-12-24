@@ -2,15 +2,14 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.8 development workflow and CI is in compatibility verification.**
+**M0.8 development workflow and CI is in final verification.**
 
 ## Current topic
 
-[CI](planning/10-development-workflow.md#ci) and
-[branch protection](planning/10-development-workflow.md#version-control) are active. Verify
-[local hooks](planning/10-development-workflow.md#local-hooks-and-editor) on Windows and run
-[compatibility](planning/10-development-workflow.md#compatibility-workflow) with `Both` on the
-merged commit. Review [Renovate access](planning/deferred-decisions.md#open-planning-questions) and
+[Branch protection](planning/10-development-workflow.md#version-control) requires three PR checks.
+Verify [CI](planning/10-development-workflow.md#ci) and manual
+[compatibility](planning/10-development-workflow.md#compatibility-workflow) without dependency
+caching. Review [Renovate access](planning/deferred-decisions.md#open-planning-questions) and
 measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) on representative PRs.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run

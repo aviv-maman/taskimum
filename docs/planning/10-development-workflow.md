@@ -451,13 +451,12 @@ Name the workflow `CI` and place it in `.github/workflows/ci.yml`. Use these
 | Event               | When to run                                                       |
 | ------------------- | ----------------------------------------------------------------- |
 | `pull_request`      | When a PR targeting `main` opens, reopens or receives new commits |
-| `push`              | Only for `main`, avoiding duplicate runs on feature branches      |
 | `workflow_dispatch` | On manual request                                                 |
 
-Leave scheduled runs disabled initially. Use
+Run automatic CI only on PRs. Skip post-merge and scheduled runs. Use
 [concurrency groups](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)
-scoped to the workflow and PR number. Cancel superseded runs only for the same PR. Give each push
-and manual run a unique group so they remain independent.
+scoped to the workflow and PR number. Cancel superseded runs only for the same PR. Give each manual
+run a unique group.
 
 Keep automatic [Playwright artifact uploads](09-testing.md#playwright-diagnostics-and-reports)
 disabled pending security review. Once cleared, upload only for failed runs and retain artifacts for
@@ -471,7 +470,7 @@ with explicit OS versions. Default to x64. Leave self-hosted runners disabled in
 
 | Runner             | Schedule                                                                      | Coverage                                                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `ubuntu-24.04`     | Every PR targeting `main`, every push to `main` and manual CI runs            | Three parallel checks                                                                                                                |
+| `ubuntu-24.04`     | Every PR targeting `main` and manual CI runs                                  | Three parallel checks                                                                                                                |
 | `windows-2025`     | Before each release and on manual request                                     | Clean dependency installation, TypeScript, Biome and formatting, unit tests, production builds, Git hooks and cross-platform scripts |
 | `ubuntu-24.04-arm` | Manual only, required before ARM64 Raspberry Pi deployment. Skip routine PRs. | Verify dependency installation, native dependencies, production builds and application startup                                       |
 
@@ -504,8 +503,9 @@ manual reruns after temporary infrastructure failures.
 
 ### Main CI jobs
 
-Require three independent Linux jobs. Install once per active job with a frozen lockfile. Keep
-deployment separate. Run the complete suite on pushes to main and manual runs.
+Require three independent Linux jobs. Manual runs execute the full suite. Use them to verify the
+exact release or deployment commit and to investigate suspected infrastructure regressions. Keep
+deployment separate.
 
 - `verify` runs Biome, markdownlint, CSpell, environment checks, peer checks, audits, generated
   contract and boundary checks, TypeScript and unit tests. Run hook regressions, workflow checks and
@@ -550,10 +550,12 @@ duration.
 
 ### CI caching
 
-Initially cache only the pnpm package store through
-[actions/setup-node](https://github.com/actions/setup-node) with `cache: pnpm` and
-`cache-dependency-path: pnpm-lock.yaml`. Always run `pnpm install --frozen-lockfile` in jobs that
-install dependencies, including on cache hits.
+Keep pnpm store caching off in CI and Compatibility. Set `package-manager-cache: false` on
+[actions/setup-node](https://github.com/actions/setup-node) and leave
+[pnpm/action-setup caching](https://github.com/pnpm/action-setup#cache) disabled. Do not run a
+separate cache refresh workflow. Use `pnpm install --frozen-lockfile` once per job that needs
+dependencies. Include restore and save time when
+[reassessing caching](deferred-decisions.md#open-planning-questions).
 
 Do not cache `node_modules`, Next.js build output or
 [Playwright browser binaries](https://playwright.dev/docs/ci#caching-browsers). Disable incremental
