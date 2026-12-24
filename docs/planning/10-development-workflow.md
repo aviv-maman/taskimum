@@ -113,6 +113,7 @@ Confirm a failing check blocks merging.
 within the previous seven days.
 
 Use GitHub Flow, short-lived branches, Conventional Commits, native Git hooks and GitHub Actions.
+Open PRs ready for review by default. Open a draft only when the maintainer explicitly requests it.
 Move personal tracking into Taskimum once usable. Keep checks mandatory even with one maintainer.
 
 Start the application at [SemVer](https://semver.org/#is-v123-a-semantic-version) `0.1.0`. Create
