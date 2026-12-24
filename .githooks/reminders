@@ -1,0 +1,17 @@
+#!/bin/sh
+changed() {
+  git diff --quiet "$1" "$2" -- "$3"
+  [ "$?" = 1 ]
+}
+if changed "$@" pnpm-lock.yaml; then
+  echo "Review dependency changes, then run pnpm install --frozen-lockfile."
+fi
+if changed "$@" skills-lock.json; then
+  echo "Review skills-lock.json and follow the frozen restore guide in docs/development/skills.md."
+fi
+if changed "$@" 'apps/*/.env*.example'; then
+  echo "Environment templates changed. Run pnpm env:check."
+fi
+if changed "$@" apps/api/src/db/schema/; then
+  echo "Review schema and local data. If needed, run pnpm db:push manually on disposable development data."
+fi

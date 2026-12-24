@@ -51,12 +51,14 @@ Define the [Playwright projects](https://playwright.dev/docs/test-projects) in t
 
 | Project         | Coverage                         | Schedule        |
 | --------------- | -------------------------------- | --------------- |
-| `unit`          | Isolated unit tests              | Every CI run    |
-| `api`           | Fastify and database integration | Every CI run    |
-| `chromium`      | Browser end-to-end workflows     | Every CI run    |
+| `unit`          | Isolated unit tests              | Application CI  |
+| `api`           | Fastify and database integration | Integration CI  |
+| `chromium`      | Browser end-to-end workflows     | Browser CI      |
 | `firefox`       | Firefox compatibility            | Before releases |
 | `webkit`        | WebKit compatibility             | Before releases |
 | `mobile-chrome` | Pixel 7 emulation in Chromium    | Before releases |
+
+Follow the [CI change rules](10-development-workflow.md#main-ci-jobs) for each project.
 
 ### Browser test defaults
 

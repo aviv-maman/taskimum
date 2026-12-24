@@ -1,0 +1,5 @@
+#!/bin/sh
+if [ "$3" = 1 ]; then
+  sh .githooks/reminders "$1" "$2" || :
+fi
+exit 0

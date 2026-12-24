@@ -31,8 +31,7 @@ taskimum/
 │   ├── renovate.jsonc
 │   └── workflows/
 │       ├── ci.yml
-│       ├── compatibility.yml
-│       └── pr-title.yml
+│       └── compatibility.yml
 ├── .githooks/
 ├── apps/
 │   ├── api/

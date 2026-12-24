@@ -45,10 +45,6 @@ verification and approval.
 
 ## Open planning questions
 
-- **Automated security checks** — Before M0.8 identify how
-  [secret and workflow checks](08-security.md#security-verification) run under the
-  [CI permissions](10-development-workflow.md#ci-security). Verify coverage and free use before
-  publication.
 - **Deletion versions and activity** — Before M2 define which operations advance project versions,
   then cover label and repository versions at M4. Clarify activity payloads for relationship and
   standalone link changes before M4.
@@ -320,15 +316,10 @@ verification and approval.
   setup and both cache hits and misses where applicable. Recommend shorter limits wherever possible,
   allowing for normal variation. Present the measurements and proposed changes for approval.
 
-- **CI caching** — At M0.8, measure
-  [CI performance with pnpm caching alone](10-development-workflow.md#ci-caching). Revisit Next.js
-  build caching and TypeScript incremental caching if measured savings justify the extra setup and
-  cache isolation requirements.
-
-- **Renovate titles** — At M0.8, check the effective preset and package rules against
-  [Renovate naming](10-development-workflow.md#renovate-naming). Verify type, scope, initial
-  uppercase and the 100-character subject limit for routine updates, groups, security fixes, GitHub
-  Actions and lockfile maintenance.
+- **CI caching** — At M0.8, compare cold and warm runs with uncached installs using the
+  [pnpm store cache](10-development-workflow.md#ci-caching). Revisit Next.js build caching and
+  TypeScript incremental caching if measured savings justify the extra setup and cache isolation
+  requirements.
 
 - **Renovate PR access** — At M0.8, verify that the
   [Renovate app](https://docs.renovatebot.com/security-and-permissions/) can open an update PR under
@@ -342,9 +333,10 @@ verification and approval.
   that [security updates](10-development-workflow.md#security-updates) bypass the weekly schedule
   while pnpm keeps its age check.
 
-- **GitHub Actions vulnerability alerts** — Manual reviews can miss advisories. At M0.8, evaluate
-  free automated alerts for [SHA-pinned actions](10-development-workflow.md#ci-security). Verify
-  coverage and identify gaps before relying on automation.
+- **GitHub Actions vulnerability alerts** — The offline workflow checks cannot run
+  [zizmor's advisory check](https://docs.zizmor.sh/audits/#known-vulnerable-actions). Before
+  enabling an online check, verify coverage for pinned commits and review token access and
+  scheduling. Keep the [manual review](10-development-workflow.md#ci-security) in place.
 
 - **Rebase reminders** — Defer [`post-rewrite`](https://git-scm.com/docs/githooks#_post_rewrite) for
   the MVP. The five planned hooks cover the current workflow. If rebases become frequent or leave
@@ -356,10 +348,6 @@ verification and approval.
   restore template order, comments and spacing. Report obsolete entries without silently deleting
   values. Stop on duplicate keys or ambiguous input. Test value preservation with synthetic
   credentials. Never run synchronization from hooks.
-
-- **Hook performance** — At M0.8, measure
-  [type checking](10-development-workflow.md#local-hooks-and-editor) across the workspace.
-  Reconsider running it before each commit only if the delay is small enough for frequent commits.
 
 - **React component tests** — Revisit [isolated testing](09-testing.md#react-component-testing) when
   a complex component such as the rich-text editor or task creation dialog needs focused coverage
