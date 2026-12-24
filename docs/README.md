@@ -2,26 +2,26 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.4 backend foundation is under local review.**
+**M0.5 database foundation is under local review.**
 
 ## Current topic
 
-Review the [backend foundation](planning/12-implementation-plan.md#m0--foundation), including
-[Fastify settings](planning/04-configuration.md#fastify),
-[rate limiting](planning/08-security.md#rate-limiting), validation,
-[request logging](planning/09-testing.md#request-logging-tests), error handling, health checks,
-shutdown and the [HTTP timeout regression check](planning/09-testing.md#handler-timeout-check). Keep
-database work for M0.5.
+Review [database setup](development/postgresql.md),
+[database dependencies and declaration checks](planning/12-implementation-plan.md#declaration-checks),
+[permissions](planning/09-testing.md#database-permission-tests),
+[migrations](planning/10-development-workflow.md#migration-execution) and
+[connection settings](planning/04-configuration.md#postgresql-connection) on disposable native
+Windows PostgreSQL databases.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
 Restore [project skills](development/skills.md) separately. Configure
 [branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone.
 
-For local API development, copy [the template](../apps/api/.env.example) to `apps/api/.env` if the
-file is missing. Run `pnpm env:check` and `pnpm dev:api`. Check
+For local API development, [configure PostgreSQL](development/postgresql.md) and start the Windows
+service manually. Run `pnpm env:check` and `pnpm dev:api`. Check
 [liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
-Readiness covers the initialized server until M0.5 adds PostgreSQL.
+Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
 
 Run `pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
 build with `pnpm build`. Follow the
@@ -40,7 +40,7 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
 - Complete [UX reviews](planning/09-testing.md#ux-reviews) for milestones that change user
   workflows.
 - Use the [development skill guide](development/skills.md) for manual restore and verification.
-  Verify [Drizzle skill compatibility](planning/11-ai-agents.md#additional-guidance) at M0.5.
+  Recheck [Drizzle skill compatibility](planning/11-ai-agents.md#additional-guidance) on upgrades.
 - Follow the [security verification workflow](planning/08-security.md#security-verification) and
   [security skill instructions](planning/11-ai-agents.md#security-skills).
 - At M1, review the
@@ -76,7 +76,7 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
-- **M0.5** — Verify migration transactions and locking (DEF-036). Review
+- **M0.5** — Verify migration transactions and locking on a reserved session. Review
   [database timeouts](planning/04-configuration.md#postgresql-query-and-transaction-timeouts) and
   [query cancellation](planning/12-implementation-plan.md#fastify-timeout-evaluation).
 - **M0.7** — Verify [browser test server isolation](planning/09-testing.md#browser-test-servers).

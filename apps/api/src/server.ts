@@ -1,9 +1,12 @@
 import { buildApp, buildInfo } from "./app.ts";
 import { EnvironmentError, readEnv } from "./config/env.ts";
+import { createDatabase } from "./db/client.ts";
 
 async function start() {
   const env = readEnv();
-  const app = buildApp(env);
+  const database = createDatabase(env);
+  const app = buildApp(env, database.check);
+  app.addHook("onClose", database.close);
   let closing = false;
   async function shutdown() {
     if (closing) return;
@@ -19,6 +22,8 @@ async function start() {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
   try {
+    await database.initialize();
+    if (closing) return;
     await app.listen({ host: env.HOST, listenTextResolver: () => "API listening", port: env.PORT });
     app.log.info(buildInfo(env), "API started");
   } catch {

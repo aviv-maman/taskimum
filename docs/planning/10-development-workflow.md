@@ -17,6 +17,15 @@ Use native Windows PostgreSQL and Mailpit. No Windows Docker requirement. Keep P
 from daily development. Isolate each project's services, credentials, databases and backups. No
 public exposure by default.
 
+Install [PostgreSQL 19 for Windows](https://www.postgresql.org/download/windows/) manually with the
+server and command-line tools. In Windows Services (`services.msc`), set the PostgreSQL service
+startup type to **Manual**. Stop it after installation if it is running. Start it explicitly before
+development and stop it when finished. Taskimum commands must never start the service.
+
+In the local cluster's `postgresql.conf`, set
+[`listen_addresses = 'localhost'`](https://www.postgresql.org/docs/19/runtime-config-connection.html#GUC-LISTEN-ADDRESSES)
+to accept connections only on loopback. Restart the service after changing this setting.
+
 ## Root script names
 
 Introduce each script only at the milestone that needs it.
@@ -70,6 +79,10 @@ minimize public Git metadata.
   checks only the latest commit’s author email.
 
 Exclude TypeScript caches with `*.tsbuildinfo` in the root `.gitignore`.
+
+Keep temporary review files and disposable database clusters under `.tmp-review/` at the repository
+root or in the app being tested. Git ignores these directories. Remove each review's temporary files
+when finished.
 
 | File                                                  | Commit to Git?                                                                        |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -748,14 +761,18 @@ wherever configurable.
 
 ## Migration execution
 
-Use the
-[Drizzle migrator](https://github.com/drizzle-team/drizzle-orm/blob/main/drizzle-orm/src/postgres-js/migrator.ts)
-on a dedicated PostgreSQL session. Before checking pending migrations, acquire a
+Use
+[Drizzle's migration file reader](https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/migrator.ts)
+and a Taskimum transaction wrapper on one
+[reserved Postgres.js connection](https://github.com/porsager/postgres#reserve). The reservation
+lacks the full client interface required by Drizzle's built-in migrator. Before checking pending
+migrations, acquire a
 [session advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)
 with `pg_try_advisory_lock`. If unavailable, exit immediately with a clear error. Hold the lock
-through commit or rollback and close the session on every exit path.
+through commit or rollback and close the session on every exit path. Never resume on a replacement
+connection after a disconnect. Recheck session identity, lock continuity and rollback on upgrades.
 
-Apply all pending transactional migrations and their migration records in one
+Create the tracking table and apply all pending transactional migrations and their records in one
 [transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). Commit only when
 the entire batch succeeds. Run nontransactional operations separately. Require explicit review and a
 recovery plan for operations that cannot run in a transaction, such as

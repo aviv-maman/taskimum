@@ -6,7 +6,12 @@
     "#modules/*": "./src/modules/*"
   },
   "scripts": {
+    "check:push": "node tests/integration/check-database-push.ts",
     "check:timeout": "node tests/integration/check-handler-timeout.ts",
+    "db:generate": "node src/db/command.ts generate",
+    "db:migrate": "node src/db/command.ts migrate",
+    "db:migrate:test": "node src/db/command.ts migrate-test",
+    "db:push": "node src/db/command.ts push",
     "dev": "node --env-file=.env --watch src/server.ts",
     "env:check": "node src/config/check-env.ts",
     "start": "node src/server.ts",
@@ -15,7 +20,12 @@
   "dependencies": {
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/type-provider-zod": "^1.0.4",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
   }
 }

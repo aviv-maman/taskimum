@@ -1,0 +1,52 @@
+diff --git a/bin.cjs b/bin.cjs
+index c28f3e4732f0d911237dc1eb1bc466cefaa1b976..8438e572493047bb9431ea3e9742e0bafb95f3ec 100644
+--- a/bin.cjs
++++ b/bin.cjs
+@@ -82709,7 +82709,7 @@ var init_push = __esm({
+         { id: (0, import_crypto6.randomUUID)(), prevId: schema6.id, ...serialized },
+         schema6
+       );
+-      try {
++      {
+         if (statements.sqlStatements.length === 0) {
+           (0, import_hanji13.render)(`[${source_default.blue("i")}] No changes detected`);
+         } else {
+@@ -82737,7 +82737,7 @@ var init_push = __esm({
+               const { status, data } = await (0, import_hanji13.render)(
+                 new Select(["No, abort", `Yes, I want to execute all statements`])
+               );
+-              if ((data == null ? void 0 : data.index) === 0) {
++              if (status !== "submitted" || data?.index !== 1) {
+                 (0, import_hanji13.render)(`[${source_default.red("x")}] All changes were aborted`);
+                 process.exit(0);
+               }
+@@ -82759,7 +82759,7 @@ var init_push = __esm({
+                 `Yes, I want to${tablesToRemove.length > 0 ? ` remove ${tablesToRemove.length} ${tablesToRemove.length > 1 ? "tables" : "table"},` : " "}${columnsToRemove.length > 0 ? ` remove ${columnsToRemove.length} ${columnsToRemove.length > 1 ? "columns" : "column"},` : " "}${tablesToTruncate.length > 0 ? ` truncate ${tablesToTruncate.length} ${tablesToTruncate.length > 1 ? "tables" : "table"}` : ""}${matViewsToRemove.length > 0 ? ` remove ${matViewsToRemove.length} ${matViewsToRemove.length > 1 ? "materialized views" : "materialize view"},` : " "}`.replace(/(^,)|(,$)/g, "").replace(/ +(?= )/g, "")
+               ])
+             );
+-            if ((data == null ? void 0 : data.index) === 0) {
++            if (status !== "submitted" || data?.index !== 1) {
+               (0, import_hanji13.render)(`[${source_default.red("x")}] All changes were aborted`);
+               process.exit(0);
+             }
+@@ -82773,8 +82773,6 @@ var init_push = __esm({
+             (0, import_hanji13.render)(`[${source_default.blue("i")}] No changes detected`);
+           }
+         }
+-      } catch (e4) {
+-        console.error(e4);
+       }
+     };
+     sqlitePush = async (schemaPath, verbose, strict, credentials2, tablesFilter, force, casing2) => {
+@@ -92288,6 +92286,11 @@ var push = command2({
+         assertUnreachable(dialect6);
+       }
+     } catch (e4) {
++      if (dialect6 === "postgresql") {
++        const code = /^[0-9A-Z]{5}$/.test(e4?.code) ? " (SQLSTATE " + e4.code + ")" : "";
++        console.error("PostgreSQL push failed" + code);
++        process.exit(1);
++      }
+       console.error(e4);
+     }
+     process.exit(0);

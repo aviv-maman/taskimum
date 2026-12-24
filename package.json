@@ -6,6 +6,10 @@
   "scripts": {
     "build": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web build",
     "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"CHANGELOG.md\" \"docs/**/*.md\" && cspell --no-progress && pnpm env:check && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
+    "db:generate": "pnpm --filter @taskimum/api db:generate",
+    "db:migrate": "pnpm --filter @taskimum/api db:migrate",
+    "db:migrate:test": "pnpm --filter @taskimum/api db:migrate:test",
+    "db:push": "pnpm --filter @taskimum/api db:push",
     "dev:api": "pnpm --filter @taskimum/api dev",
     "dev:web": "pnpm --filter @taskimum/web dev",
     "env:check": "pnpm --filter @taskimum/api env:check",

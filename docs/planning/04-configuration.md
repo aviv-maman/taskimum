@@ -149,12 +149,19 @@ directly. Leave it unset in `apps/web/tsconfig.json` because Next.js transforms 
 
 ### Shared strictness settings
 
-Keep `incremental: true` and `skipLibCheck: false` in `tsconfig.base.json`. The API inherits both.
-Leave `tsBuildInfoFile` unset. Override
-[skipLibCheck](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) to `true` only in
-`apps/web/tsconfig.json` because the next-intl plugin declarations reference Webpack types even with
-Turbopack. This skips internal checks of all frontend declaration files. Application code still uses
-strict types. Recheck this exception when upgrading next-intl.
+Keep `incremental: true` and `skipLibCheck: false` in `tsconfig.base.json`. Leave `tsBuildInfoFile`
+unset. Each application overrides
+[`skipLibCheck`](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) to `true` independently.
+This skips internal checks of all declaration files in that application. Keep application source and
+tests strict.
+
+- `apps/web/tsconfig.json` — The next-intl plugin declarations reference Webpack types even with
+  Turbopack. Recheck when upgrading next-intl.
+- `apps/api/tsconfig.json` —
+  [Drizzle ORM declarations](https://github.com/drizzle-team/drizzle-orm/issues/5187) fail full
+  checking, including the PostgreSQL adapter. Require
+  [database type regression checks](09-testing.md#foundation-acceptance-checks). Recheck on database
+  dependency and TypeScript upgrades and at M0.9.
 
 Follow the [declaration check schedule](12-implementation-plan.md#declaration-checks) during
 Foundation and after dependency upgrades.
@@ -445,8 +452,10 @@ credentials.
   [`postgresql://`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS)
   and accept `postgres://`. Require an explicit database name. Stop startup on a missing or invalid
   URL.
-- Default to `localhost` in development and port `5432`. Allow custom ports and query parameters for
-  supported connection options.
+- Use loopback for development and tests. Default to port `5432` and allow custom ports. Use
+  explicit credentials and database names. Allow `target_session_attrs=read-write` or
+  `target_session_attrs=primary`. Reject duplicate or unsupported parameters and require TLS for
+  remote hosts.
 - Use `taskimum` for development and `taskimum_test` for
   [database tests](09-testing.md#test-database-safeguards).
 
@@ -465,6 +474,10 @@ isolated credentials to each process. Stop if required test configuration is mis
 back to development settings or give tests access to production.
 
 ### PostgreSQL roles
+
+Apply [local connection restrictions](../development/postgresql.md#restrict-local-connections) to
+all four Taskimum roles. Development roles may connect only to `taskimum` and test roles only to
+`taskimum_test`. Preserve access for other roles.
 
 | Process                                        | Role                | Required variable        | Application database privileges                                                 |
 | ---------------------------------------------- | ------------------- | ------------------------ | ------------------------------------------------------------------------------- |
@@ -517,12 +530,14 @@ Fastify startup.
   `5432`. Reject overrides that bypass these checks.
 - Development credentials must have no production access. A local tunnel can point to a remote
   database.
+- Read `.env.migration` once. Give Kit the validated migration variables from the identity check
+  through its child environment. Preserve the session target and application name.
 - Show the environment, database, host, port and proposed SQL without credentials. Require explicit
   confirmation before applying changes. Default to cancel and stop if confirmation is unavailable.
-- Use [Drizzle Kit Push](https://orm.drizzle.team/docs/drizzle-kit-push) with `verbose: true`. Never
-  allow `--force`. At M0.5 verify `strict: true` and dry-run `--explain` support in the selected
-  version. Use them where supported. If Drizzle cannot guarantee confirmation for every change,
-  enforce it in the command wrapper.
+- Use [Drizzle Kit Push](https://orm.drizzle.team/docs/drizzle-kit-push) with `verbose: true` and
+  `strict: true`. Reject extra arguments, including `--force`. Kit `0.31.11` lacks `--explain`.
+  Preview the SQL and cancel to leave the database unchanged. Disable Kit's automatic loading of the
+  API environment file.
 
 ### PostgreSQL encryption
 
@@ -556,12 +571,11 @@ investigating slow queries and connection issues.
 ### PostgreSQL pool
 
 Share one Postgres.js client pool per API process and await `sql.end()` during graceful shutdown.
-Preserve the following requirements when
-[reviewing driver options](deferred-decisions.md#taskimum-deferred-decisions) at M0.5.
+Pass `request.signal` to supported operations, including the readiness query.
 
 The `min` and `queue_timeout` options require
-[Postgres.js 4 or later](https://github.com/porsager/postgres/releases/tag/v4.0.0). Check support
-when selecting the driver at M0.1.
+[Postgres.js 4 or later](https://github.com/porsager/postgres/releases/tag/v4.0.0). A request
+waiting for a new connection can reach either deadline. The two limits overlap.
 
 | Setting                       | Value                                                                                                                                                                                                                                             |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -569,7 +583,7 @@ when selecting the driver at M0.1.
 | `min`                         | `0`                                                                                                                                                                                                                                               |
 | `idle_timeout`                | `10` seconds                                                                                                                                                                                                                                      |
 | `connect_timeout`             | `5` seconds to establish a new connection                                                                                                                                                                                                         |
-| `queue_timeout`               | `5` seconds waiting for an available connection. Verify support at M0.5 and reassess during performance testing.                                                                                                                                  |
+| `queue_timeout`               | `5` seconds waiting for an available connection. Reassess during performance testing.                                                                                                                                                             |
 | Allow process exit while idle | `false`                                                                                                                                                                                                                                           |
 | `max_lifetime`                | Omit to use the [Postgres.js default](https://github.com/porsager/postgres#connection-parameters) of 30–60 minutes, randomized per connection.                                                                                                    |
 | `prepare`                     | Omit to keep [automatic prepared statements](https://github.com/porsager/postgres#prepared-statements) enabled (`true`) for direct PostgreSQL connections. Reassess before adding an external connection pooler or if compatibility issues arise. |
@@ -679,21 +693,35 @@ minimumReleaseAge: 480
 minimumReleaseAgeStrict: true
 strictDepBuilds: true
 overrides:
+  "@esbuild-kit/core-utils@3.3.2>esbuild": "0.25.12"
   "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
 patchedDependencies:
+  "drizzle-kit@0.31.11": patches/drizzle-kit@0.31.11.patch
   "fastify@5.12.10": patches/fastify@5.12.10.patch
 allowBuilds:
   "@astryxdesign/core": false
   "@astryxdesign/cli": false
   "@parcel/watcher": false
   "@swc/core": false
+  esbuild: false
 ```
 
 No blanket build approval or age exemptions. Review native bindings with the scripts denied. Add a
 targeted override only for a verified blocker with explicit approval.
 
-Apply a temporary [pnpm patch](https://pnpm.io/cli/patch) only to `fastify@5.12.10` for
+For Drizzle Kit's deprecated loader, override only the affected
+[esbuild dependency](https://github.com/advisories/GHSA-67mh-4wv8-2f99). Require passing schema
+generation, push, type checks, build and audit. Recheck the loader on upgrades and remove the
+override when the dependency chain is safe without it.
+
+Apply a temporary [pnpm patch](https://pnpm.io/cli/patch) to `drizzle-kit@0.31.11` for PostgreSQL
+push. Both confirmation prompts require a submitted Yes. Escape must cancel. Return a nonzero exit
+code on [push errors](https://github.com/drizzle-team/drizzle-orm/issues/6192). Recheck on upgrades
+and remove the patch when a stable release passes the
+[push regression checks](09-testing.md#development-push-safeguards) without it.
+
+Apply a temporary pnpm patch to `fastify@5.12.10` for
 [Fastify #7348](https://github.com/fastify/fastify/issues/7348). Fully reading a request body must
 leave the [handler timeout](#fastify-timeouts) and cancellation signal active. Review the patch at
 each Fastify upgrade. Remove it when a stable release passes the

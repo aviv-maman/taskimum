@@ -1,0 +1,65 @@
+import { spawnSync } from "node:child_process";
+import { devNull } from "node:os";
+import { fileURLToPath } from "node:url";
+import { EnvironmentError, migrationSettings } from "../config/env.ts";
+import { connectDatabase, verifyIdentity } from "./client.ts";
+import { MigrationError, migrate } from "./migrate.ts";
+
+function runKit(args: string[], settings: NodeJS.ProcessEnv = {}) {
+  const bin = fileURLToPath(new URL("./bin.cjs", import.meta.resolve("drizzle-kit")));
+  // Kit bundles dotenv/config. Keep the running API's .env out of its migration process.
+  const child = spawnSync(process.execPath, [bin, ...args], {
+    env: { ...process.env, ...settings, DOTENV_CONFIG_PATH: devNull, TEST_CONFIG_PATH_PREFIX: "" },
+    stdio: "inherit",
+  });
+  if (child.status !== 0) throw new MigrationError("Drizzle Kit command failed");
+}
+
+async function run() {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "generate") {
+    if (args.length !== 1 || !/^--name=[a-z0-9]+(?:-[a-z0-9]+)*$/.test(args[0] ?? "")) {
+      throw new EnvironmentError(
+        "Supply one migration name, for example --name=add-registration-mode",
+      );
+    }
+    return runKit(["generate", ...args]);
+  }
+  if (args.length || (command !== "push" && command !== "migrate" && command !== "migrate-test")) {
+    throw new EnvironmentError("Invalid database command or unexpected arguments");
+  }
+  if (command === "push" && (!process.stdin.isTTY || !process.stdout.isTTY)) {
+    throw new EnvironmentError("Database push requires interactive confirmation");
+  }
+  const { connection: settings, variables } = migrationSettings(command);
+  const client = connectDatabase(settings, "taskimum-migrations");
+  try {
+    const session = await client.reserve();
+    try {
+      await verifyIdentity(session, settings);
+      if (command !== "push") return await migrate(session, "./src/db/migrations");
+    } finally {
+      session.release();
+    }
+  } finally {
+    await client.end();
+  }
+  process.stdout.write(
+    `Development database ${settings.database} at ${settings.host}:${settings.port}\n`,
+  );
+  // Use the preflight snapshot even if .env.migration changes while Kit starts.
+  runKit(["push"], {
+    ...variables,
+    PGAPPNAME: "taskimum-migrations",
+    PGTARGETSESSIONATTRS: settings.target ?? undefined,
+  });
+}
+
+run().catch((error: unknown) => {
+  const message =
+    error instanceof EnvironmentError || error instanceof MigrationError
+      ? error.message
+      : "Database command failed. Check the environment file, connection, privileges and migration files.";
+  process.stderr.write(`${message}\n`);
+  process.exitCode = 1;
+});

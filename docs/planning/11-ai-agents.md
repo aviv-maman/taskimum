@@ -157,8 +157,9 @@ codes, accessibility, deliverability and reliable sending. Follow the
 
 ### Additional guidance
 
-At M0.5, prioritize the [official Drizzle skill](https://orm.drizzle.team/docs/drizzle-kit-skills).
-Verify that the selected stable Drizzle Kit ships `drizzle` and that the skill meets the
+Drizzle Kit `0.31.11` does not ship the
+[official Drizzle skill](https://orm.drizzle.team/docs/drizzle-kit-skills). Use official
+documentation. On upgrades, verify that stable Kit ships `drizzle` and that it meets the
 [skill lockfile requirements](#skill-lockfile).
 
 Use Supabase PostgreSQL guidance selectively for native PostgreSQL, with Neon and Microsoft as

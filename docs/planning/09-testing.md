@@ -155,14 +155,21 @@ Set `outputDir` to `test-results/`. Configure the HTML reporter with
 
 ## Development push safeguards
 
+Run `pnpm --filter @taskimum/api check:push` after changes to the push command, Drizzle Kit or
+Postgres.js. This separate check requires PostgreSQL 19 binaries. It uses the default Windows
+installation or accepts the binary directory as its argument. It starts a disposable cluster under
+`apps/api/.tmp-review/`, simulates terminal input and checks the resulting schema and data. It
+leaves the Windows service and local databases alone.
+
 Test the [development push rules](04-configuration.md#development-database-push) using isolated
 fixtures. Reject wrong environments, hosts, databases, roles, conflicting overrides and `--force`
 before connecting. Confirm that development credentials cannot access a simulated production
 database.
 
-Verify the preview hides credentials. Test cancellation, missing input and explicit approval for
-both additive and destructive changes. Only approval may apply changes. Verify that a supported dry
-run leaves the schema unchanged.
+Verify the preview hides credentials. Test Escape, default cancellation, missing input and explicit
+approval for both additive and destructive changes. Only approval may apply changes. Check that a
+populated table survives cancellation and that connection and SQL errors return a nonzero exit code.
+Verify that a supported dry run leaves the schema unchanged.
 
 ## Test database safeguards
 
@@ -217,10 +224,12 @@ before allowing parallel database tests.
   migration record may persist. Previously committed migrations must remain intact. Verify that a
   competing run fails immediately, the lock releases after success and failure, and a corrected
   batch can run once.
-- Check that regenerating migrations from the unchanged Drizzle schema produces no new changes.
-  Verify inferred select and insert types against a migrated database, including generated columns.
-  Check driver mappings for UUID, date, timestamp, numeric, bigint, JSONB, enums, nullable fields,
-  defaults and identity columns.
+- Check that regenerating migrations from the unchanged Drizzle schema produces no new changes. In
+  the API type check, compile valid selections and inserts. Require compile-time rejection of
+  invalid enum values, wrong scalar types, missing required fields, writes to generated and
+  identity-always columns and invalid query predicates. Verify inferred select and insert types
+  against a migrated database, including generated columns. Check driver mappings for UUID, date,
+  timestamp, numeric, bigint, JSONB, enums, nullable fields, defaults and identity columns.
 - Check for nested `Generated<GeneratedAlways<T>>` and potentially writable nullable computed
   values. Verify scalar and nullability preservation and reject writes at compile time for both
   nullable and required generated columns. Evaluate a narrow final-column correction only after

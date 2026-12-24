@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { checkServerIdentity } from "node:tls";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import type { ApiEnv } from "../config/env.ts";
+
+type Connection = ApiEnv["connection"];
+
+export function sslOptions({
+  host,
+  tls,
+  caFile,
+}: Connection): false | import("node:tls").ConnectionOptions {
+  if (!tls) return false;
+  return {
+    checkServerIdentity: (_name, certificate) => checkServerIdentity(host, certificate),
+    rejectUnauthorized: true,
+    ...(caFile ? { ca: readFileSync(caFile) } : {}),
+  };
+}
+
+export function connectDatabase(
+  settings: Connection,
+  application: "taskimum-api" | "taskimum-tests" | "taskimum-migrations",
+  max = 1,
+) {
+  const { host, port, username, password, database, target } = settings;
+  const migrating = application === "taskimum-migrations";
+  return postgres({
+    database,
+    host,
+    password,
+    port,
+    username,
+    ...(target ? { target_session_attrs: target } : {}),
+    connect_timeout: 5,
+    connection: {
+      application_name: application,
+      ...(migrating
+        ? {}
+        : {
+            idle_in_transaction_session_timeout: 60_000,
+            lock_timeout: 5_000,
+            statement_timeout: 30_000,
+          }),
+    },
+    idle_timeout: 10,
+    max,
+    min: 0,
+    // PostgreSQL notices may contain SQL or data.
+    onnotice: () => {},
+    queue_timeout: 5,
+    ssl: sslOptions(settings),
+  });
+}
+
+export async function verifyIdentity(
+  sql: postgres.Sql | postgres.ReservedSql,
+  expected: Connection,
+) {
+  const [identity] =
+    await sql`select current_database() as db, current_user as role, current_setting('is_superuser') as elevated`;
+  if (
+    identity?.db !== expected.database ||
+    identity.role !== expected.username ||
+    identity.elevated !== "off"
+  ) {
+    throw new Error("Unexpected PostgreSQL database or privileges");
+  }
+}
+
+export function createDatabase(env: ApiEnv) {
+  const sql = connectDatabase(
+    env.connection,
+    env.NODE_ENV === "test" ? "taskimum-tests" : "taskimum-api",
+    env.DATABASE_POOL_MAX,
+  );
+  return {
+    async check(signal: AbortSignal) {
+      await sql`select 1`.signal(signal);
+    },
+    close: () => sql.end(),
+    db: drizzle({ client: sql }),
+    initialize: () => verifyIdentity(sql, env.connection),
+  };
+}
