@@ -35,6 +35,11 @@ upgrades. Do not grant [pnpm skill permissions](https://pnpm.io/agent-skills), e
 linking or install duplicate copies. If a skill cannot be locked and restored reproducibly, use
 official documentation and report the blocker.
 
+Reserve the `taskimum-` prefix for skills authored in this repository. Use lowercase kebab-case, for
+example `.agents/skills/taskimum-review/SKILL.md`. The
+[skill name](https://agentskills.io/specification) must match its directory. The
+[Git ignore rules](../../.gitignore) exclude other skill directories by default.
+
 | File or directory                       | Commit?                          |
 | --------------------------------------- | -------------------------------- |
 | `AGENTS.md`                             | Yes                              |
