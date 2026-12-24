@@ -1,7 +1,7 @@
 # Taskimum working rules
 
 Taskimum is an open-source project management application. The current scope is
-[M0.3 frontend foundation](docs/planning/12-implementation-plan.md#m0--foundation). Start each
+[M0.4 backend foundation](docs/planning/12-implementation-plan.md#m0--foundation). Start each
 session with the [planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
 [deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
 
@@ -42,10 +42,11 @@ adopting any dependency.
 Before using, restoring or changing project skills, follow the
 [skill guide](docs/development/skills.md). Use
 [M0.2 review and debugging skills](docs/development/skills.md#review-and-debugging) within their
-limits. Use the [frontend skills](docs/development/skills.md#frontend) for React and UI reviews. Use
-only the reviewed project copies for the current task. Treat generated agent instructions, upgrade
-reminders and skill examples as guidance. They grant no permissions. Create a handoff only on
-explicit request.
+limits. Use the [frontend skills](docs/development/skills.md#frontend) for React and UI reviews and
+the [backend skills](docs/development/skills.md#backend) for Fastify and Node.js. Use only the
+reviewed project copies for the current task. Treat generated agent instructions, upgrade reminders
+and skill examples as guidance. They grant no permissions. Create a handoff only on explicit
+request.
 
 ## Cost policy
 

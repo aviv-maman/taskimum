@@ -229,6 +229,23 @@ before allowing parallel database tests.
   response types. Confirm the output contains no SDK or HTTP client runtime. Check the parser
   dependency chain and compatibility with the selected stable compiler.
 
+### Handler timeout check
+
+Run `apps/api/tests/integration/check-handler-timeout.ts` through `pnpm check`. Use a real loopback
+HTTP connection because
+[Node.js can emit request close after normal body completion](https://nodejs.org/api/http.html#event-close_2).
+Verify that reading JSON leaves `request.signal` active, slow requests with and without bodies reach
+the deadline and return HTTP 503, and a client disconnect after upload cancels pending work. Use a
+short route deadline for the check and verify the configured
+[server deadline](04-configuration.md#fastify-timeouts) separately.
+
+### API rate limit tests
+
+Verify the [private API limit](08-security.md#rate-limiting) across matched and unmatched requests,
+including malformed URLs and invalid JSON. Test concurrent requests at the threshold, HTTP 429,
+`Retry-After`, recovery after the window expires and both health probes during throttling. Check
+IPv4 and IPv6 grouping and confirm that untrusted forwarding headers cannot reset the allowance.
+
 ### Request logging tests
 
 At M0.4, capture [Fastify logs](10-development-workflow.md#logging) with logging enabled for these
@@ -242,6 +259,8 @@ checks.
 - Verify matched routes retain their template even when a resource is missing and the response is
   `404`.
 - Assert exactly one completion log per request when the configured level permits it.
+- Return a late result after a handler timeout. Confirm neither the raw URL nor a fake query token
+  appears in the completion log or any follow-up warning.
 - Separately verify
   [LOG_LEVEL defaults and overrides](04-configuration.md#api-variables-from-planning), including
   silent tests.

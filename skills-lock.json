@@ -8,12 +8,28 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "fastify-best-practices": {
+      "commit": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "computedHash": "1e47aea2fa16ccb263e95202224d5d50cf7c782ddffa1fe1be40b98a2bd1e815",
+      "ref": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "skillPath": "skills/fastify/SKILL.md",
+      "source": "mcollina/skills",
+      "sourceType": "github"
+    },
     "handoff": {
       "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "computedHash": "1b0bcb3a4fc86b2fd3ced50146d519ae7a244097b56c9ae5c806e81654fddafb",
       "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "skillPath": "skills/productivity/handoff/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "node": {
+      "commit": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "computedHash": "00efdd7392ec937a8db0a33f5562a74af20e67504002ad18c83996b1726596e6",
+      "ref": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "skillPath": "skills/node/SKILL.md",
+      "source": "mcollina/skills",
       "sourceType": "github"
     },
     "ponytail-review": {

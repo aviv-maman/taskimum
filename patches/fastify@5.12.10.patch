@@ -1,0 +1,38 @@
+diff --git a/lib/reply.js b/lib/reply.js
+index 46873a7096f34ead5b70b5bb04dccb548db49b60..64217df99e561fbe997d888172a1f960afd2f9a9 100644
+--- a/lib/reply.js
++++ b/lib/reply.js
+@@ -141,6 +141,7 @@ Reply.prototype.hijack = function () {
+     this.request[kTimeoutTimer] = null
+     if (this.request[kOnAbort]) {
+       this.request.raw.removeListener('close', this.request[kOnAbort])
++      this.raw.removeListener('close', this.request[kOnAbort])
+       this.request[kOnAbort] = null
+     }
+   }
+@@ -1062,6 +1063,7 @@ function setupResponseListeners (reply) {
+       reply.request[kTimeoutTimer] = null
+       if (reply.request[kOnAbort]) {
+         reply.request.raw.removeListener('close', reply.request[kOnAbort])
++        reply.raw.removeListener('close', reply.request[kOnAbort])
+         reply.request[kOnAbort] = null
+       }
+     }
+diff --git a/lib/route.js b/lib/route.js
+index 92d5edeabe4d1c48bb8bebe08b09fe53f9609d89..575f698755671da262a6bf323b71c13cda324ee1 100644
+--- a/lib/route.js
++++ b/lib/route.js
+@@ -604,9 +604,12 @@ function buildRouting (options) {
++      // On HTTP/1, a fully consumed upload closes the request while the response is still pending.
++      const abortSource = req.httpVersionMajor === 1 ? res : req
+       const onAbort = () => {
++        if (abortSource === res && res.writableFinished) return
+         if (!ac.signal.aborted) {
+           ac.abort()
+         }
+         clearTimeout(request[kTimeoutTimer])
+       }
+-      req.on('close', onAbort)
++      abortSource.on('close', onAbort)
+       request[kOnAbort] = onAbort
+     }

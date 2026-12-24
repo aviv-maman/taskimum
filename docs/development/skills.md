@@ -37,6 +37,18 @@ updates.
 | [vercel-composition-patterns](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/composition-patterns) | Review component APIs and shared React state.        | Prefer existing Astryx components. Avoid speculative abstractions.           |
 | [web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines)      | Check interaction, layout and accessibility.         | Use the bundled guidelines offline. Verify with keyboard and browser checks. |
 
+## Backend
+
+From M0.4, use these MIT-licensed skills for backend review. Treat their code and commands as
+examples. Follow Taskimum's dependency policy, loopback binding and logging restrictions.
+
+- [fastify-best-practices](https://github.com/mcollina/skills/tree/80b0da77af6efaed18e8741d9905cac5b95ead08/skills/fastify)
+  covers Fastify routes, plugins, hooks, serialization and testing. Use Zod for configuration and
+  request validation.
+- [node](https://github.com/mcollina/skills/tree/80b0da77af6efaed18e8741d9905cac5b95ead08/skills/node)
+  covers native TypeScript, cancellation and shutdown. Use the project's Node.js version and
+  built-in signal handling. Skip external profiling tools and global installs.
+
 ## Manual installation and verification
 
 1. Before adding or restoring third-party skills, check their names against the

@@ -348,7 +348,7 @@ shutdown. See [Fastify server options](https://fastify.dev/docs/latest/Reference
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Development environment                                                                                                                                                                           | `HOST=127.0.0.1`, `PORT=8000`                                                                                                                                                                                                                                                                                       |
 | `logger`                                                                                                                                                                                          | Built-in Pino enabled. Use [LOG_LEVEL](#api-variables-from-planning).                                                                                                                                                                                                                                               |
-| [`logController`](https://fastify.dev/docs/latest/Reference/Server/#logcontroller)                                                                                                                | Use `new LogController({ disableRequestLogging: true, requestIdLogLabel: "requestId" })`. Replace automatic request logs with [custom request logging](10-development-workflow.md#logging).                                                                                                                         |
+| [`logController`](https://fastify.dev/docs/latest/Reference/Server/#logcontroller)                                                                                                                | Use `ApiLogController` extending `LogController` with `disableRequestLogging: true` and `requestIdLogLabel: "requestId"`. Use fixed messages for unsafe diagnostics and [custom request logging](10-development-workflow.md#logging).                                                                               |
 | `bodyLimit`                                                                                                                                                                                       | 1 MiB (1,048,576 bytes). Increase only for justified routes                                                                                                                                                                                                                                                         |
 | `trustProxy`                                                                                                                                                                                      | `false`                                                                                                                                                                                                                                                                                                             |
 | `requestIdHeader`                                                                                                                                                                                 | `false` so the server generates request IDs                                                                                                                                                                                                                                                                         |
@@ -382,11 +382,16 @@ options below.
 | `keepAliveTimeout` | `72_000` ms | Wait for another request after a response |
 | `pluginTimeout`    | `10_000` ms | Bound plugin initialization               |
 
-Both `connectionTimeout` and `handlerTimeout` are
-[undecided](deferred-decisions.md#deferred-decisions). Evaluate them at M0.4. Reassess all timeouts
-during the security and skills review, MCP integration, performance testing and Raspberry Pi
-deployment. Flag new evidence about stalled requests, cancellation or legitimate slow operations as
-soon as it emerges.
+Set [handlerTimeout](https://fastify.dev/docs/latest/Reference/Server/#handlertimeout) to `45_000`
+ms for ordinary routes. This covers the full route lifecycle, including body receipt. Pass
+`request.signal` to cancellable work. Set independent deadlines for external service calls and apply
+the [database timeouts](#postgresql-query-and-transaction-timeouts). A timeout response cannot undo
+a committed write. Follow the
+[duplicate submission rules](03-architecture.md#duplicate-submissions).
+
+Set [connectionTimeout](https://fastify.dev/docs/latest/Reference/Server/#connectiontimeout) to
+`60_000` ms so a quiet socket normally outlasts the handler deadline. Reassess during the foundation
+review, MCP integration, performance testing and Raspberry Pi deployment.
 
 ## Local defaults
 
@@ -415,7 +420,8 @@ Ports are configurable. Use separate per-app environment files with committed pl
 
 | Variable                                                          | Purpose                                                                                                                                                                                                                                                                                               |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST`                                                            | Server listening address                                                                                                                                                                                                                                                                              |
+| `NODE_ENV`                                                        | Use `development` (default), `test` or `production`. Set `production` explicitly in deployment.                                                                                                                                                                                                       |
+| `HOST`                                                            | Bind to `127.0.0.1` in development and tests. Production may specify a different IP on a private network.                                                                                                                                                                                             |
 | `PORT`                                                            | Server port                                                                                                                                                                                                                                                                                           |
 | `GIT_COMMIT_SHA`                                                  | Full commit SHA supplied by the build or deployment pipeline for [build identification](03-architecture.md#build-identification). Optional. No runtime Git dependency.                                                                                                                                |
 | [`DATABASE_URL`](#postgresql-connection)                          | Required server-only PostgreSQL connection URL                                                                                                                                                                                                                                                        |
@@ -675,6 +681,8 @@ strictDepBuilds: true
 overrides:
   "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
+patchedDependencies:
+  "fastify@5.12.10": patches/fastify@5.12.10.patch
 allowBuilds:
   "@astryxdesign/core": false
   "@astryxdesign/cli": false
@@ -684,6 +692,12 @@ allowBuilds:
 
 No blanket build approval or age exemptions. Review native bindings with the scripts denied. Add a
 targeted override only for a verified blocker with explicit approval.
+
+Apply a temporary [pnpm patch](https://pnpm.io/cli/patch) only to `fastify@5.12.10` for
+[Fastify #7348](https://github.com/fastify/fastify/issues/7348). Fully reading a request body must
+leave the [handler timeout](#fastify-timeouts) and cancellation signal active. Review the patch at
+each Fastify upgrade. Remove it when a stable release passes the
+[HTTP regression check](09-testing.md#handler-timeout-check) without it.
 
 For the Astryx CLI, override only the affected parser's
 [domutils dependency](https://github.com/advisories/GHSA-42h4-gpjh-8xhf). Require passing CLI,

@@ -67,10 +67,10 @@ separately.
 
 ### Fastify timeout evaluation
 
-At M0.4 compare idle connections with slow but valid requests. Test whether a handler timeout stops
-downstream work or only ends the response. Report measured results before choosing either
-[timeout](04-configuration.md#fastify-timeouts). Recheck at M0.9 and with long-lived MCP connections
-at M5.
+Verify [Fastify timeouts](04-configuration.md#fastify-timeouts) against idle sockets and slow but
+valid requests. Check both the response and cancellation of downstream work. At M0.5, test whether
+the database driver cancels an active query and verify the independent PostgreSQL limits. Recheck at
+M0.9 and with long-lived MCP connections at M5.
 
 ### Declaration checks
 

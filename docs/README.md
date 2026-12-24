@@ -2,24 +2,29 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.3 frontend foundation is under review.**
+**M0.4 backend foundation is under local review.**
 
 ## Current topic
 
-Review the frontend foundation,
-[translation argument checks](planning/04-configuration.md#internationalization) and
-[Biome sorting settings](planning/05-coding-conventions.md#sorting-actions). Verify that explicit
-saves preserve TypeScript interface member order and CSS declaration order.
+Review the [backend foundation](planning/12-implementation-plan.md#m0--foundation), including
+[Fastify settings](planning/04-configuration.md#fastify),
+[rate limiting](planning/08-security.md#rate-limiting), validation,
+[request logging](planning/09-testing.md#request-logging-tests), error handling, health checks,
+shutdown and the [HTTP timeout regression check](planning/09-testing.md#handler-timeout-check). Keep
+database work for M0.5.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
 Restore [project skills](development/skills.md) separately. Configure
 [branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone.
 
-For [M0.3](planning/12-implementation-plan.md#m0--foundation), use the
-[local security checks](planning/11-ai-agents.md#security-skills). Run `pnpm dev:web` and open
-[Taskimum locally](http://taskimum.localhost:3000). Verify a production build with `pnpm build`.
-Keep M0.4 pending review. Follow the
+For local API development, copy [the template](../apps/api/.env.example) to `apps/api/.env` if the
+file is missing. Run `pnpm env:check` and `pnpm dev:api`. Check
+[liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
+Readiness covers the initialized server until M0.5 adds PostgreSQL.
+
+Run `pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
+build with `pnpm build`. Follow the
 [skill schedule](planning/11-ai-agents.md#milestone-skill-workflow) and
 [dependency policy](planning/decisions.md#dependency-selection). Verify
 [M3 first-use requirements](planning/01-product-vision.md#m3-first-usable-version) before storing
@@ -71,12 +76,9 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
-- **M0.3** — Recheck [sorting on save](planning/05-coding-conventions.md#sorting-actions) and
-  [Next.js exports](planning/05-coding-conventions.md#react-component-exports).
-- **M0.4** — Revisit
-  [Fastify timeouts](planning/12-implementation-plan.md#fastify-timeout-evaluation).
 - **M0.5** — Verify migration transactions and locking (DEF-036). Review
-  [database timeouts](planning/04-configuration.md#postgresql-query-and-transaction-timeouts).
+  [database timeouts](planning/04-configuration.md#postgresql-query-and-transaction-timeouts) and
+  [query cancellation](planning/12-implementation-plan.md#fastify-timeout-evaluation).
 - **M0.7** — Verify [browser test server isolation](planning/09-testing.md#browser-test-servers).
 - **M0.8** — Verify [Renovate PR access](planning/deferred-decisions.md#open-planning-questions).
   Run both platforms and reassess [CI timeouts](planning/10-development-workflow.md#ci-job-timeouts)
