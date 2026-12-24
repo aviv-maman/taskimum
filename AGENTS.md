@@ -21,6 +21,8 @@ Start each session with the [planning index](docs/README.md),
 - Use the existing Git repository. Limit implementation and dependency installation to approved
   milestone work. Do not create a remote, publish, deploy or start application features under M0.2.
   Approving a planning decision alone does not authorize implementation.
+- For each approved PR merge or cleanup after a merge, follow the
+  [branch cleanup workflow](docs/planning/10-development-workflow.md#merged-branch-cleanup).
 - Discuss one topic at a time. Prefer simplicity for the MVP. Explain recommendations, alternatives,
   advantages and disadvantages. Surface missing details, conflicts, compatibility issues, security
   concerns and relevant best practices.

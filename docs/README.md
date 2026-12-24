@@ -2,13 +2,14 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.1 approved. M0.2 local tooling is in place. M0.3 has not started.**
+**M0.1 approved. M0.2 tooling is on `main`. M0.3 has not started.**
 
 ## Current topic
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
-Restore [project skills](development/skills.md) separately.
+Restore [project skills](development/skills.md) separately. Configure
+[branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone.
 
 Before [M0.3](planning/12-implementation-plan.md#m0--foundation), confirm no additional cost for the
 [security scans](planning/11-ai-agents.md#security-skills) and complete any outstanding review.
