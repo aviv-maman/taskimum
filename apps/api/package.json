@@ -6,6 +6,7 @@
     "#modules/*": "./src/modules/*"
   },
   "scripts": {
+    "api:spec": "node src/openapi.ts",
     "check:push": "node tests/integration/check-database-push.ts",
     "check:timeout": "node tests/integration/check-handler-timeout.ts",
     "db:generate": "node src/db/command.ts generate",
@@ -13,7 +14,6 @@
     "db:migrate:test": "node src/db/command.ts migrate-test",
     "db:push": "node src/db/command.ts push",
     "dev": "node --env-file=.env --watch src/server.ts",
-    "env:check": "node src/config/check-env.ts",
     "start": "node src/server.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -26,6 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fastify/swagger": "^9.10.0",
     "drizzle-kit": "^0.31.11"
   }
 }

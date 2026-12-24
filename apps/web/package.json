@@ -1,7 +1,11 @@
 {
   "name": "@taskimum/web",
   "private": true,
+  "imports": {
+    "#env-schema": "./src/lib/config/schema.mts"
+  },
   "scripts": {
+    "api:types": "node openapi.mts",
     "build": "next build",
     "dev": "next dev --hostname 127.0.0.1",
     "start": "next start --hostname 127.0.0.1",
@@ -15,10 +19,13 @@
     "next": "^16.5.3",
     "next-intl": "^4.17.5",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@astryxdesign/cli": "^0.7.34",
+    "@hey-api/openapi-ts": "^0.0.0-next-20260930190945",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0"
   }

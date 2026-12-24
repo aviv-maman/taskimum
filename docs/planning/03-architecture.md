@@ -41,6 +41,8 @@ taskimum/
 │   ├── planning/
 │   └── development/
 │       └── skills.md
+├── scripts/
+│   └── check-env.mts
 ├── .gitignore
 ├── AGENTS.md
 ├── biome.json
@@ -69,11 +71,16 @@ apps/web/
 │   ├── components/
 │   ├── features/
 │   ├── i18n/
+│   ├── instrumentation.ts
 │   ├── lib/
-│   │   └── api/
-│   │       ├── generated/
-│   │       ├── client.ts
-│   │       └── errors.ts
+│   │   ├── api/
+│   │   │   ├── generated/
+│   │   │   ├── client.ts
+│   │   │   ├── errors.ts
+│   │   │   └── readiness.ts
+│   │   └── config/
+│   │       ├── env.ts
+│   │       └── schema.mts
 │   ├── messages/
 │   │   └── en.json
 │   └── styles/
@@ -82,6 +89,7 @@ apps/web/
 │   └── fixtures/
 ├── .env.example
 ├── next.config.ts
+├── openapi.mts
 ├── package.json
 └── tsconfig.json
 ```
@@ -105,7 +113,7 @@ components. Default to Server Components. Keep interactive boundaries small.
 | Navigation state        | URL                                                                                                                                               |
 | Persistent preferences  | PostgreSQL for [saved project views](#view-preferences). Cookies, browser storage or PostgreSQL for other preferences.                            |
 | External changes        | Manual refresh initially. Review automatic refresh and client caching at M5 and M7.                                                               |
-| Additional dependencies | None initially                                                                                                                                    |
+| Server-only import rule | Mark private API and environment modules with [`server-only`](04-configuration.md#web-variables-from-planning).                                   |
 
 ### Backend
 
@@ -121,6 +129,7 @@ apps/api/
 │   ├── modules/
 │   ├── plugins/
 │   ├── app.ts
+│   ├── openapi.ts
 │   └── server.ts
 ├── tests/
 │   ├── fixtures/

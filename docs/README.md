@@ -2,16 +2,14 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.5 database foundation is under local review.**
+**M0.6 API contracts and integration is under local review.**
 
 ## Current topic
 
-Review [database setup](development/postgresql.md),
-[database dependencies and declaration checks](planning/12-implementation-plan.md#declaration-checks),
-[permissions](planning/09-testing.md#database-permission-tests),
-[migrations](planning/10-development-workflow.md#migration-execution) and
-[connection settings](planning/04-configuration.md#postgresql-connection) on disposable native
-Windows PostgreSQL databases.
+Review [Hey API compatibility](planning/02-technology-stack.md#tooling-constraints),
+[contract generation and drift checks](planning/10-development-workflow.md#root-script-names) and
+[server-side requests](planning/03-architecture.md#frontend) to Fastify. Keep
+[internal probes](planning/03-architecture.md#health-and-readiness) and build details private.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
@@ -23,10 +21,12 @@ service manually. Run `pnpm env:check` and `pnpm dev:api`. Check
 [liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
 Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
 
-Run `pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
-build with `pnpm build`. Follow the
-[skill schedule](planning/11-ai-agents.md#milestone-skill-workflow) and
-[dependency policy](planning/decisions.md#dependency-selection). Verify
+For web development, copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run
+`pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
+build with `pnpm build`. See the
+[runtime URL requirements](planning/04-configuration.md#environment-validation) before starting a
+production server. Follow the [skill schedule](planning/11-ai-agents.md#milestone-skill-workflow)
+and [dependency policy](planning/decisions.md#dependency-selection). Verify
 [M3 first-use requirements](planning/01-product-vision.md#m3-first-usable-version) before storing
 real project data.
 
@@ -47,7 +47,7 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
   [Better Auth audit findings](planning/deferred-decisions.md#open-planning-questions) and clear the
   [email skill](planning/11-ai-agents.md#email-skills) before installation.
 - Resolve the
-  [Hey API parser advisory, SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)
+  [SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)
   before adopting the affected packages.
 - Apply the [dependency policy](planning/decisions.md#dependency-selection) with the
   [Hey API release channel exception](planning/02-technology-stack.md#tooling-constraints).

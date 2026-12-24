@@ -6,10 +6,15 @@ import {
   migrationVariableNames,
   readEnv,
   readMigrationEnv,
-} from "./env.ts";
+} from "../apps/api/src/config/env.ts";
+import {
+  readWebEnv,
+  WebEnvironmentError,
+  webVariableNames,
+} from "../apps/web/src/lib/config/schema.mts";
 
 const problems: string[] = [];
-const guide = readFileSync("../../docs/planning/04-configuration.md", "utf8");
+const guide = readFileSync("docs/planning/04-configuration.md", "utf8");
 
 // Compare names, blank lines and standalone comments without printing private content.
 function structure(file: string, text: string, names: readonly string[]) {
@@ -46,24 +51,36 @@ function structure(file: string, text: string, names: readonly string[]) {
     });
 }
 
-for (const file of [".env", ".env.test", ".env.migration", ".env.test.migration"]) {
-  const template = `${file}.example`;
+for (const file of [
+  "apps/api/.env",
+  "apps/api/.env.test",
+  "apps/api/.env.migration",
+  "apps/api/.env.test.migration",
+  "apps/web/.env.local",
+]) {
+  const web = file === "apps/web/.env.local";
+  const template = web ? "apps/web/.env.example" : `${file}.example`;
   const migration = file.endsWith(".migration");
-  const names = migration ? migrationVariableNames : apiVariableNames;
+  const names = web ? webVariableNames : migration ? migrationVariableNames : apiVariableNames;
   const example = readFileSync(template, "utf8");
   const expected = structure(template, example, names);
   for (const key of names) {
     if (!expected.includes(key)) problems.push(`${template}: missing ${key}`);
-    if (!guide.includes(`\`${key}\``)) problems.push(`Undocumented API setting: ${key}`);
+    if (!guide.includes(`\`${key}\``)) problems.push(`${template}: undocumented setting ${key}`);
   }
   try {
     const values = parseEnv(example);
-    if (values.NODE_ENV !== (file.includes(".test") ? "test" : "development"))
+    if (!web && values.NODE_ENV !== (file.includes(".test") ? "test" : "development"))
       problems.push(`${template}: incorrect NODE_ENV`);
-    if (migration) readMigrationEnv(values);
+    if (web) readWebEnv(values);
+    else if (migration) readMigrationEnv(values);
     else readEnv(values);
   } catch (error) {
-    problems.push(error instanceof EnvironmentError ? error.message : "Invalid API template");
+    const reason =
+      error instanceof EnvironmentError || error instanceof WebEnvironmentError
+        ? error.message
+        : "invalid example settings";
+    problems.push(`${template}: ${reason}`);
   }
   if (existsSync(file)) {
     const actual = structure(file, readFileSync(file, "utf8"), names);

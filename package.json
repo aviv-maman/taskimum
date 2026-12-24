@@ -4,18 +4,20 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
+    "api:spec": "pnpm --filter @taskimum/api api:spec",
+    "api:types": "pnpm --filter @taskimum/web api:types",
     "build": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web build",
-    "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"CHANGELOG.md\" \"docs/**/*.md\" && cspell --no-progress && pnpm env:check && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
+    "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"CHANGELOG.md\" \"docs/**/*.md\" && cspell --no-progress && pnpm env:check && pnpm api:spec --check && pnpm api:types --check && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
     "db:generate": "pnpm --filter @taskimum/api db:generate",
     "db:migrate": "pnpm --filter @taskimum/api db:migrate",
     "db:migrate:test": "pnpm --filter @taskimum/api db:migrate:test",
     "db:push": "pnpm --filter @taskimum/api db:push",
     "dev:api": "pnpm --filter @taskimum/api dev",
     "dev:web": "pnpm --filter @taskimum/web dev",
-    "env:check": "pnpm --filter @taskimum/api env:check",
+    "env:check": "node scripts/check-env.mts",
     "format": "biome format --write .",
     "lint": "biome check .",
-    "typecheck": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck"
+    "typecheck": "tsc --noEmit && pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

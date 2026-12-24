@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["es2026"],
+    "module": "nodenext",
+    "target": "es2026",
+    "types": ["node"]
+  },
+  "exclude": ["node_modules"],
+  "extends": "./tsconfig.base.json",
+  "include": ["scripts/**/*.mts"]
+}

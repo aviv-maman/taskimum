@@ -54,6 +54,11 @@ Introduce each script only at the milestone that needs it.
 | `pnpm api:types`       | Generate frontend API types                                                                                                |
 | `pnpm check`           | Run applicable local verification checks                                                                                   |
 
+After changing Fastify routes or schemas, run `pnpm api:spec` then `pnpm api:types`. Review both
+[generated artifacts](03-architecture.md#file-locations) together. Neither command requires a
+running server or database. `pnpm check` runs both with `--check` to detect drift without
+overwriting files.
+
 ## Development sample data
 
 Write TypeScript seeds in `apps/api/src/db/seeds/` without additional dependencies initially. Use
@@ -314,9 +319,9 @@ unstaged error.
 
 ### Environment checks
 
-During the MVP foundation, implement `pnpm env:check` without additional dependencies initially.
-Report all mismatches together by file, line, variable name where safe and reason. Never print
-private lines or values. Never modify files in a hook.
+Run `pnpm env:check` through `scripts/check-env.mts` for both applications. Report all mismatches
+together by file, line, variable name where safe and reason. Never print private lines or values.
+Never modify files in a hook.
 
 - On every commit, check the structure of each existing private file against its
   [template](04-configuration.md#environment-template-consistency). Missing private files block only
