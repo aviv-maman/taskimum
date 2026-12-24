@@ -7,10 +7,11 @@ Taskimum is an open-source project management application for individuals and sm
 ## Current topic
 
 [Branch protection](planning/10-development-workflow.md#version-control) requires three PR checks.
-Verify [CI](planning/10-development-workflow.md#ci) and manual
-[compatibility](planning/10-development-workflow.md#compatibility-workflow) without dependency
-caching. Review [Renovate access](planning/deferred-decisions.md#open-planning-questions) and
-measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) on representative PRs.
+[CI](planning/10-development-workflow.md#ci) and manual
+[compatibility](planning/10-development-workflow.md#compatibility-workflow) pass without dependency
+caching. Verify the first [Renovate PR](planning/deferred-decisions.md#open-planning-questions) and
+its required checks. Measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) on
+representative PRs.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.

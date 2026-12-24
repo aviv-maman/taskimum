@@ -51,6 +51,10 @@ merge 'docs/a [new] file.md'
 check docs verify
 GITHUB_EVENT_NAME=workflow_dispatch check full verify integration e2e
 HEAD_SHA=$BASE_SHA check full verify integration e2e
+merge CHANGELOG.md
+check docs verify
+merge CHANGELOG.md apps/api/src/server.ts
+check full verify integration e2e
 merge docs/planning/04-configuration.md
 check docs-env verify
 merge .github/renovate.jsonc

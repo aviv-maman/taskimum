@@ -13,7 +13,7 @@ if [[ $GITHUB_EVENT_NAME == pull_request && -n ${BASE_SHA:-} && -n ${HEAD_SHA:-}
     while IFS= read -r -d '' path; do
       case "$path" in
         docs/planning/04-configuration.md) kind=docs; config=true ;;
-        docs/*.md|README.md|CONTRIBUTING.md|AGENTS.md|SECURITY.md|.github/*.md) kind=docs ;;
+        docs/*.md|README.md|CHANGELOG.md|CONTRIBUTING.md|AGENTS.md|SECURITY.md|.github/*.md) kind=docs ;;
         .github/renovate.jsonc) kind=renovate ;;
         .githooks/*|scripts/check-hooks.mts|scripts/check-staged.mts|scripts/check-subject.mts|scripts/install-hooks.mts) kind=hooks ;;
         apps/web/src/app/*.tsx|apps/web/src/app/*.css|apps/web/src/components/*|apps/web/src/styles/*|apps/web/src/messages/*) kind=web ;;

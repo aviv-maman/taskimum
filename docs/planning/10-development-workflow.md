@@ -522,8 +522,8 @@ and deletions. Run all checks for unknown, mixed or uncertain changes. Keep the
 [required workflow active](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
 and skip irrelevant steps before downloads.
 
-- For Markdown alone check spelling and Markdown. Include environment validation for
-  `docs/planning/04-configuration.md`.
+- For documentation-only changes, including the root `CHANGELOG.md`, check spelling and Markdown.
+  Include environment validation for `docs/planning/04-configuration.md`.
 - For hooks or Renovate configuration alone check the affected tooling without application tests.
 - For web presentation alone skip integration. For API tests alone skip browser tests.
 - Cover runtime, contracts, database, dependencies and shared configuration with all application
@@ -535,18 +535,17 @@ repeated runs over 90 seconds. Compare median and 90th percentile over ten repre
 
 ### CI job timeouts
 
-Use these provisional
+Set
 [`timeout-minutes`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes)
-limits until the M0.8 performance review. Each is a cancellation threshold, not an expected
-duration.
+per job to stop stalled runs. Reassess the limits if normal runs approach them.
 
 | Job                               | Maximum minutes |
 | --------------------------------- | --------------- |
-| `verify`                          | 10              |
-| `integration`                     | 15              |
-| `e2e` including production builds | 30              |
-| Windows compatibility             | 20              |
-| ARM64 compatibility               | 20              |
+| `verify`                          | 5               |
+| `integration`                     | 5               |
+| `e2e` including production builds | 10              |
+| Windows compatibility             | 10              |
+| ARM64 compatibility               | 5               |
 
 ### CI caching
 
@@ -815,7 +814,8 @@ deployment on failure.
 Require manual deployment approval for the MVP. Disable automatic application updates. Use Docker
 Compose for Raspberry Pi hosting and versioned, reproducible release images tied to the
 [verified commit](#release-and-deployment-compatibility-checklist). Keep the application independent
-of the hosting provider.
+of the hosting provider. Before automating deployments, revisit
+[post-merge CI](deferred-decisions.md#open-planning-questions).
 
 Complete the [configuration review](12-implementation-plan.md#configuration-review) and validate
 effective settings before startup. After deployment verify internal
