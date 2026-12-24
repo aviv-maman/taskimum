@@ -2,6 +2,7 @@ node_modules/
 *.tsbuildinfo
 .next/
 /apps/web/next-env.d.ts
+/apps/web/src/messages/*.d.json.ts
 /apps/web/GEMINI.md
 .next-e2e/
 coverage/

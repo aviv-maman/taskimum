@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+const withNextIntl = createNextIntlPlugin({
+  experimental: { createMessagesDeclaration: "./src/messages/en.json" },
+});
 
 const config: NextConfig = {
   experimental: { agentFeedback: false, agentUpgrade: "security", strictRouteTypes: true },
@@ -18,8 +23,7 @@ const config: NextConfig = {
   },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
-  turbopack: { resolveAlias: { "next-intl/config": "./src/i18n/request.ts" } },
   typedRoutes: true,
 };
 
-export default config;
+export default withNextIntl(config);

@@ -12,6 +12,7 @@
         "name": "next"
       }
     ],
+    "skipLibCheck": true,
     "target": "es2026"
   },
   "exclude": ["node_modules"],

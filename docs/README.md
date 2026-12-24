@@ -6,7 +6,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-Review the frontend foundation and
+Review the frontend foundation,
+[translation argument checks](planning/04-configuration.md#internationalization) and
 [Biome sorting settings](planning/05-coding-conventions.md#sorting-actions). Check
 [explicit saves in VS Code](planning/deferred-decisions.md#deferred-decisions) for single-line
 interfaces without a final semicolon.
