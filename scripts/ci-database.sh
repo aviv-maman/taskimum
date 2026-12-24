@@ -12,6 +12,13 @@ if [[ $mode != startup ]]; then
   pnpm install --frozen-lockfile
   if [[ $mode == e2e ]]; then
     pnpm exec playwright install --only-shell chromium
+    # Check runner font coverage for English UI and Hebrew display names.
+    for lang in en he; do
+      if [[ -z $(fc-list ":lang=$lang") ]]; then
+        echo "Missing fonts for $lang on the Chromium runner." >&2
+        exit 1
+      fi
+    done
   else
     pnpm --filter @taskimum/api check:timeout
   fi

@@ -47,39 +47,10 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-      - name: Install documentation tools
-        if: steps.changes.outputs.scope == 'docs'
-        run: pnpm --filter taskimum install --frozen-lockfile
-      - name: Install workspace
-        if: steps.changes.outputs.scope != 'docs' && steps.changes.outputs.scope != 'renovate'
-        run: pnpm install --frozen-lockfile
-      - name: Check documentation
-        if: steps.changes.outputs.scope == 'docs' || steps.changes.outputs.scope == 'docs-env'
-        run: |
-          pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" ".github/*.md"
-          pnpm exec cspell --no-progress "**/*.md"
-      - run: pnpm env:check
-        if: steps.changes.outputs.scope == 'docs-env'
-      - run: pnpm quality
-        if: &code steps.changes.outputs.scope != 'renovate' && !startsWith(steps.changes.outputs.scope, 'docs')
-      - run: pnpm peers check
-        if: &application steps.changes.outputs.application != 'false'
-      - run: pnpm audit
-        if: *application
-      - run: pnpm check:types
-        if: *application
-      - run: pnpm typecheck:ci
-        if: *code
-      - run: pnpm test:unit
-        if: *application
-      - run: bash scripts/check-ci-scope.sh
-        if: steps.changes.outputs.scope == 'full'
-      - run: pnpm check:hooks --committed
-        if: steps.changes.outputs.scope == 'full' || steps.changes.outputs.scope == 'hooks'
-      - run: bash scripts/check-workflows.sh workflows
-        if: steps.changes.outputs.scope == 'full'
-      - run: bash scripts/check-workflows.sh renovate
-        if: steps.changes.outputs.scope == 'full' || steps.changes.outputs.scope == 'renovate'
+      - name: Verify changes
+        env:
+          SCOPE: ${{ steps.changes.outputs.scope }}
+        run: bash scripts/ci-verify.sh
 
   integration:
     name: integration

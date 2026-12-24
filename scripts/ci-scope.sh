@@ -45,4 +45,4 @@ case "$GITHUB_JOB:$scope" in
   *) active=$application ;;
 esac
 echo "Scope $scope, set up Node for $GITHUB_JOB: $active"
-printf 'scope=%s\nactive=%s\napplication=%s\n' "$scope" "$active" "$application" >> "$GITHUB_OUTPUT"
+printf 'scope=%s\nactive=%s\n' "$scope" "$active" >> "$GITHUB_OUTPUT"

@@ -34,16 +34,14 @@ merge() {
 }
 
 check() {
-  local scope=$1 job expected application=false
+  local scope=$1 job expected
   shift
-  if [[ " $* " == *" application "* ]]; then application=true; fi
   for job in verify integration e2e; do
     expected=false
     if [[ " $* " == *" $job "* ]]; then expected=true; fi
     : > results
     GITHUB_JOB=$job bash "$script"
     grep -Fxq "scope=$scope" results
-    grep -Fxq "application=$application" results
     grep -Fxq "active=$expected" results
   done
 }
@@ -51,8 +49,8 @@ check() {
 blob=$(git rev-parse HEAD:runtime.ts)
 merge 'docs/a [new] file.md'
 check docs verify
-GITHUB_EVENT_NAME=push check full application verify integration e2e
-HEAD_SHA=$BASE_SHA check full application verify integration e2e
+GITHUB_EVENT_NAME=push check full verify integration e2e
+HEAD_SHA=$BASE_SHA check full verify integration e2e
 merge docs/planning/04-configuration.md
 check docs-env verify
 merge .github/renovate.jsonc
@@ -60,14 +58,14 @@ check renovate
 merge .githooks/pre-push
 check hooks verify
 merge apps/web/src/components/example.tsx
-check web application verify e2e
+check web verify e2e
 merge apps/api/tests/integration/example.ts
-check api-tests application verify integration
+check api-tests verify integration
 merge apps/api/src/server.ts
-check app application verify integration e2e
+check app verify integration e2e
 merge -runtime.ts docs/renamed.md
-check full application verify integration e2e
+check full verify integration e2e
 merge apps/web/src/app/page.tsx docs/guide.md
-check full application verify integration e2e
+check full verify integration e2e
 merge pnpm-lock.yaml
-check full application verify integration e2e
+check full verify integration e2e
