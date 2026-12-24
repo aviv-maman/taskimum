@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+savePrefix: "^"
+saveExact: false
+strictPeerDependencies: true
+autoInstallPeers: true
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+strictDepBuilds: true
+overrides:
+  "micromark-extension-math@3.1.0>katex": "0.18.2"
+allowBuilds:
+  "@astryxdesign/core": false
+  "@astryxdesign/cli": false
+  "@parcel/watcher": false
+  "@swc/core": false

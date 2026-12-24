@@ -1,0 +1,8 @@
+{
+  "name": "@taskimum/api",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#modules/*": "./src/modules/*"
+  }
+}

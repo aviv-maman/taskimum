@@ -1,0 +1,675 @@
+# Configuration
+
+## Biome schema
+
+Declare `@biomejs/biome` as a development dependency in the root `package.json`. Set `$schema` in
+the root `biome.json` to `./node_modules/@biomejs/biome/configuration_schema.json`. The editor can
+resolve this file after dependencies are installed. This keeps validation aligned with the installed
+version.
+
+[Official Biome configuration reference](https://biomejs.dev/reference/configuration/#schema).
+
+## TypeScript
+
+### Configuration layout
+
+Use native TypeScript [inheritance](https://www.typescriptlang.org/tsconfig/extends.html) without
+configuration packages or project references initially.
+
+| File                     | Extends                    | Responsibility                                         |
+| ------------------------ | -------------------------- | ------------------------------------------------------ |
+| `tsconfig.base.json`     | None                       | Shared strictness, compilation and performance options |
+| `tsconfig.json`          | `./tsconfig.base.json`     | Root tooling including `playwright.config.ts`          |
+| `apps/web/tsconfig.json` | `../../tsconfig.base.json` | Next.js and browser settings                           |
+| `apps/api/tsconfig.json` | `../../tsconfig.base.json` | Fastify and native Node.js settings                    |
+
+Introduce each consuming config with its first TypeScript input. Check the web app at M0.3, the API
+at M0.4 and root Playwright tooling at M0.7. Empty file scopes fail with TS18003.
+
+Keep module settings, libraries, aliases, plugins and file scopes in the consuming configs. Relative
+paths resolve from the file that declares them.
+
+Match VS Code autocomplete capitalization for compiler option values, including lowercase `target`
+and `lib` entries. Keep option names in their original camelCase.
+
+### Root tooling
+
+Root `tsconfig.json` inherits strictness and `noEmit` from the base. Let `module` determine
+resolution. Expand `include` as root tooling is added.
+
+```json
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "target": "es2026",
+    "lib": ["es2026"],
+    "types": ["node"]
+  },
+  "include": ["playwright.config.ts"],
+  "exclude": ["node_modules"]
+}
+```
+
+### Module resolution
+
+Set only `compilerOptions.module` for module resolution. Omit `moduleResolution` in both apps
+because
+[TypeScript infers it from the module setting](https://www.typescriptlang.org/docs/handbook/modules/reference.html).
+
+| File                     | `module`     | Implied `moduleResolution` |
+| ------------------------ | ------------ | -------------------------- |
+| `apps/web/tsconfig.json` | `"preserve"` | `"bundler"`                |
+| `apps/api/tsconfig.json` | `"nodenext"` | `"nodenext"`               |
+
+### Aliases and file scope
+
+Keep application source in `apps/web/src/` and `apps/api/src/`. Paths below are relative to each
+application root.
+
+`apps/web/tsconfig.json`
+
+```json
+{
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] },
+    "plugins": [{ "name": "next" }]
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}
+```
+
+`apps/api/tsconfig.json` — omit `paths` and `plugins`.
+
+```json
+{
+  "include": ["src/**/*.ts", "tests/**/*.ts", "drizzle.config.ts"],
+  "exclude": ["node_modules"]
+}
+```
+
+Define the API alias in `apps/api/package.json` so native Node.js resolves imports such as
+`#modules/projects/index.ts`.
+
+```json
+{
+  "imports": { "#modules/*": "./src/modules/*" }
+}
+```
+
+### JavaScript target and libraries
+
+| Compiler option | Web                                 | API          |
+| --------------- | ----------------------------------- | ------------ |
+| `target`        | `"es2026"`                          | `"es2026"`   |
+| `lib`           | `["dom", "dom.iterable", "es2026"]` | `["es2026"]` |
+| `jsx`           | `"react-jsx"`                       | Unset        |
+
+Type declarations do not provide runtime support. Verify newer APIs against the selected Node.js
+release and supported browsers during Foundation.
+
+### JavaScript and asset imports
+
+| Compiler option                | Web     | API     |
+| ------------------------------ | ------- | ------- |
+| `allowJs`                      | `false` | `false` |
+| `checkJs`                      | Unset   | Unset   |
+| `allowArbitraryExtensions`     | `true`  | `false` |
+| `noUncheckedSideEffectImports` | `true`  | `true`  |
+
+Verify missing CSS imports during Foundation. Wildcard declarations can hide missing files from
+TypeScript, so check the Next.js build too.
+
+### Compilation
+
+| Setting                      | Web    | API        |
+| ---------------------------- | ------ | ---------- |
+| `noEmit`                     | `true` | `true`     |
+| `verbatimModuleSyntax`       | `true` | `true`     |
+| `isolatedModules`            | `true` | `true`     |
+| `allowImportingTsExtensions` | Unset  | `true`     |
+| `package.json` → `type`      | Unset  | `"module"` |
+
+Use each app’s `tsconfig.json` for compiler options. Set the ESM package type in
+`apps/api/package.json`. TypeScript checks both apps without emitting JavaScript. Next.js builds the
+web app and Node.js runs API TypeScript directly.
+
+### Native TypeScript execution
+
+Set `compilerOptions.erasableSyntaxOnly` to `true` in `apps/api/tsconfig.json` so type checking
+catches syntax that [Node.js type stripping](https://nodejs.org/api/typescript.html) cannot execute
+directly. Leave it unset in `apps/web/tsconfig.json` because Next.js transforms TypeScript.
+
+### Shared strictness settings
+
+Use `incremental: true` and `skipLibCheck: false` in both apps. Leave `tsBuildInfoFile` unset.
+Incremental checks reuse cached work while declaration checks expose dependency type conflicts.
+
+Follow the [declaration check schedule](12-implementation-plan.md#declaration-checks) during
+Foundation and after dependency upgrades.
+
+Define these shared compiler options in `tsconfig.base.json`.
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true
+  }
+}
+```
+
+Omit optional properties when no value is intended. Assigning `undefined` explicitly requires the
+property type to allow it. This distinction prevents accidental overwrites during object merges.
+
+Verify both apps against third-party and generated types during Foundation. Report incompatibilities
+before relaxing any flag. See the
+[TypeScript compiler reference](https://www.typescriptlang.org/tsconfig/).
+
+## Next.js
+
+Use `apps/web/next.config.ts` with the App Router and Turbopack.
+
+Apply the [security header baseline](08-security.md#security-headers) through `headers()`.
+
+| Setting                       | Value                       |
+| ----------------------------- | --------------------------- |
+| `poweredByHeader`             | `false`                     |
+| `reactStrictMode`             | Keep the App Router default |
+| `typedRoutes`                 | `true`                      |
+| `distDir`                     | Keep the default `.next`    |
+| `productionBrowserSourceMaps` | `false`                     |
+
+Evaluate experimental features individually against a concrete requirement. Review separate
+Playwright output at M0.7. See
+[Next.js configuration](https://nextjs.org/docs/app/api-reference/config/next-config-js) and
+[typed routes](https://nextjs.org/docs/app/api-reference/config/typescript).
+
+### Experimental features and error pages
+
+In `apps/web/next.config.ts`, explicitly configure
+[agent feedback](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentFeedback) and
+[security upgrade reminders](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentUpgrade).
+
+```ts
+experimental: {
+  agentFeedback: false,
+  agentUpgrade: "security",
+},
+```
+
+Leave
+[`experimental.globalNotFound`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found)
+disabled and omit it from configuration. Revisit if the root layout prevents the standard 404 page
+from handling unmatched URLs.
+
+Use [Next.js error boundaries](https://nextjs.org/docs/app/getting-started/error-handling), Astryx
+components and translated messages. Never expose internal errors or stack traces to users.
+
+| File under `apps/web/src/app/` | Purpose                         |
+| ------------------------------ | ------------------------------- |
+| `not-found.tsx`                | Custom 404 page                 |
+| `error.tsx`                    | Application error boundary      |
+| `global-error.tsx`             | Root layout error handling      |
+| `loading.tsx`                  | Loading state where appropriate |
+
+### Caching
+
+Render authenticated pages dynamically. Send `Cache-Control: no-store` on sensitive authenticated
+responses, including through the web proxy. Use
+[fetch](https://nextjs.org/docs/app/api-reference/functions/fetch) with `cache: "no-store"` for
+private API requests. Use [React cache()](https://react.dev/reference/react/cache) to deduplicate
+repeated reads within one server request. Refresh affected views after mutations using native
+Next.js revalidation.
+
+Keep default caching for static assets and optimized images. Leave Cache Components disabled
+initially. Measure performance before introducing persistent application caches or Redis.
+
+### Images
+
+Use [Next.js Image](https://nextjs.org/docs/app/api-reference/components/image) with built-in
+optimization, default WebP output where supported and quality 75. Keep static assets in
+`apps/web/public/`. Allow no remote image hosts initially. Keep `dangerouslyAllowSVG` and
+`dangerouslyAllowLocalIP` false. Rely on defaults where they match these settings.
+
+Measure image processing and cache usage before Raspberry Pi deployment. Keep external avatar hosts
+out of `remotePatterns` and CSP `img-src` pending
+[DEF-022](deferred-decisions.md#taskimum-deferred-decisions).
+
+### Internationalization
+
+Use [next-intl](https://next-intl.dev/docs/getting-started/app-router) with English (`en`) as the
+default and only initial locale. Keep URLs free of locale prefixes.
+
+- Configure requests in `apps/web/src/i18n/request.ts`.
+- Store messages in `apps/web/src/messages/en.json`. Use type-safe keys grouped by feature, such as
+  `Tasks.create`, and a shared `Common` namespace.
+- Avoid hardcoded interface text. Format dates and numbers through next-intl using native `Intl`.
+
+## Environment files
+
+Use `apps/api/.env` with `apps/api/src/config/env.ts` and `apps/web/.env.local` with
+`apps/web/src/lib/config/env.ts`. Introduce variables as features require them. Keep database
+credentials out of the web application.
+
+### Environment loading
+
+- Use [Next.js built-in loading](https://nextjs.org/docs/app/guides/environment-variables) for the
+  web app and [Node.js `--env-file`](https://nodejs.org/api/cli.html#--env-filefile) for local
+  Fastify startup. Omit `dotenv` and `dotenv-expand`. Avoid references to other variables in values.
+  Escape literal dollar signs as `\$` in Next.js files. Never put secrets in `NEXT_PUBLIC_*`.
+- Load only the [designated local file](#environment-template-consistency) for each API, test or
+  migration process. Keep credentials separate. Before connecting for local tests or migrations,
+  reject inherited database credentials that conflict with the designated file. Node.js gives
+  existing environment values precedence. Report conflicting variable names without values.
+- Supply CI values through GitHub Actions variables and secrets. Use the deployment environment in
+  production. Apply [validation](#environment-validation) to the effective values after loading in
+  every environment.
+
+### Environment template consistency
+
+Zod defines each configuration’s variables, types and validation. The committed template defines
+their order, comments, blank lines and safe example values. Private files supply local values.
+Documentation explains how to use the settings.
+
+| Private local file             | Committed template                     |
+| ------------------------------ | -------------------------------------- |
+| `apps/web/.env.local`          | `apps/web/.env.example`                |
+| `apps/api/.env`                | `apps/api/.env.example`                |
+| `apps/api/.env.migration`      | `apps/api/.env.migration.example`      |
+| `apps/api/.env.test`           | `apps/api/.env.test.example`           |
+| `apps/api/.env.test.migration` | `apps/api/.env.test.migration.example` |
+
+Only values may differ. Match names, ordering, standalone comments and blank lines exactly. Reject
+missing, extra, duplicate or commented-out settings and inline comments. Preserve quoted values,
+including literal `#` characters. Keep unused optional entries as `NAME=`. Empty entries may use
+application defaults where defined.
+
+Use UTF-8 without BOM, LF line endings, exactly one final newline and no trailing whitespace outside
+values. Exclude private files from Git. Use only safe placeholders in templates. See
+[environment checks](10-development-workflow.md#environment-checks).
+
+### Environment validation
+
+Require `APP_URL` in both apps. Use the [local Next.js address](#local-defaults) in development and
+require HTTPS in production. Allow custom ports. Reject embedded credentials, query strings and
+fragments. Remove the trailing slash during normalization.
+
+For the MVP, set `APP_URL` to the root of a domain or subdomain, such as `https://example.com` or
+`https://tasks.example.com`. Reject a non-root base path such as `/taskimum`. This restriction
+applies only to the deployment URL. Application routes such as `/tasks` remain valid.
+
+Centralize application reads of environment variables in each app's `env.ts`. Validate runtime
+variables once at application startup with Zod and no additional dependencies.
+
+- Treat empty strings as missing except for `SECURITY_EVENT_RETENTION_DAYS`. Stop the build or
+  startup at the relevant validation stage if a required variable is missing or a supplied value is
+  invalid.
+- Accept only the exact strings `true` and `false` for booleans. Convert numbers explicitly and
+  validate their ranges.
+- Never supply fallback values for secrets. Report the variable name and reason for failure without
+  exposing secret values.
+
+## Fastify
+
+Create the server in `apps/api/src/app.ts` and start it in `apps/api/src/server.ts`. Use graceful
+shutdown. See [Fastify server options](https://fastify.dev/docs/latest/Reference/Server/).
+
+| Setting                                                                                                                                                                                           | Value                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development environment                                                                                                                                                                           | `HOST=127.0.0.1`, `PORT=8000`                                                                                                                                                                                                                                                                                       |
+| `logger`                                                                                                                                                                                          | Built-in Pino enabled. Use [LOG_LEVEL](#api-variables-from-planning).                                                                                                                                                                                                                                               |
+| [`logController`](https://fastify.dev/docs/latest/Reference/Server/#logcontroller)                                                                                                                | Use `new LogController({ disableRequestLogging: true, requestIdLogLabel: "requestId" })`. Replace automatic request logs with [custom request logging](10-development-workflow.md#logging).                                                                                                                         |
+| `bodyLimit`                                                                                                                                                                                       | 1 MiB (1,048,576 bytes). Increase only for justified routes                                                                                                                                                                                                                                                         |
+| `trustProxy`                                                                                                                                                                                      | `false`                                                                                                                                                                                                                                                                                                             |
+| `requestIdHeader`                                                                                                                                                                                 | `false` so the server generates request IDs                                                                                                                                                                                                                                                                         |
+| [`genReqId`](https://fastify.dev/docs/latest/Reference/Server/#genreqid)                                                                                                                          | Use `() => crypto.randomUUID()` from [Node.js](https://nodejs.org/api/crypto.html#cryptorandomuuidoptions). Use the same UUIDv4 in logs and error responses so requests can be traced across server instances and restarts. Database keys follow the [PostgreSQL conventions](05-coding-conventions.md#postgresql). |
+| `http2`                                                                                                                                                                                           | `false`                                                                                                                                                                                                                                                                                                             |
+| [`onProtoPoisoning`](https://fastify.dev/docs/latest/Reference/Server/#onprotopoisoning) and [`onConstructorPoisoning`](https://fastify.dev/docs/latest/Reference/Server/#onconstructorpoisoning) | Keep both defaults at `"error"` and omit them from configuration. Reject JSON that triggers either prototype pollution check.                                                                                                                                                                                       |
+| [`exposeHeadRoutes`](https://fastify.dev/docs/latest/Reference/Server/#exposeheadroutes)                                                                                                          | Keep the default `true`. Apply the same authentication and authorization rules to automatic `HEAD` routes as to their corresponding `GET` routes.                                                                                                                                                                   |
+| [`return503OnClosing`](https://fastify.dev/docs/latest/Reference/Server/#return503onclosing)                                                                                                      | Keep the default `true`. Return `503 Service Unavailable` for new requests that reach Fastify during shutdown.                                                                                                                                                                                                      |
+
+### Route matching
+
+Keep these Fastify `routerOptions` defaults and omit them from configuration.
+
+| Setting                                                                                              | Default            | Effect                                                                                       |
+| ---------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
+| [`caseSensitive`](https://fastify.dev/docs/latest/Reference/Server/#casesensitive)                   | `true`             | `/tasks` and `/Tasks` are distinct paths.                                                    |
+| [`ignoreTrailingSlash`](https://fastify.dev/docs/latest/Reference/Server/#ignoretrailingslash)       | `false`            | `/tasks` and `/tasks/` are distinct paths.                                                   |
+| [`ignoreDuplicateSlashes`](https://fastify.dev/docs/latest/Reference/Server/#ignoreduplicateslashes) | `false`            | Fastify preserves repeated slashes in paths such as `/tasks//123`.                           |
+| [`maxParamLength`](https://fastify.dev/docs/latest/Reference/Server/#maxparamlength)                 | `100`              | Limits each path parameter to 100 characters. Revisit if a future route needs longer values. |
+| [`querystringParser`](https://fastify.dev/docs/latest/Reference/Server/#querystringparser)           | `fast-querystring` | Use the built-in parser. Leave type conversion and validation to Zod.                        |
+| [`useSemicolonDelimiter`](https://fastify.dev/docs/latest/Reference/Server/#usesemicolondelimiter)   | `false`            | Only `?` starts the query string.                                                            |
+
+### Fastify timeouts
+
+Set `requestTimeout: 30_000` to limit receipt of the complete request. Retain the
+[Fastify defaults](https://fastify.dev/docs/latest/Reference/Server/#keepalivetimeout) for the two
+options below.
+
+| Option             | Default     | Purpose                                   |
+| ------------------ | ----------- | ----------------------------------------- |
+| `keepAliveTimeout` | `72_000` ms | Wait for another request after a response |
+| `pluginTimeout`    | `10_000` ms | Bound plugin initialization               |
+
+Both `connectionTimeout` and `handlerTimeout` are
+[undecided](deferred-decisions.md#deferred-decisions). Evaluate them at M0.4. Reassess all timeouts
+during the security and skills review, MCP integration, performance testing and Raspberry Pi
+deployment. Flag new evidence about stalled requests, cancellation or legitimate slow operations as
+soon as it emerges.
+
+## Local defaults
+
+Bind [Next.js](https://nextjs.org/docs/app/api-reference/cli/next) development and test servers
+explicitly to `127.0.0.1` with `--hostname 127.0.0.1`. Bind
+[Mailpit](https://mailpit.axllent.org/docs/configuration/runtime-options/) with
+`--listen 127.0.0.1:8025 --smtp 127.0.0.1:1025`. Keep separate browser origins and use the
+configured ports.
+
+Keep the development and [browser test addresses](09-testing.md#browser-test-servers) provisional
+through M0.7. Use separate browser hostnames for cookie isolation without editing the Windows hosts
+file.
+
+| Service           | Default development address      |
+| ----------------- | -------------------------------- |
+| Next.js           | `http://taskimum.localhost:3000` |
+| Fastify           | `http://127.0.0.1:8000`          |
+| PostgreSQL        | `localhost:5432`                 |
+| Mailpit web inbox | `http://localhost:8025`          |
+| Mailpit SMTP      | `localhost:1025`                 |
+
+Ports are configurable. Use separate per-app environment files with committed placeholder-only
+`.env.example` files. Never log or commit secrets. Keep development and test databases separate.
+
+### API variables from planning
+
+| Variable                                                          | Purpose                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`                                                            | Server listening address                                                                                                                                                                                                                                                                              |
+| `PORT`                                                            | Server port                                                                                                                                                                                                                                                                                           |
+| `GIT_COMMIT_SHA`                                                  | Full commit SHA supplied by the build or deployment pipeline for [build identification](03-architecture.md#build-identification). Optional. No runtime Git dependency.                                                                                                                                |
+| [`DATABASE_URL`](#postgresql-connection)                          | Required server-only PostgreSQL connection URL                                                                                                                                                                                                                                                        |
+| [`DATABASE_SSL`](#postgresql-encryption)                          | Boolean. Default to `false` in development and `true` in production.                                                                                                                                                                                                                                  |
+| `DATABASE_SSL_CA_FILE`                                            | Optional path to a trusted CA certificate for PostgreSQL                                                                                                                                                                                                                                              |
+| [`DATABASE_POOL_MAX`](#postgresql-pool)                           | Maximum connections per API process. Default to `10`.                                                                                                                                                                                                                                                 |
+| [`BETTER_AUTH_SECRET`](https://better-auth.com/docs/installation) | Required in every environment. Generate 32 cryptographically random bytes per environment and encode them as Base64. Keep the value stable across restarts and private to the server. Reject missing or invalid values at startup, including values shorter than 32 characters. Never use a fallback. |
+| `APP_URL`                                                         | Same application base URL as Next.js. Derive the trusted origin with [`new URL(APP_URL).origin`](https://nodejs.org/api/url.html#urlorigin).                                                                                                                                                          |
+| `INITIAL_OWNER_EMAIL`                                             | Server-only. Required only when no owner exists. Apply [initial owner validation](08-security.md#initial-application-owner) after checking PostgreSQL. May be removed after setup.                                                                                                                    |
+| `SECURITY_EVENT_RETENTION_DAYS`                                   | Set [security event retention](08-security.md#security-events) in whole days from `1` through `365`. Default to `30` only when omitted. Use `30` in templates. Reject blank or invalid values at startup. Unlimited retention is unsupported.                                                         |
+| `INITIAL_REGISTRATION_MODE`                                       | Set the [registration mode](08-security.md#registration) only on first setup. Accept `open`, `disabled` and, from M8, `invitation-only`. Default to `open` for local development and `disabled` in production. Stop startup on invalid or unsupported values.                                         |
+| `LOG_LEVEL`                                                       | [Pino verbosity](10-development-workflow.md#logging). Default to `info` in development and production, `silent` in tests. Allow overrides for troubleshooting.                                                                                                                                        |
+
+### PostgreSQL connection
+
+Use one `DATABASE_URL` per environment for the running API. Keep the host, port and credentials in
+the connection URL. Never log either database URL, expose it to the browser or supply fallback
+credentials.
+
+- Prefer
+  [`postgresql://`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS)
+  and accept `postgres://`. Require an explicit database name. Stop startup on a missing or invalid
+  URL.
+- Default to `localhost` in development and port `5432`. Allow custom ports and query parameters for
+  supported connection options.
+- Use `taskimum` for development and `taskimum_test` for
+  [database tests](09-testing.md#test-database-safeguards).
+
+### Test database configuration
+
+Restrict both test roles to `taskimum_test`. Apply the
+[runtime and migration permissions](#postgresql-roles) separately.
+
+| Process                | Role                     | Local file                     | Variable                 |
+| ---------------------- | ------------------------ | ------------------------------ | ------------------------ |
+| Test application       | `taskimum_test_app`      | `apps/api/.env.test`           | `DATABASE_URL`           |
+| `pnpm db:migrate:test` | `taskimum_test_migrator` | `apps/api/.env.test.migration` | `MIGRATION_DATABASE_URL` |
+
+Load test migration credentials only for the test migration command. In CI, provide temporary,
+isolated credentials to each process. Stop if required test configuration is missing. Never fall
+back to development settings or give tests access to production.
+
+### PostgreSQL roles
+
+| Process                                        | Role                | Required variable        | Application database privileges                                                 |
+| ---------------------------------------------- | ------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| Fastify API                                    | `taskimum_app`      | `DATABASE_URL`           | Read and modify application data. No table creation, alteration or deletion.    |
+| Explicit migration or development push command | `taskimum_migrator` | `MIGRATION_DATABASE_URL` | Read and modify application data and create, alter and drop application tables. |
+
+On [`security_events`](03-architecture.md#security-events), grant `taskimum_app` only `SELECT`,
+`INSERT` and `DELETE`. Exclude `UPDATE` and `TRUNCATE`. The backend enforces the
+[cleanup restriction](08-security.md#security-events) because the table-level `DELETE` grant covers
+all rows.
+
+For [application settings](03-architecture.md#application-settings), grant `taskimum_app` these
+[PostgreSQL privileges](https://www.postgresql.org/docs/current/sql-grant.html) only.
+
+| Operation            | Allowed columns                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `SELECT`             | All                                                                                              |
+| `INSERT`             | `owner_user_id`, `registration_mode`. Let PostgreSQL supply `id`, `created_at` and `updated_at`. |
+| `UPDATE`             | `registration_mode`, `updated_at`                                                                |
+| `DELETE`, `TRUNCATE` | Neither operation is allowed.                                                                    |
+
+Exclude this table from broader write grants, including inherited and public grants. Column
+restrictions cannot override table-wide permissions.
+
+Neither role is a superuser. Keep
+[table ownership](https://www.postgresql.org/docs/current/ddl-priv.html) with the migration role.
+Keep `MIGRATION_DATABASE_URL` out of `apps/api/.env` and the running API environment.
+
+### Drizzle Kit schema discovery
+
+In `apps/api/drizzle.config.ts`, set `schema: "./src/db/schema/*.ts"` to load all
+[feature schema files](03-architecture.md#drizzle-schema-organization) directly. Keep only schema
+definitions in this directory. Export them from each file without a central `index.ts`. The pattern
+does not include nested directories.
+
+### Migration credentials
+
+Only `pnpm db:migrate` and [`pnpm db:push`](#development-database-push) may load
+`apps/api/.env.migration` locally. In production, supply migration credentials through the
+deployment environment only to `pnpm db:migrate`. Apply the
+[PostgreSQL encryption requirements](#postgresql-encryption) to both commands. Never run either at
+Fastify startup.
+
+### Development database push
+
+- Allow `pnpm db:push` only in development. Reject test, production, unknown or conflicting settings
+  before connecting.
+- Validate the effective `MIGRATION_DATABASE_URL`. Require database `taskimum`, role
+  `taskimum_migrator` and host `localhost`, `127.0.0.1` or `::1`. Allow custom ports with default
+  `5432`. Reject overrides that bypass these checks.
+- Development credentials must have no production access. A local tunnel can point to a remote
+  database.
+- Show the environment, database, host, port and proposed SQL without credentials. Require explicit
+  confirmation before applying changes. Default to cancel and stop if confirmation is unavailable.
+- Use [Drizzle Kit Push](https://orm.drizzle.team/docs/drizzle-kit-push) with `verbose: true`. Never
+  allow `--force`. At M0.5 verify `strict: true` and dry-run `--explain` support in the selected
+  version. Use them where supported. If Drizzle cannot guarantee confirmation for every change,
+  enforce it in the command wrapper.
+
+### PostgreSQL encryption
+
+TLS is optional for local development, local tests and production connections over same-machine
+loopback. Require TLS for production connections between machines and for all managed cloud
+databases. Never fall back to plaintext when TLS is required.
+
+For every TLS connection, verify both the certificate chain and the database hostname, equivalent to
+PostgreSQL's [`verify-full`](https://www.postgresql.org/docs/current/libpq-ssl.html) mode.
+
+Reject `DATABASE_SSL=false` wherever TLS is required. When enabled, set
+[Postgres.js SSL options](https://github.com/porsager/postgres#connection-parameters) explicitly
+with `rejectUnauthorized: true`. Load the trusted CA from `DATABASE_SSL_CA_FILE` if supplied. Reject
+invalid certificates. Reject conflicting TLS parameters in `DATABASE_URL`, including `sslmode`,
+`sslcert`, `sslkey` and `sslrootcert`, to prevent conflicting security settings.
+
+### PostgreSQL session identification
+
+Set
+[`application_name`](https://www.postgresql.org/docs/current/runtime-config-logging.html#GUC-APPLICATION-NAME)
+in code without environment variables or personal data. Use these names to identify connections when
+investigating slow queries and connection issues.
+
+| Connection source         | Name                  |
+| ------------------------- | --------------------- |
+| Fastify API               | `taskimum-api`        |
+| Migrations                | `taskimum-migrations` |
+| Automated tests           | `taskimum-tests`      |
+| Future background workers | `taskimum-worker`     |
+
+### PostgreSQL pool
+
+Share one Postgres.js client pool per API process and await `sql.end()` during graceful shutdown.
+Preserve the following requirements when
+[reviewing driver options](deferred-decisions.md#taskimum-deferred-decisions) at M0.5.
+
+The `min` and `queue_timeout` options require
+[Postgres.js 4 or later](https://github.com/porsager/postgres/releases/tag/v4.0.0). Check support
+when selecting the driver at M0.1.
+
+| Setting                       | Value                                                                                                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `max`                         | `DATABASE_POOL_MAX` (default `10`)                                                                                                                                                                                                                |
+| `min`                         | `0`                                                                                                                                                                                                                                               |
+| `idle_timeout`                | `10` seconds                                                                                                                                                                                                                                      |
+| `connect_timeout`             | `5` seconds to establish a new connection                                                                                                                                                                                                         |
+| `queue_timeout`               | `5` seconds waiting for an available connection. Verify support at M0.5 and reassess during performance testing.                                                                                                                                  |
+| Allow process exit while idle | `false`                                                                                                                                                                                                                                           |
+| `max_lifetime`                | Omit to use the [Postgres.js default](https://github.com/porsager/postgres#connection-parameters) of 30–60 minutes, randomized per connection.                                                                                                    |
+| `prepare`                     | Omit to keep [automatic prepared statements](https://github.com/porsager/postgres#prepared-statements) enabled (`true`) for direct PostgreSQL connections. Reassess before adding an external connection pooler or if compatibility issues arise. |
+
+### PostgreSQL query and transaction timeouts
+
+Apply these initial
+[PostgreSQL timeouts](https://www.postgresql.org/docs/current/runtime-config-client.html) only to
+application connections. Configure migrations and maintenance separately.
+
+| Setting                               | Value in milliseconds | Purpose                                                       |
+| ------------------------------------- | --------------------- | ------------------------------------------------------------- |
+| `statement_timeout`                   | `30_000`              | Cancel a statement that exceeds 30 seconds.                   |
+| `lock_timeout`                        | `5_000`               | Limit each lock acquisition attempt to 5 seconds.             |
+| `idle_in_transaction_session_timeout` | `60_000`              | End a session idle for 60 seconds inside an open transaction. |
+| `query_timeout`                       | Unset                 | Avoid an overlapping client-side limit.                       |
+| `transaction_timeout`                 | Unset                 | Avoid a separate limit on total transaction duration.         |
+
+### Email configuration
+
+Use [Nodemailer over SMTP](https://nodemailer.com/smtp) with
+[Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Administrators choose the
+production provider.
+
+| API variable    | Local development                   | Production                                   |
+| --------------- | ----------------------------------- | -------------------------------------------- |
+| `SMTP_HOST`     | `localhost`                         | Required                                     |
+| `SMTP_PORT`     | `1025`                              | Default `587`. Allow `465` and custom ports. |
+| `SMTP_SECURE`   | Optional boolean                    | Optional boolean                             |
+| `SMTP_USER`     | Optional                            | Required initially                           |
+| `SMTP_PASSWORD` | Optional                            | Required initially                           |
+| `EMAIL_FROM`    | `Taskimum <noreply@taskimum.local>` | Required                                     |
+
+Accept integer ports from 1 to 65535. Unless explicitly set, `SMTP_SECURE` defaults to `true` on
+port 465 and `false` on all other ports. With `true`, use TLS immediately. With `false` in
+production, set Nodemailer’s `requireTLS: true` to require STARTTLS, including on custom ports.
+Encryption is optional for local Mailpit. Keep certificate verification enabled. Never log
+credentials, verification codes or email contents.
+
+Set `disableFileAccess: true` and `disableUrlAccess: true` on the Nodemailer transport.
+Authentication emails need no content from local files or remote URLs.
+
+Keep connection pooling disabled initially. Revisit if email volume makes repeated connections
+costly.
+
+### Better Auth URL
+
+Set [Better Auth `baseURL`](https://better-auth.com/docs/reference/options#baseurl) explicitly to
+the validated public `APP_URL`. Use the default `basePath` of `/api/auth` and set `trustedOrigins`
+to `[new URL(APP_URL).origin]`. Omit `BETTER_AUTH_URL` and avoid request-based URL inference.
+Revisit the shared URL if authentication moves to a separate domain.
+
+### Web variables from planning
+
+Validate private runtime variables at
+[Next.js server startup](https://nextjs.org/docs/app/guides/instrumentation). Start without
+[`NEXT_PUBLIC_` variables](https://nextjs.org/docs/app/guides/environment-variables). Add them only
+when browser code needs the value. Validate them during the build because Next.js embeds their
+values in the browser bundle. Never expose secrets this way.
+
+| Variable       | Purpose                                                                               |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `API_BASE_URL` | Required Fastify address for the Next.js server only. Never expose it to the browser. |
+| `APP_URL`      | Application base URL shared with Fastify                                              |
+
+Use `API_BASE_URL=http://127.0.0.1:8000` in development. In production, require HTTPS unless traffic
+stays within a trusted, isolated network where HTTP is permitted. Allow custom ports. Reject
+embedded credentials, query strings and fragments. Remove the trailing slash during normalization.
+Keep `/api/v1` in the API routes, separate from the base URL.
+
+| Area                               | Plan                                             |
+| ---------------------------------- | ------------------------------------------------ |
+| Environment loading                | Native Node.js and Next.js                       |
+| Configuration ownership            | Per application                                  |
+| Configuration validation           | Zod                                              |
+| Configuration access               | Centralized typed modules                        |
+| Secrets                            | Environment files and native platform mechanisms |
+| Public variables                   | Only when necessary                              |
+| Infrastructure                     | Shared Pi, isolated project credentials          |
+| Startup                            | Fail fast for invalid essential configuration    |
+| Database migrations                | Explicit command                                 |
+| Database permissions               | Separate runtime and migration roles             |
+| Shutdown                           | Native signals and Fastify lifecycle hooks       |
+| Optional integrations              | Explicitly enabled and validated                 |
+| Additional configuration libraries | None initially                                   |
+| Dedicated secrets manager          | Deferred                                         |
+
+## Workspace toolchain
+
+Apply the [version and caret policy](decisions.md#dependency-selection) at first use and on
+upgrades.
+
+- Use Node.js `26.15.1` from [`.node-version`](../../.node-version) and pnpm `12.30.1`.
+- The [root manifest](../../package.json) is private. Set `engines.node` to `>=26.15.1 <27` and
+  `packageManager` to `pnpm@12.30.1`. Keep tooling ranges there and resolutions in the lockfile.
+- Use one shared `pnpm-lock.yaml` at the repository root for all workspace projects.
+- [Workspace settings](../../pnpm-workspace.yaml)
+
+```yaml
+packages:
+  - "apps/*"
+savePrefix: "^"
+saveExact: false
+strictPeerDependencies: true
+autoInstallPeers: true
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+strictDepBuilds: true
+overrides:
+  "micromark-extension-math@3.1.0>katex": "0.18.2"
+allowBuilds:
+  "@astryxdesign/core": false
+  "@astryxdesign/cli": false
+  "@parcel/watcher": false
+  "@swc/core": false
+```
+
+No blanket build approval or age exemptions. Review native bindings with the scripts denied. Add a
+targeted override only for a verified blocker with explicit approval.
+
+For the [KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7), allow only
+`micromark-extension-math@3.1.0>katex: 0.18.2` under `overrides` for Markdown tooling. Keep it only
+if the audit and Markdown checks pass. Remove it when the upstream range resolves to a patched
+version without it.
+
+[pnpm configuration](https://pnpm.io/settings) and [peer checks](https://pnpm.io/cli/peers).

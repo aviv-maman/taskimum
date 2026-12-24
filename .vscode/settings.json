@@ -1,0 +1,13 @@
+{
+  "[typescript][typescriptreact][javascript][javascriptreact][css][json][jsonc][markdown]": {
+    "editor.defaultFormatter": "biomejs.biome",
+    "editor.formatOnSave": true
+  },
+  "editor.codeActionsOnSave": {
+    "source.fixAll.biome": "explicit",
+    "source.organizeImports.biome": "explicit",
+    "source.action.useSortedPackageJson.biome": "explicit",
+    "source.action.useSortedKeys.biome": "explicit",
+    "source.fixAll.markdownlint": "never"
+  }
+}
