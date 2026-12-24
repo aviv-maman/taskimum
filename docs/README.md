@@ -8,9 +8,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 Review the frontend foundation,
 [translation argument checks](planning/04-configuration.md#internationalization) and
-[Biome sorting settings](planning/05-coding-conventions.md#sorting-actions). Check
-[explicit saves in VS Code](planning/deferred-decisions.md#deferred-decisions) for single-line
-interfaces without a final semicolon.
+[Biome sorting settings](planning/05-coding-conventions.md#sorting-actions). Verify that explicit
+saves preserve TypeScript interface member order and CSS declaration order.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.

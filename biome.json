@@ -23,12 +23,9 @@
           "level": "on",
           "options": { "sortFirst": ["key", "ref"], "sortOrder": "natural" }
         },
-        "useSortedInterfaceMembers": {
-          "level": "on",
-          "options": { "partitionByNewLine": true }
-        },
+        "useSortedInterfaceMembers": "off",
         "useSortedPackageJson": "on",
-        "useSortedProperties": "on"
+        "useSortedProperties": "off"
       }
     }
   },

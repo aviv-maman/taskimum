@@ -5,10 +5,8 @@
   },
   "editor.codeActionsOnSave": {
     "source.action.useSortedAttributes.biome": "explicit",
-    "source.action.useSortedInterfaceMembers.biome": "explicit",
     "source.action.useSortedKeys.biome": "explicit",
     "source.action.useSortedPackageJson.biome": "explicit",
-    "source.action.useSortedProperties.biome": "explicit",
     "source.fixAll.biome": "explicit",
     "source.fixAll.markdownlint": "never",
     "source.organizeImports.biome": "explicit"

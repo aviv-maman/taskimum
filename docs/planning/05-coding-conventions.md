@@ -113,14 +113,13 @@ Set both Biome style rules to `error`.
 
 ### Sorting actions
 
-On explicit save enable `organizeImports`, `useSortedPackageJson`, `useSortedKeys`,
-`useSortedAttributes`, `useSortedInterfaceMembers` and `useSortedProperties` in the scopes below.
-Verify [save behavior](deferred-decisions.md#deferred-decisions) before rollout.
+On explicit save enable only `organizeImports`, `useSortedPackageJson`, `useSortedKeys` and
+`useSortedAttributes` for sorting. Omit disabled actions from `editor.codeActionsOnSave`.
 
 | Action                                                                                        | Scope and behavior                                                                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [useSortedProperties](https://biomejs.dev/assist/actions/use-sorted-properties/)              | Set `useSortedProperties: "on"` for CSS. Biome uses a fixed order by purpose. Sorting overlapping logical and physical properties such as `inline-size` and `width` can change which value wins.                                   |
-| [useSortedInterfaceMembers](https://biomejs.dev/assist/actions/use-sorted-interface-members/) | Set `level: "on"` and `partitionByNewLine: true`. Sort each group of TypeScript interface members separated by blank lines in natural order. Biome 2.6.12 can join members if a single-line interface lacks its final semicolon.   |
+| [useSortedProperties](https://biomejs.dev/assist/actions/use-sorted-properties/)              | Set `useSortedProperties: "off"`. Reordering `width` and `inline-size` can change the rendered width.                                                                                                                              |
+| [useSortedInterfaceMembers](https://biomejs.dev/assist/actions/use-sorted-interface-members/) | Set `useSortedInterfaceMembers: "off"`. Biome 2.6.12 can join members when a single-line interface lacks its final semicolon.                                                                                                      |
 | [useSortedAttributes](https://biomejs.dev/assist/actions/use-sorted-attributes/javascript/)   | For JSX and TSX, set `level: "on"`, `sortFirst: ["key", "ref"]` and `sortOrder: "natural"`. Sort each group between spreads independently.                                                                                         |
 | [useSortedKeys](https://biomejs.dev/assist/actions/use-sorted-keys/javascript/)               | For `**/*.{json,jsonc,ts,tsx,mts,cts}`, set `level: "on"`, `sortOrder: "natural"` and `groupByNesting: false`. Sort [JSON](https://biomejs.dev/assist/actions/use-sorted-keys/json/) and object keys with `item2` before `item10`. |
 | [useSortedPackageJson](https://biomejs.dev/assist/actions/use-sorted-package-json/)           | Keep `useSortedPackageJson: "on"` for package manifests.                                                                                                                                                                           |
@@ -130,11 +129,8 @@ Use a separate Biome override after the rule that enables key sorting. Set
 `includes: ["**/package.json"]` and `assist.actions.source.useSortedKeys` to `"off"`. Package
 manifests are the only file exception because they have their own sorting action.
 
-Preserve behavior when sorting CSS declarations, keys and JSX attributes.
+Preserve behavior when sorting keys and JSX attributes.
 
-- Prefer [logical CSS properties](07-ui-ux.md#styles) consistently. When declaration order matters,
-  suppress sorting only for the affected rule. Place a comment immediately above the selector, for
-  example `/* biome-ignore assist/source/useSortedProperties: Preserve fallback order. */`.
 - Use arrays for ordered data such as task statuses and CSV columns.
 - Evaluate order-dependent expressions in separate statements before constructing an object or
   passing values as JSX props.
