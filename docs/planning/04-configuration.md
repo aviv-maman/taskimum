@@ -16,15 +16,16 @@ version.
 Use native TypeScript [inheritance](https://www.typescriptlang.org/tsconfig/extends.html) without
 configuration packages or project references initially.
 
-| File                     | Extends                    | Responsibility                                         |
-| ------------------------ | -------------------------- | ------------------------------------------------------ |
-| `tsconfig.base.json`     | None                       | Shared strictness, compilation and performance options |
-| `tsconfig.json`          | `./tsconfig.base.json`     | Root scripts and Playwright tooling                    |
-| `apps/web/tsconfig.json` | `../../tsconfig.base.json` | Next.js and browser settings                           |
-| `apps/api/tsconfig.json` | `../../tsconfig.base.json` | Fastify and native Node.js settings                    |
+| File                       | Extends                    | Responsibility                                         |
+| -------------------------- | -------------------------- | ------------------------------------------------------ |
+| `tsconfig.base.json`       | None                       | Shared strictness, compilation and performance options |
+| `tsconfig.json`            | `./tsconfig.base.json`     | Node.js scripts                                        |
+| `tsconfig.playwright.json` | `./tsconfig.json`          | Playwright configuration and its browser declarations  |
+| `apps/web/tsconfig.json`   | `../../tsconfig.base.json` | Next.js and browser settings                           |
+| `apps/api/tsconfig.json`   | `../../tsconfig.base.json` | Fastify and native Node.js settings                    |
 
-Introduce each consuming config with its first TypeScript input. Check the web app at M0.3, the API
-at M0.4 and root scripts at M0.6. Add `playwright.config.ts` to the root scope at M0.7.
+Check each configuration separately with `pnpm typecheck`. Keep full declaration checks for both
+root configurations.
 
 Keep module settings, libraries, aliases, plugins and file scopes in the consuming configs. Relative
 paths resolve from the file that declares them.
@@ -35,7 +36,7 @@ and `lib` entries. Keep option names in their original camelCase.
 ### Root tooling
 
 Root `tsconfig.json` inherits strictness and `noEmit` from the base. Let `module` determine
-resolution. Expand `include` as root tooling is added.
+resolution. Set `"type": "module"` in the root manifest for the Playwright configuration imports.
 
 ```json
 {
@@ -52,6 +53,10 @@ resolution. Expand `include` as root tooling is added.
   "exclude": ["node_modules"]
 }
 ```
+
+In `tsconfig.playwright.json`, extend `./tsconfig.json`, set `lib` to `["es2026", "dom"]` and
+include only `playwright.config.ts` and `playwright.e2e.config.ts`. Playwright declarations
+reference browser globals. Keep those globals out of Node.js scripts.
 
 ### Module resolution
 
@@ -206,8 +211,10 @@ Apply the [security header baseline](08-security.md#security-headers) through `h
 | `distDir`                     | Keep the default `.next`    |
 | `productionBrowserSourceMaps` | `false`                     |
 
-Evaluate experimental features individually against a concrete requirement. Review separate
-Playwright output at M0.7. See
+Evaluate experimental features individually against a concrete requirement. Development builds use
+`.next/dev`. A separate
+[`distDir`](https://nextjs.org/docs/app/api-reference/config/next-config-js/distDir) for browser
+tests still rewrites the same `next-env.d.ts`. Run builds sequentially. See
 [Next.js configuration](https://nextjs.org/docs/app/api-reference/config/next-config-js) and
 [typed routes](https://nextjs.org/docs/app/api-reference/config/typescript).
 
@@ -412,9 +419,8 @@ explicitly to `127.0.0.1` with `--hostname 127.0.0.1`. Bind
 `--listen 127.0.0.1:8025 --smtp 127.0.0.1:1025`. Keep separate browser origins and use the
 configured ports.
 
-Keep the development and [browser test addresses](09-testing.md#browser-test-servers) provisional
-through M0.7. Use separate browser hostnames for cookie isolation without editing the Windows hosts
-file.
+Use separate development and [browser test hostnames](09-testing.md#browser-test-servers) for cookie
+isolation without editing the Windows hosts file.
 
 | Service           | Default development address      |
 | ----------------- | -------------------------------- |
@@ -473,6 +479,8 @@ Restrict both test roles to `taskimum_test`. Apply the
 | Test application       | `taskimum_test_app`      | `apps/api/.env.test`           | `DATABASE_URL`           |
 | `pnpm db:migrate:test` | `taskimum_test_migrator` | `apps/api/.env.test.migration` | `MIGRATION_DATABASE_URL` |
 
+Resolve local files relative to the API package regardless of the working directory. For browser
+tests, Playwright supplies `APP_URL` and `PORT` to Fastify. Keep database settings in `.env.test`.
 Load test migration credentials only for the test migration command. In CI, provide temporary,
 isolated credentials to each process. Stop if required test configuration is missing. Never fall
 back to development settings or give tests access to production.

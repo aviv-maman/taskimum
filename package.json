@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
+  "type": "module",
   "scripts": {
     "api:spec": "pnpm --filter @taskimum/api api:spec",
     "api:types": "pnpm --filter @taskimum/web api:types",
@@ -17,10 +18,15 @@
     "env:check": "node scripts/check-env.mts",
     "format": "biome format --write .",
     "lint": "biome check .",
-    "typecheck": "tsc --noEmit && pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck"
+    "test": "playwright test && pnpm test:e2e",
+    "test:api": "playwright test --project=api",
+    "test:e2e": "playwright test --config=playwright.e2e.config.ts",
+    "test:unit": "playwright test --project=unit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.playwright.json && pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "cspell": "^10.7.0",
     "markdownlint-cli2": "^0.25.0",

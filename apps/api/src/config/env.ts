@@ -62,14 +62,21 @@ const expectations: Record<keyof typeof environment.shape, string> = {
   PORT: "integer from 1 to 65535",
 };
 
+export function testSettings() {
+  const source = process.env.CI === "true" ? process.env : localDatabaseEnv(".env.test");
+  if (source.NODE_ENV !== "test") throw new EnvironmentError("Expected NODE_ENV=test");
+  return source;
+}
+
 function runtimeSettings() {
-  if (process.env.NODE_ENV === "test" && process.env.CI !== "true") {
-    const source = localDatabaseEnv(".env.test");
-    if (source.NODE_ENV !== "test")
-      throw new EnvironmentError("Expected NODE_ENV=test in .env.test");
-    return source;
-  }
-  return process.env;
+  if (process.env.NODE_ENV !== "test") return process.env;
+  const source = testSettings();
+  // Playwright supplies both addresses when running the browser servers on custom ports.
+  return {
+    ...source,
+    APP_URL: process.env.APP_URL ?? source.APP_URL,
+    PORT: process.env.PORT ?? source.PORT,
+  };
 }
 
 export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
@@ -140,7 +147,8 @@ export function migrationSettings(command: "push" | "migrate" | "migrate-test") 
 
 // Read only the selected file. Node's --env-file otherwise gives inherited values precedence.
 export function localDatabaseEnv(file: ".env.test" | ".env.migration" | ".env.test.migration") {
-  const local = parseEnv(readFileSync(file, "utf8"));
+  // Playwright runs from the workspace root. Database commands run from apps/api.
+  const local = parseEnv(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"));
   for (const key of [
     "NODE_ENV",
     "DATABASE_URL",
