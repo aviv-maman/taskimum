@@ -1,4 +1,25 @@
 {
   "name": "@taskimum/web",
-  "private": true
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --hostname 127.0.0.1",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.34",
+    "@astryxdesign/theme-neutral": "^0.7.34",
+    "@stylexjs/stylex": "^0.19.2",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "next-intl": "^4.17.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "^0.7.34",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
+  }
 }

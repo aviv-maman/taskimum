@@ -1,0 +1,9 @@
+@layer base {
+  [data-astryx-theme="neutral"] {
+    --brand: light-dark(#5346d9, #aaa2ff);
+    --canvas: light-dark(#fafafd, #16161c);
+    --line: light-dark(#e7e6f0, #34333e);
+    --ink: light-dark(#212133, #f5f4ff);
+    --muted: light-dark(#616174, #b5b4c6);
+  }
+}

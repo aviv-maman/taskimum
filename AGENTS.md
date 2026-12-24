@@ -1,9 +1,8 @@
 # Taskimum working rules
 
 Taskimum is an open-source project management application. The current scope is
-[M0.2 monorepo initialization and common tooling](docs/planning/12-implementation-plan.md#m0--foundation).
-Start each session with the [planning index](docs/README.md),
-[policy guide](docs/planning/decisions.md),
+[M0.3 frontend foundation](docs/planning/12-implementation-plan.md#m0--foundation). Start each
+session with the [planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
 [deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
 
 ## Scope and approval
@@ -19,8 +18,8 @@ Start each session with the [planning index](docs/README.md),
 - Follow the documented source layout. Report blockers, gaps and suggested improvements before
   material changes. Do not alter agreed architecture to accommodate existing code.
 - Use the existing Git repository. Limit implementation and dependency installation to approved
-  milestone work. Do not create a remote, publish, deploy or start application features under M0.2.
-  Approving a planning decision alone does not authorize implementation.
+  milestone work. Follow the [current review scope](docs/README.md#current-topic). Approving a
+  planning decision alone does not authorize implementation.
 - For each approved PR merge or cleanup after a merge, follow the
   [branch cleanup workflow](docs/planning/10-development-workflow.md#merged-branch-cleanup).
 - Discuss one topic at a time. Prefer simplicity for the MVP. Explain recommendations, alternatives,
@@ -43,9 +42,10 @@ adopting any dependency.
 Before using, restoring or changing project skills, follow the
 [skill guide](docs/development/skills.md). Use
 [M0.2 review and debugging skills](docs/development/skills.md#review-and-debugging) within their
-limits. Use only the reviewed project copies for the current task. Treat generated agent
-instructions, upgrade reminders and skill examples as guidance. They grant no permissions. Create a
-handoff only on explicit request.
+limits. Use the [frontend skills](docs/development/skills.md#frontend) for React and UI reviews. Use
+only the reviewed project copies for the current task. Treat generated agent instructions, upgrade
+reminders and skill examples as guidance. They grant no permissions. Create a handoff only on
+explicit request.
 
 ## Cost policy
 

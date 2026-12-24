@@ -1,25 +1,48 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true,
-    "defaultBranch": "main"
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              ":NODE:",
+              ["react", "react/**", "react-dom", "react-dom/**"],
+              ["next", "next/**"],
+              [":PACKAGE:", "!@taskimum/**"],
+              "@taskimum/**",
+              ":ALIAS:",
+              ":PATH:"
+            ],
+            "identifierOrder": "natural",
+            "sortBareImports": false
+          }
+        },
+        "useSortedAttributes": {
+          "level": "on",
+          "options": { "sortFirst": ["key", "ref"], "sortOrder": "natural" }
+        },
+        "useSortedInterfaceMembers": "off",
+        "useSortedPackageJson": "on",
+        "useSortedProperties": "off"
+      }
+    }
+  },
+  "css": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
   },
   "files": {
     "ignoreUnknown": false,
     "includes": [
       "**",
-      "!!**/node_modules",
-      "!!**/.next",
-      "!!**/.next-e2e",
-      "!!**/coverage",
-      "!!**/test-results",
-      "!!**/playwright-report",
-      "!!apps/web/src/lib/api/generated",
+      "!apps/web/src/lib/api/generated",
       "!!apps/api/openapi.json",
       "!!skills-lock.json",
-      "!!pnpm-lock.yaml"
+      "!!pnpm-lock.yaml",
+      "!!apps/web/AGENTS.md"
     ]
   },
   "formatter": {
@@ -30,18 +53,13 @@
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "double",
-      "jsxQuoteStyle": "double",
-      "semicolons": "always",
-      "trailingCommas": "all",
       "arrowParentheses": "always",
+      "bracketSameLine": false,
       "bracketSpacing": true,
-      "bracketSameLine": false
-    }
-  },
-  "css": {
-    "formatter": {
-      "quoteStyle": "double"
+      "jsxQuoteStyle": "double",
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
     }
   },
   "json": {
@@ -50,25 +68,13 @@
       "trailingCommas": "none"
     }
   },
-  "markdown": {
-    "formatter": {
-      "enabled": true,
-      "proseWrap": "always",
-      "lineWidth": 100,
-      "formatEmbeds": true
-    },
-    "linter": {
-      "enabled": false
-    }
-  },
   "linter": {
     "domains": {
       "next": "recommended",
-      "react": "recommended",
-      "playwright": "recommended"
+      "playwright": "recommended",
+      "react": "recommended"
     },
     "rules": {
-      "preset": "recommended",
       "a11y": {
         "preset": "recommended"
       },
@@ -82,6 +88,7 @@
         "useExhaustiveDependencies": "error",
         "useHookAtTopLevel": "error"
       },
+      "preset": "recommended",
       "style": {
         "noNonNullAssertion": "error",
         "useExportType": "error",
@@ -95,42 +102,43 @@
       }
     }
   },
-  "assist": {
-    "actions": {
-      "source": {
-        "organizeImports": {
-          "level": "on",
-          "options": {
-            "groups": [
-              ":NODE:",
-              [":PACKAGE:", "!@taskimum/**"],
-              "@taskimum/**",
-              ":ALIAS:",
-              ":PATH:"
-            ],
-            "identifierOrder": "natural",
-            "sortBareImports": false
-          }
-        },
-        "useSortedPackageJson": "on"
-      }
+  "markdown": {
+    "formatter": {
+      "enabled": true,
+      "formatEmbeds": true,
+      "lineWidth": 100,
+      "proseWrap": "always"
+    },
+    "linter": {
+      "enabled": false
     }
   },
   "overrides": [
     {
-      "includes": ["apps/web/src/messages/*.json"],
       "assist": {
         "actions": {
           "source": {
             "useSortedKeys": {
               "level": "on",
               "options": {
+                "groupByNesting": false,
                 "sortOrder": "natural"
               }
             }
           }
         }
-      }
+      },
+      "includes": ["**/*.{json,jsonc,ts,tsx,mts,cts}"]
+    },
+    {
+      "assist": {
+        "actions": {
+          "source": {
+            "useSortedKeys": "off"
+          }
+        }
+      },
+      "includes": ["**/package.json"]
     },
     {
       "includes": ["apps/web/**"],
@@ -147,13 +155,90 @@
                   }
                 ]
               }
-            }
+            },
+            "useComponentExportOnlyModules": "error"
           },
           "suspicious": {
             "noConsole": {
               "level": "error",
               "options": {
                 "allow": ["warn", "error"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useComponentExportOnlyModules": {
+              "level": "error",
+              "options": {
+                "allowExportNames": [
+                  "metadata",
+                  "generateMetadata",
+                  "viewport",
+                  "generateViewport",
+                  "generateStaticParams",
+                  "dynamic",
+                  "dynamicParams",
+                  "revalidate",
+                  "fetchCache",
+                  "runtime",
+                  "preferredRegion",
+                  "maxDuration"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@taskimum/api", "@taskimum/api/**", "**/api/src/**"],
+                    "message": "Keep the web and API workspaces independent."
+                  },
+                  {
+                    "group": ["@/app", "@/app/**", "**/../app", "**/../app/**"],
+                    "message": "Keep features independent of routes."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/{components,lib,i18n}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@taskimum/api", "@taskimum/api/**", "**/api/src/**"],
+                    "message": "Keep the web and API workspaces independent."
+                  },
+                  {
+                    "group": ["@/features", "@/features/**", "**/../features", "**/../features/**"],
+                    "message": "Keep shared code independent of features."
+                  }
+                ]
               }
             }
           }
@@ -180,5 +265,11 @@
         }
       }
     }
-  ]
+  ],
+  "vcs": {
+    "clientKind": "git",
+    "defaultBranch": "main",
+    "enabled": true,
+    "useIgnoreFile": true
+  }
 }

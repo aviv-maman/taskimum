@@ -31,8 +31,10 @@ to module internals, cycles and undeclared dependencies.
 
 ## Biome
 
-Root `biome.json` for formatting, linting and import organization. Prove prohibited imports fail in
-CI before considering dependency-cruiser. Verify the
+Use one `biome.json` at the repository root for formatting, linting and import organization. Keep
+web and API differences in `overrides`. Omit `root` (defaults to `true`) and `extends`.
+
+Prove prohibited imports fail in CI before considering dependency-cruiser. Verify the
 [architecture lint rules](#architecture-lint-rules) against the selected release.
 
 ### Defaults and exceptions
@@ -46,7 +48,7 @@ CI before considering dependency-cruiser. Verify the
 
 | Scope                     | Settings                                                                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Global                    | 2 spaces per indent, line width 100, LF line endings                                                                                     |
+| Global                    | Set `indentStyle: "space"`, `indentWidth: 2`, `lineEnding: "lf"` and `lineWidth: 100` explicitly.                                        |
 | JavaScript and TypeScript | Double quotes, always use semicolons, trailing commas everywhere supported, always parenthesize arrow parameters, enable bracket spacing |
 | JSX                       | Double quotes, closing bracket on its own line for multiline opening tags                                                                |
 | CSS                       | Double quotes                                                                                                                            |
@@ -57,17 +59,16 @@ CI before considering dependency-cruiser. Verify the
 
 ### Biome file scope
 
-Keep `files.ignoreUnknown: false` in root `biome.json` to keep diagnostics for unrecognized file
-types visible.
-[Biome configuration reference](https://biomejs.dev/reference/configuration/#filesignoreunknown).
+Set `files.ignoreUnknown: false` explicitly to keep diagnostics for unrecognized file types
+available. Rely on [Git integration](10-development-workflow.md#biome-git-integration) for ignored
+files, including build output, reports and downloaded skills.
 
-Exclusions take precedence over general file categories.
+Start [`files.includes`](https://biomejs.dev/reference/configuration/#filesincludes) with `**` to
+check maintained source, tests, configuration, CSS, translations and handwritten migrations.
 
-| Biome checks                | Files                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Include                     | Application source, tests, configuration, CSS, JSON, JSONC, translations and handwritten database migrations |
-| Exclude generated contracts | Hey API output under `apps/web/src/lib/api/generated/` and `apps/api/openapi.json`                           |
-| Exclude other artifacts     | Dependencies, build output, caches, test reports, coverage output and downloaded third-party skills          |
+- Use `!apps/web/src/lib/api/generated` so Biome can still analyze imported generated types.
+- Prevent indexing with `!!apps/api/openapi.json`, `!!skills-lock.json`, `!!pnpm-lock.yaml` and
+  `!!apps/web/AGENTS.md` while these files are generator-managed.
 
 Keep generated TypeScript in type checking. Regenerate contracts and check for drift in CI.
 Inclusion in Biome checks does not authorize sorting order-sensitive data.
@@ -79,16 +80,20 @@ boundaries. Order sortable imports by category, then use natural order within ea
 named imports.
 
 1. Node.js built-ins (`node:fs`)
-2. External dependencies (`react`, `fastify`)
-3. Workspace packages (`@taskimum/*`) where permitted
-4. Internal aliases (`@/`, `#modules/`)
-5. Relative paths (`./`, `../`)
+2. React and React DOM (`react`, `react/**`, `react-dom`, `react-dom/**`)
+3. Next.js (`next`, `next/**`)
+4. Other external dependencies (`next-intl`, `fastify`)
+5. Workspace packages (`@taskimum/*`) where permitted
+6. Internal aliases (`@/`, `#modules/`)
+7. Relative paths (`./`, `../`)
 
 Use inline `type` for mixed imports and `import type` for type-only statements. Preserve side-effect
 import order, including CSS.
 
 ```tsx
 import { type ReactNode, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/button";
 import type { Task } from "@/features/tasks";
 import { TaskCard } from "./task-card";
@@ -108,21 +113,30 @@ Set both Biome style rules to `error`.
 
 ### Sorting actions
 
-On explicit save enable only `organizeImports`, `useSortedPackageJson` and `useSortedKeys` in the
-scopes below. Keep all other sorting manual pending
-[DEF-014](deferred-decisions.md#deferred-decisions).
+On explicit save enable only `organizeImports`, `useSortedPackageJson`, `useSortedKeys` and
+`useSortedAttributes` for sorting. Omit disabled actions from `editor.codeActionsOnSave`.
 
-| Action                                                                                        | Scope and behavior                                                                                                                                                                                       |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [useSortedProperties](https://biomejs.dev/assist/actions/use-sorted-properties/)              | Group CSS declarations by purpose. Verify fallbacks, shorthand overrides and rendering before automatic edits.                                                                                           |
-| [useSortedInterfaceMembers](https://biomejs.dev/assist/actions/use-sorted-interface-members/) | Keep manual. Biome 2.6.12 can join two members when the final semicolon is absent.                                                                                                                       |
-| [useSortedAttributes](https://biomejs.dev/assist/actions/use-sorted-attributes/)              | Sort JSX and TSX attributes naturally between spreads. Moving a prop across a spread can change which value wins. Verify precedence and expression order.                                                |
-| [useSortedKeys](https://biomejs.dev/assist/actions/use-sorted-keys/javascript/)               | Sort [JSON](https://biomejs.dev/assist/actions/use-sorted-keys/json/) keys naturally (`item2` before `item10`) only in `apps/web/src/messages/*.json`. Leave other JSON and TypeScript objects unsorted. |
-| [useSortedPackageJson](https://biomejs.dev/assist/actions/use-sorted-package-json/)           | Apply package-specific ordering to `package.json`. Exclude it from generic key sorting.                                                                                                                  |
-| [organizeImports](https://biomejs.dev/assist/actions/organize-imports/javascript/)            | Follow the [import order](#import-organization).                                                                                                                                                         |
+| Action                                                                                        | Scope and behavior                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [useSortedProperties](https://biomejs.dev/assist/actions/use-sorted-properties/)              | Set `useSortedProperties: "off"`. Reordering `width` and `inline-size` can change the rendered width.                                                                                                                              |
+| [useSortedInterfaceMembers](https://biomejs.dev/assist/actions/use-sorted-interface-members/) | Set `useSortedInterfaceMembers: "off"`. Biome 2.6.12 can join members when a single-line interface lacks its final semicolon.                                                                                                      |
+| [useSortedAttributes](https://biomejs.dev/assist/actions/use-sorted-attributes/javascript/)   | For JSX and TSX, set `level: "on"`, `sortFirst: ["key", "ref"]` and `sortOrder: "natural"`. Sort each group between spreads independently.                                                                                         |
+| [useSortedKeys](https://biomejs.dev/assist/actions/use-sorted-keys/javascript/)               | For `**/*.{json,jsonc,ts,tsx,mts,cts}`, set `level: "on"`, `sortOrder: "natural"` and `groupByNesting: false`. Sort [JSON](https://biomejs.dev/assist/actions/use-sorted-keys/json/) and object keys with `item2` before `item10`. |
+| [useSortedPackageJson](https://biomejs.dev/assist/actions/use-sorted-package-json/)           | Keep `useSortedPackageJson: "on"` for package manifests.                                                                                                                                                                           |
+| [organizeImports](https://biomejs.dev/assist/actions/organize-imports/javascript/)            | Follow the [import order](#import-organization).                                                                                                                                                                                   |
 
-Use arrays for meaningful sequences such as task statuses. Document exceptions and leave uncertain
-cases unsorted until reviewed.
+Use a separate Biome override after the rule that enables key sorting. Set
+`includes: ["**/package.json"]` and `assist.actions.source.useSortedKeys` to `"off"`. Package
+manifests are the only file exception because they have their own sorting action.
+
+Preserve behavior when sorting keys and JSX attributes.
+
+- Use arrays for ordered data such as task statuses and CSV columns.
+- Evaluate order-dependent expressions in separate statements before constructing an object or
+  passing values as JSX props.
+- When an object must retain its key order, put a
+  [targeted suppression](https://biomejs.dev/guides/suppressions/) immediately above the
+  declaration, for example `// biome-ignore assist/source/useSortedKeys: Preserve CSV column order.`
 
 ### Import boundaries
 
@@ -150,8 +164,11 @@ Markdown files. Set Markdown formatter options `proseWrap: "always"`, `lineWidth
 
 Set `lint/style/useComponentExportOnlyModules` to `error` for React frontend code in `apps/web/`
 only. Keep exported utility functions in separate files. Allow documented Next.js framework exports
-through `allowExportNames`. Verify the list against the selected Next.js version before
-implementation (DEF-016).
+through `allowExportNames` in `apps/web/src/app/` only. Allow `metadata`, `generateMetadata`,
+`viewport`, `generateViewport`, `generateStaticParams` and the
+[route segment options](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config)
+`dynamic`, `dynamicParams`, `revalidate`, `fetchCache`, `runtime`, `preferredRegion` and
+`maxDuration`.
 
 [Biome rule reference](https://biomejs.dev/linter/rules/use-component-export-only-modules/).
 

@@ -1,0 +1,25 @@
+{
+  "Appearance": {
+    "dark": "Dark",
+    "light": "Light",
+    "name": "Appearance",
+    "system": "System"
+  },
+  "Common": {
+    "appName": "Taskimum",
+    "retry": "Try again",
+    "skip": "Skip to content"
+  },
+  "Errors": {
+    "back": "Back to projects",
+    "missing": "Page not found",
+    "missingDetail": "Check the address or return to your projects.",
+    "unavailable": "Something went wrong",
+    "unavailableDetail": "We couldn’t load this page. Please try again."
+  },
+  "Projects": {
+    "empty": "No projects yet",
+    "emptyDetail": "Projects you create or join will appear here.",
+    "title": "All projects"
+  }
+}

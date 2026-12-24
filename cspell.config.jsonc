@@ -1,8 +1,5 @@
 {
-  "version": "0.2",
-  "language": "en-US",
   "files": ["**/*.{md,ts,tsx,mts,css}", "apps/web/src/messages/en.json"],
-  "useGitignore": true,
   "ignorePaths": [
     "**/node_modules/**",
     "**/.next*/**",
@@ -12,8 +9,12 @@
     "**/test-results/**",
     "**/playwright-report/**",
     "apps/web/src/lib/api/generated/**",
+    "apps/web/AGENTS.md",
     "apps/api/openapi.json"
   ],
+  "language": "en-US",
+  "useGitignore": true,
+  "version": "0.2",
   "words": [
     "Astryx",
     "astryxdesign",
@@ -21,6 +22,7 @@
     "blockquotes",
     "Bowser",
     "Collina",
+    "domutils",
     "ENOTFOUND",
     "extensionless",
     "Gantt",

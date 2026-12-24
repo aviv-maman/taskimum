@@ -1,0 +1,64 @@
+@layer components {
+  .app-frame {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100svh;
+    background: var(--canvas);
+  }
+  .app-frame main {
+    display: grid;
+    flex: 1;
+  }
+  .skip-link {
+    position: absolute;
+    inset-block-start: 0.75rem;
+    inset-inline-start: var(--gutter);
+    z-index: 1;
+    padding: 0.75rem;
+    color: var(--brand);
+    background: var(--color-background-surface);
+  }
+  .skip-link:not(:focus) {
+    transform: translateY(-160%);
+  }
+  .app-frame-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem var(--gutter);
+    background: var(--color-background-surface);
+    border-block-end: 1px solid var(--line);
+  }
+  .app-frame-brand {
+    display: inline-flex;
+    gap: 0.625rem;
+    align-items: center;
+    font-size: 1.375rem;
+    font-weight: 750;
+    color: var(--ink);
+    letter-spacing: -0.035em;
+    text-decoration: none;
+  }
+  .app-frame-mark {
+    display: grid;
+    place-content: center;
+    inline-size: 2rem;
+    aspect-ratio: 1;
+    color: white;
+    background: linear-gradient(135deg, #8474ff, #5142dc);
+    border-radius: 0.625rem;
+    box-shadow:
+      inset 0 0 0 1px #4436ad22,
+      0 2px 4px #4436ad22;
+  }
+  .app-frame-mark::before {
+    inline-size: 1rem;
+    block-size: 0.55rem;
+    content: "";
+    border-block-end: 0.2rem solid;
+    border-left: 0.2rem solid;
+    transform: translateY(-0.1rem) rotate(-45deg);
+  }
+}

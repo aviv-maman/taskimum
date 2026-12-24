@@ -4,9 +4,12 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
-    "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"docs/**/*.md\" && cspell --no-progress",
+    "build": "pnpm --filter @taskimum/web build",
+    "check": "pnpm lint && markdownlint-cli2 \"AGENTS.md\" \"CHANGELOG.md\" \"docs/**/*.md\" && cspell --no-progress && pnpm typecheck",
+    "dev:web": "pnpm --filter @taskimum/web dev",
     "format": "biome format --write .",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "typecheck": "pnpm --filter @taskimum/web typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

@@ -2,18 +2,24 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.1 approved. M0.2 tooling is on `main`. M0.3 has not started.**
+**M0.3 frontend foundation is under review.**
 
 ## Current topic
+
+Review the frontend foundation,
+[translation argument checks](planning/04-configuration.md#internationalization) and
+[Biome sorting settings](planning/05-coding-conventions.md#sorting-actions). Verify that explicit
+saves preserve TypeScript interface member order and CSS declaration order.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
 Restore [project skills](development/skills.md) separately. Configure
 [branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone.
 
-Before [M0.3](planning/12-implementation-plan.md#m0--foundation), confirm no additional cost for the
-[security scans](planning/11-ai-agents.md#security-skills) and complete any outstanding review.
-Verify explicit saves in VS Code with the first frontend files. Follow the
+For [M0.3](planning/12-implementation-plan.md#m0--foundation), use the
+[local security checks](planning/11-ai-agents.md#security-skills). Run `pnpm dev:web` and open
+[Taskimum locally](http://taskimum.localhost:3000). Verify a production build with `pnpm build`.
+Keep M0.4 pending review. Follow the
 [skill schedule](planning/11-ai-agents.md#milestone-skill-workflow) and
 [dependency policy](planning/decisions.md#dependency-selection). Verify
 [M3 first-use requirements](planning/01-product-vision.md#m3-first-usable-version) before storing
@@ -65,7 +71,7 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
-- **M0.3** — Recheck [manual sorting](planning/05-coding-conventions.md#sorting-actions) and
+- **M0.3** — Recheck [sorting on save](planning/05-coding-conventions.md#sorting-actions) and
   [Next.js exports](planning/05-coding-conventions.md#react-component-exports).
 - **M0.4** — Revisit
   [Fastify timeouts](planning/12-implementation-plan.md#fastify-timeout-evaluation).

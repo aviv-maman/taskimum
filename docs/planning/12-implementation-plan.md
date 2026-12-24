@@ -74,9 +74,10 @@ at M5.
 
 ### Declaration checks
 
-Keep `skipLibCheck: false` in both apps. Check each dependency group as it enters the project.
-Include Biome and VS Code in the tooling compatibility review. Investigate alternatives before
-proposing a TypeScript downgrade or weaker checks.
+Follow the [per-app declaration settings](04-configuration.md#shared-strictness-settings). Check
+each dependency group as it enters the project. Include Biome and VS Code in the tooling
+compatibility review. Investigate alternatives before proposing a TypeScript downgrade or weaker
+checks.
 
 | Milestone | Type-check scope                                                                 |
 | --------- | -------------------------------------------------------------------------------- |

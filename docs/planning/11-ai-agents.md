@@ -40,16 +40,16 @@ example `.agents/skills/taskimum-review/SKILL.md`. The
 [skill name](https://agentskills.io/specification) must match its directory. The
 [Git ignore rules](../../.gitignore) exclude other skill directories by default.
 
-| File or directory                       | Commit?                          |
-| --------------------------------------- | -------------------------------- |
-| `AGENTS.md`                             | Yes                              |
-| `docs/development/skills.md`            | Yes                              |
-| `skills-lock.json`                      | Yes                              |
-| Our own project-specific skills         | Yes                              |
-| Downloaded third-party skills           | No, restore through the lockfile |
-| Personal/global skills                  | No                               |
-| Astryx-managed `AGENTS.md` instructions | Yes                              |
-| Temporary agent output and caches       | No                               |
+| File or directory                                 | Commit?                          |
+| ------------------------------------------------- | -------------------------------- |
+| `AGENTS.md`                                       | Yes                              |
+| `docs/development/skills.md`                      | Yes                              |
+| `skills-lock.json`                                | Yes                              |
+| Our own project-specific skills                   | Yes                              |
+| Downloaded third-party skills                     | No, restore through the lockfile |
+| Personal/global skills                            | No                               |
+| Next.js and Astryx blocks in `apps/web/AGENTS.md` | Yes                              |
+| Temporary agent output and caches                 | No                               |
 
 Maintain the [root instructions](../../AGENTS.md#development-skills) and
 [skill guide](../development/skills.md) as each milestone adds skills. Include purpose, source,
@@ -107,9 +107,9 @@ changes. Update documentation and verify results against acceptance criteria.
 | Next.js bundled documentation                                                                                                     | Vercel | Use natively                                                                                             |
 | Astryx CLI and agent guidance                                                                                                     | Meta   | Use natively                                                                                             |
 
-At M0.3, verify that `frontend-app-builder` passes security review, incurs no additional cost and
-supports individual installation under the [skill lockfile rules](#skill-lockfile). Report any
-blocker before installation.
+Defer `frontend-app-builder` until its free license, individual installation, security and
+compatibility with the image generation policy are verified. Use the reviewed Vercel skills and
+browser checks for frontend reviews.
 
 Keep Next.js, Astryx components and tokens, [plain CSS](07-ui-ux.md#styles) and
 [Astryx and Lucide icons](07-ui-ux.md#icons). Require approval for redesigns and additional UI
@@ -126,6 +126,9 @@ browser screenshots, and test
 | `typescript-update`        | Microsoft      | When needed |
 
 ### Security skills
+
+For M0.3, use local security review, dependency audits and browser checks. Keep managed scans
+pending until the account's allowance and absence of additional charges are confirmed.
 
 Use `security-best-practices` alongside Codex Security. It is the sole approved exception for skills
 distributed only through the [deprecated OpenAI skills catalog](https://github.com/openai/skills).

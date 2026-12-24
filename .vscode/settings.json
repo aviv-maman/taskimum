@@ -4,10 +4,12 @@
     "editor.formatOnSave": true
   },
   "editor.codeActionsOnSave": {
-    "source.fixAll.biome": "explicit",
-    "source.organizeImports.biome": "explicit",
-    "source.action.useSortedPackageJson.biome": "explicit",
+    "source.action.useSortedAttributes.biome": "explicit",
     "source.action.useSortedKeys.biome": "explicit",
-    "source.fixAll.markdownlint": "never"
-  }
+    "source.action.useSortedPackageJson.biome": "explicit",
+    "source.fixAll.biome": "explicit",
+    "source.fixAll.markdownlint": "never",
+    "source.organizeImports.biome": "explicit"
+  },
+  "js/ts.tsdk.path": "node_modules\\typescript"
 }
