@@ -312,6 +312,11 @@ verification and approval.
   of upgrading against the cost of maintaining and testing fixes for older releases, including
   possible LTS.
 
+- **Post-merge CI** — Before enabling automated deployments, reconsider running
+  [CI after merges](10-development-workflow.md#ci). Decide whether to check every merge or only
+  deployment candidates so the exact commit being deployed passes verification without unnecessary
+  repeat runs.
+
 - **CI caching** — Reassess the [pnpm store cache](10-development-workflow.md#ci-caching) if
   installations consistently exceed 15 seconds or registry failures recur. Compare representative
   runs before adding cache maintenance. Revisit Next.js and TypeScript caches if measured savings

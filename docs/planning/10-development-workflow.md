@@ -814,7 +814,8 @@ deployment on failure.
 Require manual deployment approval for the MVP. Disable automatic application updates. Use Docker
 Compose for Raspberry Pi hosting and versioned, reproducible release images tied to the
 [verified commit](#release-and-deployment-compatibility-checklist). Keep the application independent
-of the hosting provider.
+of the hosting provider. Before automating deployments, revisit
+[post-merge CI](deferred-decisions.md#open-planning-questions).
 
 Complete the [configuration review](12-implementation-plan.md#configuration-review) and validate
 effective settings before startup. After deployment verify internal
