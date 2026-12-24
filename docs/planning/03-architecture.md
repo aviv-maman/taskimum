@@ -52,13 +52,15 @@ taskimum/
 ├── LICENSE
 ├── package.json
 ├── playwright.config.ts
+├── playwright.e2e.config.ts
 ├── pnpm-lock.yaml
 ├── pnpm-workspace.yaml
 ├── README.md
 ├── SECURITY.md
 ├── skills-lock.json
 ├── tsconfig.base.json
-└── tsconfig.json
+├── tsconfig.json
+└── tsconfig.playwright.json
 ```
 
 ### Frontend

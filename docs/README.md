@@ -2,14 +2,13 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.6 API contracts and integration is under local review.**
+**M0.7 testing foundation is under local review.**
 
 ## Current topic
 
-Review [Hey API compatibility](planning/02-technology-stack.md#tooling-constraints),
-[contract generation and drift checks](planning/10-development-workflow.md#root-script-names) and
-[server-side requests](planning/03-architecture.md#frontend) to Fastify. Keep
-[internal probes](planning/03-architecture.md#health-and-readiness) and build details private.
+Review the [Playwright projects](planning/09-testing.md#playwright-projects),
+[test database safeguards](planning/09-testing.md#test-database-safeguards) and
+[browser server isolation](planning/09-testing.md#browser-test-servers).
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
@@ -20,6 +19,12 @@ For local API development, [configure PostgreSQL](development/postgresql.md) and
 service manually. Run `pnpm env:check` and `pnpm dev:api`. Check
 [liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
 Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
+
+Run `pnpm test:unit` without servers. For `pnpm test:api` and `pnpm test:e2e`, start PostgreSQL and
+configure the [test database](planning/04-configuration.md#test-database-configuration). Install
+[browser binaries](https://playwright.dev/docs/browsers) with
+`pnpm exec playwright install chromium firefox webkit` after installing or upgrading Playwright. Run
+`pnpm test:e2e --project=chromium` for a quick browser check or `pnpm test` for all projects.
 
 For web development, copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run
 `pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
@@ -76,10 +81,6 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
-- **M0.5** — Verify migration transactions and locking on a reserved session. Review
-  [database timeouts](planning/04-configuration.md#postgresql-query-and-transaction-timeouts) and
-  [query cancellation](planning/12-implementation-plan.md#fastify-timeout-evaluation).
-- **M0.7** — Verify [browser test server isolation](planning/09-testing.md#browser-test-servers).
 - **M0.8** — Verify [Renovate PR access](planning/deferred-decisions.md#open-planning-questions).
   Run both platforms and reassess [CI timeouts](planning/10-development-workflow.md#ci-job-timeouts)
   using actual runtimes.

@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@fastify/swagger": "^9.10.0",
+    "@playwright/test": "^1.66.1",
     "drizzle-kit": "^0.31.11"
   }
 }

@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "lib": ["es2026", "dom"]
+  },
+  "extends": "./tsconfig.json",
+  "include": ["playwright.config.ts", "playwright.e2e.config.ts"]
+}

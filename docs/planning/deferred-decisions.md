@@ -24,7 +24,6 @@ verification and approval.
 | DEF-013 | Exact OTP, cookie, rate limit and session parameters depend on provider and threat model.                                                                                                                                                                                                 | Before M1 authentication and again for account linking and external access                                                                                                                                                                                                                                                                                                                       |
 | DEF-014 | Reassess [interface and CSS sorting](05-coding-conventions.md#sorting-actions) independently on Biome upgrades.                                                                                                                                                                           | Before enabling either action, verify the upstream fix in the CLI and VS Code. Reparse sorted single-line interfaces without a final semicolon. Check CSS fallbacks, shorthand precedence and rendered width with overlapping logical and physical properties.                                                                                                                                   |
 | DEF-015 | Postgres.js is provisional pending authentication and deployment checks.                                                                                                                                                                                                                  | At M1 verify [Better Auth UUIDv7 defaults](03-architecture.md#authentication-tables) on actual inserts. Recheck [pool behavior](04-configuration.md#postgresql-pool), connection lifetime, TLS and prepared statements on the deployment platform. Reconsider `pg` if compatibility fails.                                                                                                       |
-| DEF-017 | Separate Next.js test builds may prevent interference with a running development server but require additional paths.                                                                                                                                                                     | At M0.7, test concurrent development and Playwright runs. Evaluate `.next-e2e` for `distDir` alongside generated type paths.                                                                                                                                                                                                                                                                     |
 | DEF-018 | HSTS duration and subdomain coverage depend on the deployment domain and reliable HTTPS.                                                                                                                                                                                                  | During HTTPS deployment, verify TLS and domain coverage before setting HSTS.                                                                                                                                                                                                                                                                                                                     |
 | DEF-019 | Public pages could benefit from static HTML caching.                                                                                                                                                                                                                                      | If public pages are introduced, evaluate rendering and CSP separately from authenticated pages.                                                                                                                                                                                                                                                                                                  |
 | DEF-020 | Astryx injects an inline `astryx-layer-slide-rules` stylesheet. Report-Only `style-src 'self'` flags it. A [Next.js nonce](https://nextjs.org/docs/app/guides/content-security-policy) does not cover arbitrary style attributes.                                                         | Before enforcement, verify a narrow policy for the positioning rules, retest themes and popovers, and check Lexical and drag interactions as introduced.                                                                                                                                                                                                                                         |
@@ -184,7 +183,7 @@ verification and approval.
   [Next.js](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins)
   accepts localhost subdomains in development.
   [Node lookup](https://nodejs.org/api/dns.html#dnslookuphostname-options-callback) can still return
-  `ENOTFOUND` on Windows. At M0.7 and M1 test
+  `ENOTFOUND` on Windows. At M1 test sign-in, sign-out,
   [browser navigation](09-testing.md#browser-test-servers), exact trusted origins and cookie
   isolation because [cookies span ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
 - **Session cookie caching** — Reconsider [caching](08-security.md#session-cookies) only if
@@ -368,23 +367,16 @@ verification and approval.
   [Playwright component testing](https://playwright.dev/docs/test-components) and its browser and
   gallery setup before adding the first `.test.tsx` file.
 
-- **Browser server isolation** — Playwright UI mode and VS Code start all
-  [project servers](https://playwright.dev/docs/api/class-testproject#test-project-web-server)
-  together. At M0.7, verify CLI, UI and VS Code behavior. Confirm browser projects share one server
-  pair, unit and API runs start none, and local production builds use test settings without relaxing
-  deployed HTTPS requirements. Apply the
-  [browser configuration fallback](09-testing.md#browser-test-servers) if needed.
-
-- **Playwright parallelism** — At M0.7, measure whether parallel unit tests improve runtime. Before
-  increasing [worker counts](09-testing.md#playwright-parallelism) for browser or database tests,
-  verify concurrent runs cannot interfere through shared accounts, fixtures or database state.
+- **Playwright parallelism** — Reassess unit test runtime when the suite grows. Before increasing
+  [worker counts](09-testing.md#playwright-parallelism) for browser or database tests, verify
+  concurrent runs cannot interfere through shared accounts, fixtures or database state.
 
 - **Playwright artifacts** — Before enabling uploads, review
   [artifact exposure](https://playwright.dev/docs/ci-intro) in public CI. Check who can download
   artifacts and whether reports, traces or screenshots contain credentials, session data or
   sensitive content.
 
-- **Playwright timing** — At M0.7, compare
+- **Playwright timing** — At M0.8, compare
   [timeout settings](09-testing.md#playwright-timeouts-and-retries) with measured local and CI
   performance, including server startup. Investigate slow or flaky tests before proposing changes.
 

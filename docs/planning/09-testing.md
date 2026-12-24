@@ -45,17 +45,18 @@ per project using the [test filenames](05-coding-conventions.md#playwright) and
 integration discovery to the integration directory and browser E2E discovery to the E2E directory.
 Exclude fixture files from discovery.
 
-Define [Playwright projects](https://playwright.dev/docs/test-projects) in one root
-`playwright.config.ts`. Allow individual projects to run locally.
+Define the [Playwright projects](https://playwright.dev/docs/test-projects) in two root configs. Use
+`playwright.config.ts` for unit and API tests and `playwright.e2e.config.ts` for browsers. Use
+`--project=<name>` to select a project within its config.
 
-| Project         | Coverage                                | Schedule        |
-| --------------- | --------------------------------------- | --------------- |
-| `unit`          | Isolated unit tests                     | Every CI run    |
-| `api`           | Fastify and database integration        | Every CI run    |
-| `chromium`      | Browser end-to-end workflows            | Every CI run    |
-| `firefox`       | Firefox compatibility                   | Before releases |
-| `webkit`        | WebKit compatibility                    | Before releases |
-| `mobile-chrome` | Emulated mobile layout and interactions | Before releases |
+| Project         | Coverage                         | Schedule        |
+| --------------- | -------------------------------- | --------------- |
+| `unit`          | Isolated unit tests              | Every CI run    |
+| `api`           | Fastify and database integration | Every CI run    |
+| `chromium`      | Browser end-to-end workflows     | Every CI run    |
+| `firefox`       | Firefox compatibility            | Before releases |
+| `webkit`        | WebKit compatibility             | Before releases |
+| `mobile-chrome` | Pixel 7 emulation in Chromium    | Before releases |
 
 ### Browser test defaults
 
@@ -88,25 +89,30 @@ workspace time zone change and cover all exclusions.
 
 ### Browser test servers
 
-Share one server configuration across browser projects in the root `playwright.config.ts`. Verify
-[server isolation at M0.7](deferred-decisions.md#open-planning-questions) before relying on this
-setup across all run modes. If the shared configuration starts servers for unit or API tests or
-causes port conflicts, isolate browser projects in root `playwright.e2e.config.ts`.
+Share a top-level server pair across all projects in `playwright.e2e.config.ts`.
+[Project-level servers](https://playwright.dev/docs/api/class-testproject#test-project-web-server)
+compete for the same ports when multiple projects run. In UI mode and VS Code, select only the
+configuration needed for the run. VS Code can keep the browser test servers running between runs.
+Use **Run global teardown** in the Playwright sidebar to free the ports before running `pnpm test`
+or `pnpm test:e2e`.
 
 Use Playwright’s [`webServer`](https://playwright.dev/docs/test-webserver) to start and stop both
 application servers automatically for browser tests only. Use `reuseExistingServer: false` for both
-and the [configured startup timeout](#playwright-timeouts-and-retries) for each. Keep ports
-configurable.
+and the [configured startup timeout](#playwright-timeouts-and-retries) for each. Set `E2E_WEB_PORT`
+and `E2E_API_PORT` in the invoking environment to override the distinct ports. Run `next build` and
+`next start` with
+[`NODE_ENV=test`](https://nextjs.org/docs/app/guides/environment-variables#test-environment-variables)
+to skip `.env.local`. Keep production HTTPS validation unchanged. Fastify uses the
+[test role](04-configuration.md#test-database-configuration) and probes `/health/ready`.
 
 | E2E service                                                          | Default address                       |
 | -------------------------------------------------------------------- | ------------------------------------- |
 | Next.js browser origin (`use.baseURL` and both apps’ test `APP_URL`) | `http://test.taskimum.localhost:3100` |
-| Next.js production build readiness (`webServer.url`, provisional)    | `http://127.0.0.1:3100`               |
+| Next.js production build readiness (`webServer.url`)                 | `http://127.0.0.1:3100`               |
 | Fastify                                                              | `http://127.0.0.1:8100`               |
 
-At M0.7, verify readiness over `127.0.0.1` and navigation through the browser hostname on each
-supported browser. Check cookie isolation and trusted origins. Repeat with a real sign-in and
-sign-out when Better Auth is integrated at M1.
+Verify readiness over `127.0.0.1` and navigation through the browser hostname on each supported
+browser. Check cookie isolation and trusted origins with real sign-in and sign-out at M1.
 
 Use a fresh [Playwright browser context](https://playwright.dev/docs/browser-contexts) per test. Use
 the same configured Next.js port for navigation and readiness. Keep the loopback probe separate from
@@ -149,9 +155,17 @@ Use the browser retry for diagnostics. A test that passes only on retry still fa
 | `use.video`                                                | `"off"`             | `"off"`                              |
 | Reporters                                                  | `list`              | `github` and `html`                  |
 
-Set `outputDir` to `test-results/`. Configure the HTML reporter with
-`outputFolder: "playwright-report/"` and `open: "never"`. Follow the
-[CI upload policy](10-development-workflow.md#ci).
+Playwright
+[cleans its output directory](https://playwright.dev/docs/api/class-testconfig#test-config-output-dir)
+on each invocation. Keep both stages of `pnpm test` separate under the ignored roots.
+
+| Configuration              | `outputDir`              | CI HTML `outputFolder`        |
+| -------------------------- | ------------------------ | ----------------------------- |
+| `playwright.config.ts`     | `test-results/unit-api/` | `playwright-report/unit-api/` |
+| `playwright.e2e.config.ts` | `test-results/e2e/`      | `playwright-report/e2e/`      |
+
+Set [HTML reporter](https://playwright.dev/docs/test-reporters#html-reporter) `open` to `"never"`.
+Follow the [CI upload policy](10-development-workflow.md#ci).
 
 ## Development push safeguards
 
