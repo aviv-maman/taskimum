@@ -16,11 +16,6 @@ playwright-report/
 !/apps/api/.env.test.example
 !/apps/api/.env.test.migration.example
 
-# Restore these third-party skills from skills-lock.json.
-/.agents/skills/diagnosing-bugs/
-/.agents/skills/handoff/
-/.agents/skills/ponytail-review/
-/.agents/skills/security-best-practices/
-/.agents/skills/typescript-project-setup/
-/.agents/skills/typescript-strict/
-/.agents/skills/writing-for-agents/
+# Track only Taskimum-authored skill directories.
+/.agents/skills/*
+!/.agents/skills/taskimum-*/

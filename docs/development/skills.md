@@ -28,7 +28,9 @@ Both start at M0.2. Apply the same manual review and verification as for the ini
 
 ## Manual installation and verification
 
-1. Review the lock diff before restoring. For any new or changed bundle, check the upstream owner,
+1. Before adding or restoring third-party skills, check their names against the
+   [reserved prefix](../planning/11-ai-agents.md#skill-lockfile). Stop and report any collision.
+   Review the lock diff before restoring. For any new or changed bundle, check the upstream owner,
    maintenance, free license, exact commit and
    [security requirements](../planning/11-ai-agents.md#development-skills). Inspect a separate local
    snapshot outside agent discovery with Codex Security `check-skills`. Include hidden files,
@@ -42,8 +44,7 @@ Both start at M0.2. Apply the same manual review and verification as for the ini
 3. For an approved addition or update, run
    `skills add <owner>/<repo>@<full-commit> --skill <name> --agent codex --no-gitignore -y` in a
    clean temporary directory with the same environment. Select only the reviewed name. Check the
-   generated entry against the snapshot before incorporating it in the root lock. Ignore each
-   downloaded directory individually. Keep authored skills tracked.
+   generated entry against the snapshot before incorporating it in the root lock.
 4. Verify the exact name, source, path and commit. Compare the
    [v2 content hash](https://github.com/vercel-labs/skills#lock-file-content-hash) of the reviewed
    bundle, lock entry and installed files. Verify a clean frozen restore leaves the lock unchanged
