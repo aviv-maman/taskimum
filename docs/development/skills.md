@@ -26,6 +26,17 @@ Both start at M0.2. Apply the same manual review and verification as for the ini
 | [ponytail-review](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review)       | Review substantial changes and affected callers before closing each sub-milestone.       | Read-only. Use the locked path, skip alternate distributions, hooks and recording.                                |
 | [diagnosing-bugs](https://github.com/mattpocock/skills/tree/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/diagnosing-bugs) | Reproduce difficult bugs or performance regressions, isolate the cause and test the fix. | Use synthetic inputs and redacted output. Skip the interactive Bash template on Windows. Remove temporary probes. |
 
+## Frontend
+
+From M0.3, use these pinned MIT-licensed Vercel skills. Apply the manual review below before
+updates.
+
+| Skill and upstream                                                                                                                                   | Use                                                  | Limits                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [vercel-react-best-practices](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-best-practices) | Review rendering, client boundaries and bundle size. | Check examples against bundled Next.js docs. Skip unrelated optimizations.   |
+| [vercel-composition-patterns](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/composition-patterns) | Review component APIs and shared React state.        | Prefer existing Astryx components. Avoid speculative abstractions.           |
+| [web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines)      | Check interaction, layout and accessibility.         | Use the bundled guidelines offline. Verify with keyboard and browser checks. |
+
 ## Manual installation and verification
 
 1. Before adding or restoring third-party skills, check their names against the

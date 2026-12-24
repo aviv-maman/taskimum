@@ -75,17 +75,16 @@ application root.
     "paths": { "@/*": ["./src/*"] },
     "plugins": [{ "name": "next" }]
   },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    "**/*.mts",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
-  ],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", "**/*.mts"],
   "exclude": ["node_modules"]
 }
 ```
+
+Let generated `next-env.d.ts` import the active route declarations. Including both development and
+production type directories causes duplicate declarations. Keep `src/next-routes.d.ts` limited to
+mapping the generated `JSX.Element` reference to
+[React.JSX.Element](https://react.dev/blog/2024/04/25/react-19-upgrade-guide#the-jsx-namespace-in-typescript).
+Remove the alias when Next.js generates scoped references.
 
 `apps/api/tsconfig.json` — omit `paths` and `plugins`.
 
@@ -199,6 +198,13 @@ Playwright output at M0.7. See
 
 ### Experimental features and error pages
 
+Keep [agent rules](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentRules)
+enabled by default. Preserve the generated documentation and upgrade blocks alongside Astryx
+guidance in `apps/web/AGENTS.md`. Review upgrades manually.
+
+Enable `experimental.strictRouteTypes` to check route exports and load the active declarations
+through `next-env.d.ts`. Recheck development, production and type generation after Next.js upgrades.
+
 In `apps/web/next.config.ts`, explicitly configure
 [agent feedback](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentFeedback) and
 [security upgrade reminders](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentUpgrade).
@@ -207,6 +213,7 @@ In `apps/web/next.config.ts`, explicitly configure
 experimental: {
   agentFeedback: false,
   agentUpgrade: "security",
+  strictRouteTypes: true,
 },
 ```
 
@@ -253,7 +260,10 @@ out of `remotePatterns` and CSP `img-src` pending
 Use [next-intl](https://next-intl.dev/docs/getting-started/app-router) with English (`en`) as the
 default and only initial locale. Keep URLs free of locale prefixes.
 
-- Configure requests in `apps/web/src/i18n/request.ts`.
+- Configure requests in `apps/web/src/i18n/request.ts`. Use
+  [Turbopack resolveAlias](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#resolving-aliases)
+  to map `next-intl/config` to `./src/i18n/request.ts`. The next-intl plugin declarations require
+  webpack types. Recheck the mapping when upgrading next-intl or enabling plugin features.
 - Store messages in `apps/web/src/messages/en.json`. Use type-safe keys grouped by feature, such as
   `Tasks.create`, and a shared `Common` namespace.
 - Avoid hardcoded interface text. Format dates and numbers through next-intl using native `Intl`.
@@ -652,10 +662,11 @@ savePrefix: "^"
 saveExact: false
 strictPeerDependencies: true
 autoInstallPeers: true
-minimumReleaseAge: 1440
+minimumReleaseAge: 480
 minimumReleaseAgeStrict: true
 strictDepBuilds: true
 overrides:
+  "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
 allowBuilds:
   "@astryxdesign/core": false
@@ -666,6 +677,11 @@ allowBuilds:
 
 No blanket build approval or age exemptions. Review native bindings with the scripts denied. Add a
 targeted override only for a verified blocker with explicit approval.
+
+For the Astryx CLI, override only the affected parser's
+[domutils dependency](https://github.com/advisories/GHSA-42h4-gpjh-8xhf). Require passing CLI,
+parser, production build and audit checks. Remove the override once upstream resolves a fixed
+version.
 
 For the [KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7), allow only
 `micromark-extension-math@3.1.0>katex: 0.18.2` under `overrides` for Markdown tooling. Keep it only

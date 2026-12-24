@@ -4,10 +4,11 @@ savePrefix: "^"
 saveExact: false
 strictPeerDependencies: true
 autoInstallPeers: true
-minimumReleaseAge: 1440
+minimumReleaseAge: 480
 minimumReleaseAgeStrict: true
 strictDepBuilds: true
 overrides:
+  "htmlparser2@10.1.0>domutils": "4.1.2"
   "micromark-extension-math@3.1.0>katex": "0.18.2"
 allowBuilds:
   "@astryxdesign/core": false

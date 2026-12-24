@@ -4,10 +4,10 @@
     "style": "dash"
   },
   "MD013": {
-    "line_length": 100,
+    "code_blocks": false,
     "heading_line_length": 100,
-    "tables": false,
-    "code_blocks": false
+    "line_length": 100,
+    "tables": false
   },
   "MD018": true,
   "MD019": true,

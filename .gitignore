@@ -1,6 +1,8 @@
 node_modules/
 *.tsbuildinfo
 .next/
+/apps/web/next-env.d.ts
+/apps/web/GEMINI.md
 .next-e2e/
 coverage/
 test-results/

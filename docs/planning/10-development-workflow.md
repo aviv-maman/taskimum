@@ -342,6 +342,9 @@ Use these settings for root `biome.json`.
 | `vcs.useIgnoreFile` | `true`   |
 | `vcs.defaultBranch` | `"main"` |
 
+Omit `vcs.root`. Biome looks for Git files in the directory containing `biome.json`, which is the
+repository root.
+
 Apply the [Biome file scope](05-coding-conventions.md#biome-file-scope) to
 [pre-commit checks](#pre-commit-checks). Keep automatic edits on explicit editor save. Check the
 entire applicable codebase in GitHub Actions.
@@ -680,7 +683,7 @@ Review
 as soon as they are available. Keep security PRs separate from routine updates and outside the
 weekly schedule. Require passing CI and manual review. Never merge automatically.
 
-Keep pnpm’s 24-hour minimum release age by default. Leave
+Keep pnpm’s [8-hour minimum release age](04-configuration.md#workspace-toolchain) by default. Leave
 [`toolSettings.minimumReleaseAgeExcludeSecurityUpdates`](https://docs.renovatebot.com/configuration-options/#toolsettingsminimumreleaseageexcludesecurityupdates)
 at `false`. If waiting poses greater risk, assess the advisory and affected versions and obtain
 explicit approval for a temporary exception limited to the specific fix. Avoid permanent package

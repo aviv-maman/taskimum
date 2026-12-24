@@ -1,0 +1,42 @@
+@layer base {
+  [data-astryx-theme="neutral"] {
+    font-family: var(--font-family-body);
+    color: var(--ink);
+    background: var(--canvas);
+  }
+
+  :focus-visible {
+    outline: 0.18rem solid var(--brand);
+    outline-offset: 0.2rem;
+  }
+
+  h1,
+  h2 {
+    line-height: 1.2;
+    color: var(--ink);
+    letter-spacing: -0.03em;
+  }
+  h1 {
+    font-size: clamp(1.625rem, 3vw, 2rem);
+  }
+  h2 {
+    font-size: 1.5rem;
+  }
+  p {
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+}
+
+@layer components {
+  .status-panel {
+    min-block-size: 80svh;
+    padding: 24svh var(--gutter) 3rem;
+    text-align: center;
+  }
+
+  .status-panel p {
+    margin-block: 0.75rem 1.5rem;
+  }
+}
