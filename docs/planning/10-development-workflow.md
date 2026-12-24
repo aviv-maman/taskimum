@@ -104,29 +104,28 @@ when finished.
 Generated artifacts must be reproducible and checked for drift in CI. Never hand-edit generated
 files. Verify `**/playwright/.auth/` is ignored before saving session state.
 
-| Setting                                                                                                                                                     | Decision                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Default branch                                                                                                                                              | `main`                                                                              |
-| Permanent `develop` branch                                                                                                                                  | No                                                                                  |
-| Changes through pull requests                                                                                                                               | Yes                                                                                 |
-| Required CI checks                                                                                                                                          | All [five main jobs](#main-ci-jobs) and [PR title validation](#pull-request-titles) |
-| [GitHub ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | `Protect main`, active on `main`                                                    |
-| Bypass list                                                                                                                                                 | Empty, including administrators                                                     |
-| Require branches up to date before merging                                                                                                                  | Yes                                                                                 |
-| Require linear history                                                                                                                                      | Yes                                                                                 |
-| Delete `main`                                                                                                                                               | Blocked                                                                             |
-| Require signed commits                                                                                                                                      | No initially                                                                        |
-| Merge strategy                                                                                                                                              | Squash merge                                                                        |
-| Merge commits                                                                                                                                               | Disabled                                                                            |
-| Rebase merging                                                                                                                                              | Disabled                                                                            |
-| Delete merged branches                                                                                                                                      | [Automatic cleanup](#merged-branch-cleanup)                                         |
-| Force pushes to `main`                                                                                                                                      | Disabled                                                                            |
-| Required human approvals                                                                                                                                    | `0` initially                                                                       |
-| Automatic PR merging                                                                                                                                        | Disabled initially                                                                  |
+| Setting                                                                                                                                                     | Decision                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Default branch                                                                                                                                              | `main`                                      |
+| Permanent `develop` branch                                                                                                                                  | No                                          |
+| Changes through pull requests                                                                                                                               | Yes                                         |
+| Required CI checks                                                                                                                                          | All [three CI jobs](#main-ci-jobs)          |
+| [GitHub ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) | `Protect main`, active on `main`            |
+| Bypass list                                                                                                                                                 | Empty, including administrators             |
+| Require branches up to date before merging                                                                                                                  | Yes                                         |
+| Require linear history                                                                                                                                      | Yes                                         |
+| Delete `main`                                                                                                                                               | Blocked                                     |
+| Require signed commits                                                                                                                                      | No initially                                |
+| Merge strategy                                                                                                                                              | Squash merge                                |
+| Merge commits                                                                                                                                               | Disabled                                    |
+| Rebase merging                                                                                                                                              | Disabled                                    |
+| Delete merged branches                                                                                                                                      | [Automatic cleanup](#merged-branch-cleanup) |
+| Force pushes to `main`                                                                                                                                      | Disabled                                    |
+| Required human approvals                                                                                                                                    | `0` initially                               |
+| Automatic PR merging                                                                                                                                        | Disabled initially                          |
 
-At M0.8, activate `Protect main` with only the required status checks pending. Run CI and PR title
-validation successfully. Verify six unique, stable check names and immediately require all six.
-Confirm a failing check blocks merging.
+Keep the existing checks required until all replacement checks pass on the reviewed PR head. Require
+the three stable names from GitHub Actions together. Verify that failures block merging.
 [GitHub requires recent successful checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
 within the previous seven days.
 
@@ -175,7 +174,7 @@ references. Only the clone running the merge command gets automatic local cleanu
    the reviewed commit and remove the branch locally and remotely.
 
    ```sh
-   gh pr merge <number> --squash --match-head-commit <reviewed-sha> --delete-branch
+   gh pr merge <number> --squash --subject "$validated_title" --match-head-commit <reviewed-sha> --delete-branch
    ```
 
 3. Confirm GitHub reports the PR merged. Fetch `origin`, switch to `main`, fast-forward with
@@ -267,17 +266,9 @@ files.
 2. Require the checked-out branch and commit. If any update would send another branch or commit,
    stop and ask the maintainer to switch first. Allow deletion of other remote branches without
    running checks for deleted refs.
-3. Check the outgoing commit once in a temporary copy under `.tmp-review/`. Keep staged, unstaged
-   and untracked changes out of it. Use a separate
-   [offline frozen install](https://pnpm.io/cli/install) with install scripts disabled. Remove the
-   copy on success or failure.
-4. Run the [environment consistency checks](#environment-checks) for committed templates,
-   configuration and documentation.
-5. Run `pnpm typecheck` across all TypeScript projects.
-6. Run `pnpm test:unit`.
 
-Keep GitHub branch protection independent of local hooks. Require type checking and unit tests in
-[CI](#ci) and omit both from `pre-commit`.
+Aim for under 200 ms in the hook, excluding network time. Never install dependencies in hooks. Run
+type checks and unit tests in [CI](#ci). Keep GitHub branch protection independent of hooks.
 
 Keep production builds, integration tests and browser E2E tests out of local Git hooks. Run them
 manually or through the [required CI and release checks](09-testing.md#playwright-projects).
@@ -318,7 +309,7 @@ through the [skill guide](../development/skills.md), outside pre-commit.
 
 Run Biome formatting, linting and import checks on applicable staged files, markdownlint on staged
 Markdown, [CSpell](#spell-checking) on applicable staged files and LF checks on staged text files.
-Run [environment checks](#environment-checks) on every commit.
+Run [environment checks](#environment-checks) on every commit. Aim for 1–3 seconds total.
 
 Read the staged contents from Git’s index, including added and renamed files. Respect `.gitignore`
 and tool exclusions. Never auto-fix, rewrite, restage or disturb unstaged work. Block the commit on
@@ -337,7 +328,7 @@ Never modify files in a hook.
 - On every commit, check the structure of each existing private file against its
   [template](04-configuration.md#environment-template-consistency). Missing private files block only
   commands that require them.
-- Before push and in CI, check committed templates against the corresponding Zod definitions and
+- At commit time and in CI, check committed templates against the corresponding Zod definitions and
   documentation. Flag missing, duplicate, obsolete or undocumented settings. CI must work without
   contributors’ private files.
 - Validate effective values before deployment and at startup. Allow platform-provided values without
@@ -480,7 +471,7 @@ with explicit OS versions. Default to x64. Leave self-hosted runners disabled in
 
 | Runner             | Schedule                                                                      | Coverage                                                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `ubuntu-24.04`     | Every PR targeting `main`, every push to `main` and manual CI runs            | All five main CI jobs                                                                                                                |
+| `ubuntu-24.04`     | Every PR targeting `main`, every push to `main` and manual CI runs            | Three parallel checks                                                                                                                |
 | `windows-2025`     | Before each release and on manual request                                     | Clean dependency installation, TypeScript, Biome and formatting, unit tests, production builds, Git hooks and cross-platform scripts |
 | `ubuntu-24.04-arm` | Manual only, required before ARM64 Raspberry Pi deployment. Skip routine PRs. | Verify dependency installation, native dependencies, production builds and application startup                                       |
 
@@ -513,21 +504,34 @@ manual reruns after temporary infrastructure failures.
 
 ### Main CI jobs
 
-Run these five jobs on Linux with frozen dependency installation wherever needed. Require all five
-checks before merging. Use
-[job dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
-so a failed prerequisite stops dependent jobs.
+Require three independent Linux jobs. Install once per active job with a frozen lockfile. Keep
+deployment separate. Run the complete suite on pushes to main and manual runs.
 
-| Job           | Requires                           | Checks                                                                                                                 |
-| ------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `quality`     | None                               | Biome, markdownlint, CSpell, environment consistency, Renovate configuration, `pnpm peers check` and dependency audits |
-| `typecheck`   | `quality`                          | TypeScript, dependency boundaries and generated types                                                                  |
-| `unit`        | `quality`                          | Isolated unit tests                                                                                                    |
-| `integration` | `quality`                          | Disposable PostgreSQL, migrations and API integration tests                                                            |
-| `e2e`         | `typecheck`, `unit`, `integration` | Production builds and Chromium browser tests                                                                           |
+- `verify` runs Biome, markdownlint, CSpell, environment checks, peer checks, audits, generated
+  contract and boundary checks, TypeScript and unit tests. Run hook regressions, workflow checks and
+  Renovate validation for changes to the respective tools, their inputs or CI itself.
+- `integration` checks Fastify timeouts, database migrations and API integration.
+- `e2e` checks production builds and Chromium. Use
+  [headless shell](https://playwright.dev/docs/browsers#chromium-headless-shell) with
+  `pnpm exec playwright install --only-shell chromium`. Verify system libraries and fonts on fresh
+  runners. Add `--with-deps` if required. In both database jobs overlap the pinned PostgreSQL
+  download with setup and verify it before starting separate disposable databases.
 
-Run the three middle jobs in parallel. Check generated files for drift and review dependency changes
-before merging. Keep deployment separate from CI.
+On PRs compare the checked-out merge with its verified base parent. Include both sides of renames
+and deletions. Run all checks for unknown, mixed or uncertain changes. Keep the
+[required workflow active](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
+and skip irrelevant steps before downloads.
+
+- For Markdown alone check spelling and Markdown. Include environment validation for
+  `docs/planning/04-configuration.md`.
+- For hooks or Renovate configuration alone check the affected tooling without application tests.
+- For web presentation alone skip integration. For API tests alone skip browser tests.
+- Cover runtime, contracts, database, dependencies and shared configuration with all application
+  checks. Run all checks for workflow changes.
+
+Measure setup, queue and execution separately. Aim for initial feedback in 10–20 seconds,
+documentation PRs in 10–25 seconds and ordinary application PRs in 35–60 seconds. Investigate
+repeated runs over 90 seconds. Compare median and 90th percentile over ten representative runs.
 
 ### CI job timeouts
 
@@ -538,10 +542,7 @@ duration.
 
 | Job                               | Maximum minutes |
 | --------------------------------- | --------------- |
-| PR title validation               | 5               |
-| `quality`                         | 10              |
-| `typecheck`                       | 10              |
-| `unit`                            | 10              |
+| `verify`                          | 10              |
 | `integration`                     | 15              |
 | `e2e` including production builds | 30              |
 | Windows compatibility             | 20              |
@@ -561,26 +562,20 @@ checking enabled. Never cache test databases, environment files or secrets.
 
 ### Pull request titles
 
-Run the required check in a separate workflow named `PR Title` at `.github/workflows/pr-title.yml`.
-Use `contents: read` only and skip dependency installation. Treat the title as untrusted data and
-never interpolate it into shell code. Title edits must leave the main CI workflow untouched.
-
-Require a GitHub Actions title check for every PR targeting `main`, including Renovate PRs. Reuse
-the [commit subject validator](#commit-messages) without additional dependencies. Git-generated
-commit exceptions apply only to the local hook. Reject invalid titles with guidance and never
-rewrite them automatically.
-
-Validate on
-[`pull_request` events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
-of type `opened`, `reopened`, `synchronize` and `edited`. Configure GitHub to use the PR title as
-the default
+The maintainer runs `node scripts/check-subject.mts` with `PR_TITLE` set to the proposed title
+before opening a PR. Check the published title after creation and again before squash merging,
+including Renovate PRs. Read the current title and head SHA with
+[gh pr view](https://cli.github.com/manual/gh_pr_view). Pass the validated title as a literal
+argument to `--subject` and pin the reviewed commit as in [branch cleanup](#merged-branch-cleanup).
+Never evaluate titles as shell code or apply local Git subject exemptions. Stop on a mismatch.
+GitHub UI merges can bypass these local checks. Keep the PR title as the default
 [squash commit subject](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests).
 
 ### CI security
 
 Keep
 [GitHub secret scanning and push protection](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning)
-enabled for this public repository. Coverage depends on supported patterns. In `quality`, check
+enabled for this public repository. Coverage depends on supported patterns. In `verify`, check
 workflows with [actionlint](https://github.com/rhysd/actionlint) for syntax and expressions and
 [zizmor](https://docs.zizmor.sh/usage/) in offline mode for unsafe permissions and workflow
 practices. Verify release archives by SHA-256 before use. Offline checks do not monitor new

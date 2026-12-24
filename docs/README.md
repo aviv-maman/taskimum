@@ -8,7 +8,7 @@ Taskimum is an open-source project management application for individuals and sm
 
 Review [local hooks](planning/10-development-workflow.md#local-hooks-and-editor),
 [architecture checks](planning/05-coding-conventions.md#architecture-lint-rules) and
-[CI](planning/10-development-workflow.md#ci). After the first successful PR checks, finish
+[CI](planning/10-development-workflow.md#ci). Verify the parallel jobs and timings before updating
 [branch protection](planning/10-development-workflow.md#version-control). Run
 [compatibility](planning/10-development-workflow.md#compatibility-workflow) with `Both` once GitHub
 can dispatch the workflow from `main`.

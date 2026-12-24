@@ -316,10 +316,10 @@ verification and approval.
   setup and both cache hits and misses where applicable. Recommend shorter limits wherever possible,
   allowing for normal variation. Present the measurements and proposed changes for approval.
 
-- **CI caching** — At M0.8, measure
-  [CI performance with pnpm caching alone](10-development-workflow.md#ci-caching). Revisit Next.js
-  build caching and TypeScript incremental caching if measured savings justify the extra setup and
-  cache isolation requirements.
+- **CI caching** — At M0.8, compare cold and warm runs with uncached installs using the
+  [pnpm store cache](10-development-workflow.md#ci-caching). Revisit Next.js build caching and
+  TypeScript incremental caching if measured savings justify the extra setup and cache isolation
+  requirements.
 
 - **Renovate PR access** — At M0.8, verify that the
   [Renovate app](https://docs.renovatebot.com/security-and-permissions/) can open an update PR under

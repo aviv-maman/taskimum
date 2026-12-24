@@ -39,10 +39,8 @@ Commit on a short-lived branch. The hooks check staged content, local environmen
 the commit subject. They leave unstaged changes alone. Checkout and merge reminders require manual
 action. Run `pnpm check:hooks` to exercise hooks in a disposable repository.
 
-Switch to the branch you want to push first. The hook blocks direct pushes to `main`. It checks
-configuration, types and unit tests in a temporary copy of the commit you are sending. You can leave
-other edits open. Commit any fixes you want included. If the offline install reports a missing
-package, run `pnpm install --frozen-lockfile` in the repository and try again.
+Switch to the branch you want to push first. The hook blocks pushes to `main` and pushes of a
+different branch or commit. Leave other edits open. CI checks the proposed merge.
 
 ## Maintainer workflow
 
@@ -53,7 +51,8 @@ package, run `pnpm install --frozen-lockfile` in the repository and try again.
 2. Run `pnpm check`, `pnpm test` and `pnpm build`. Run `pnpm audit` for dependency changes. Review
    computed imports and private re-exports manually. Check applicable
    [changelog requirements](docs/planning/10-development-workflow.md#version-control).
-3. Open a PR targeting `main`. Review changes and check results before squash merging. Follow
+3. Follow [title validation](docs/planning/10-development-workflow.md#pull-request-titles) when
+   opening a PR targeting `main` and before merging. Review changes and check results. Follow
    [merged branch cleanup](docs/planning/10-development-workflow.md#merged-branch-cleanup).
 4. Before release or deployment, run the applicable
    [compatibility checks](docs/planning/10-development-workflow.md#compatibility-workflow).

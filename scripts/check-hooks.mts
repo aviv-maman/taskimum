@@ -92,26 +92,16 @@ try {
   push([`(delete) ${zero} refs/heads/old ${tip}`], /^$/, true);
   push([update(tip), `refs/heads/main ${tip} refs/heads/other ${zero}`], /Switch to the branch/);
 
-  // A working-tree correction must not hide a type error in the outgoing commit.
+  push([`refs/heads/test/hooks ${tip} refs/heads/main ${zero}`], /open a PR/);
+  push([update(git("rev-parse", "HEAD^").trim())], /Switch to the branch/);
+  // A normal push needs only Git, even with staged and unstaged edits.
   const probe = "scripts/outgoing.mts";
-  const broken = 'export const count: number = "wrong";\n';
-  const fixed = "export const count: number = 1;\n";
-  writeFileSync(join(cwd, probe), broken);
+  writeFileSync(join(cwd, probe), "staged\n");
   git("add", probe);
-  git("commit", "-qm", "broken", "--no-verify");
-  const bad = git("rev-parse", "HEAD").trim();
-  writeFileSync(join(cwd, probe), fixed);
-  push([update(bad)], /TS2322/);
-  git("add", probe);
-  git("commit", "-qm", "fixed", "--no-verify");
-  const good = git("rev-parse", "HEAD").trim();
-  push([update(bad)], /Switch to the branch/);
-  writeFileSync(join(cwd, probe), broken);
-  git("add", probe);
-  writeFileSync(join(cwd, "scripts/untracked.mts"), broken);
-  push([update(good)], /passed|Playwright Run Summary/, true);
-  assert.equal(git("show", `:${probe}`), broken);
-  assert.equal(readFileSync(join(cwd, probe), "utf8"), broken);
+  writeFileSync(join(cwd, probe), "unstaged\n");
+  push([update(tip)], /^$/, true);
+  assert.equal(git("show", `:${probe}`), "staged\n");
+  assert.equal(readFileSync(join(cwd, probe), "utf8"), "unstaged\n");
   git("restore", "--staged", probe);
 
   for (const path of ["node_modules", "apps/api/node_modules", "apps/web/node_modules"])

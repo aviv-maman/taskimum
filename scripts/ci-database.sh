@@ -4,6 +4,19 @@ set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${CI:-} == true && ! -e apps/api/src/db/migrations ]]
 [[ -z ${DATABASE_URL+x} && -z ${MIGRATION_DATABASE_URL+x} ]]
 mode=${1:?Expected integration, e2e or startup}
+image=postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
+# The manual startup check already installed dependencies and built the applications.
+if [[ $mode != startup ]]; then
+  docker pull "$image" &
+  pull=$!
+  pnpm install --frozen-lockfile
+  if [[ $mode == e2e ]]; then
+    pnpm exec playwright install --only-shell chromium
+  else
+    pnpm --filter @taskimum/api check:timeout
+  fi
+  wait "$pull"
+fi
 pnpm db:generate --name=ci-schema
 
 admin=$(openssl rand -hex 32)
@@ -15,7 +28,7 @@ done
 
 container=$(POSTGRES_PASSWORD="$admin" docker run --detach --rm --env POSTGRES_PASSWORD \
   --publish 127.0.0.1::5432 \
-  postgres:19@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8)
+  "$image")
 cleanup() {
   if [[ -n ${web_pid:-} ]]; then kill "$web_pid" || true; fi
   if [[ -n ${api_pid:-} ]]; then kill "$api_pid" || true; fi

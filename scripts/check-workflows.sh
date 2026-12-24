@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ ${1:-} == renovate ]]; then
+  exec docker run --rm --network none \
+    --mount "type=bind,source=$PWD/.github/renovate.jsonc,target=/config.jsonc,readonly" \
+    --entrypoint renovate-config-validator \
+    ghcr.io/renovatebot/renovate:45.50.3@sha256:9aeb165cca4ab159bf66dcb195513139affc761a6c64966c2657ba16e3a48880 \
+    --strict --no-global /config.jsonc
+fi
+[[ ${1:-} == workflows ]]
 tools=$(mktemp -d)
 trap 'rm -rf -- "$tools"' EXIT
 
@@ -19,8 +27,3 @@ install_checker zizmor \
 
 "$tools/actionlint"
 "$tools/zizmor" --offline .github
-docker run --rm --network none \
-  --mount "type=bind,source=$PWD/.github/renovate.jsonc,target=/config.jsonc,readonly" \
-  --entrypoint renovate-config-validator \
-  ghcr.io/renovatebot/renovate:45.50.3@sha256:9aeb165cca4ab159bf66dcb195513139affc761a6c64966c2657ba16e3a48880 \
-  --strict --no-global /config.jsonc
