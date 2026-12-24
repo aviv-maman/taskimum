@@ -2,16 +2,16 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.8 development workflow and CI is awaiting GitHub verification.**
+**M0.8 development workflow and CI is in compatibility verification.**
 
 ## Current topic
 
-Review [local hooks](planning/10-development-workflow.md#local-hooks-and-editor),
-[architecture checks](planning/05-coding-conventions.md#architecture-lint-rules) and
-[CI](planning/10-development-workflow.md#ci). Verify the parallel jobs and timings before updating
-[branch protection](planning/10-development-workflow.md#version-control). Run
-[compatibility](planning/10-development-workflow.md#compatibility-workflow) with `Both` once GitHub
-can dispatch the workflow from `main`.
+[CI](planning/10-development-workflow.md#ci) and
+[branch protection](planning/10-development-workflow.md#version-control) are active. Verify
+[local hooks](planning/10-development-workflow.md#local-hooks-and-editor) on Windows and run
+[compatibility](planning/10-development-workflow.md#compatibility-workflow) with `Both` on the
+merged commit. Review [Renovate access](planning/deferred-decisions.md#open-planning-questions) and
+measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) on representative PRs.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
