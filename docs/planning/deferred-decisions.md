@@ -45,6 +45,11 @@ verification and approval.
 
 ## Open planning questions
 
+- **Recovery code repair verification** — During M1.3, verify the
+  [repair safeguards](09-testing.md#product-coverage) under concurrent changes, interrupted requests
+  and database failures. Before public deployment, reassess whether a
+  [fresh session](08-security.md#recovery-code-repair) should still permit repair after loss of
+  email access or whether a new mailbox challenge is warranted.
 - **Deletion versions and activity** — Before M2 define which operations advance project versions,
   then cover label and repository versions at M4. Clarify activity payloads for relationship and
   standalone link changes before M4.
@@ -85,10 +90,10 @@ verification and approval.
   [SMTP integration tests](09-testing.md#product-coverage). Verify the
   [capacity policy](03-architecture.md#authentication-email-delivery) under suppression and delayed
   settlement during M1.2. Reassess timeouts and concurrency from measurements under DEF-027.
-- **Session cookie validation** — Before M1.3 implementation, locate the earliest reliable
-  validation point before Next.js Server Action forwarding reconstructs cookies. Parsers can select
-  different duplicate values. Verify the [cookie rules](08-security.md#session-cookies) across every
-  browser and API entry point.
+- **Session cookie verification** — During M1.3, run the
+  [end-to-end checks](09-testing.md#product-coverage) for
+  [Proxy and Fastify validation](08-security.md#session-cookies). Repeat through the production
+  reverse proxy before deployment because intermediaries can change how cookie fields arrive.
 - **Authentication verification** — At M1.2 and M1.3, assess any supporting components under the
   [dependency policy](decisions.md#dependency-selection). Test sign-in and email verification
   independently. Verify password routes are absent, reject caller-supplied profile overrides and
@@ -181,9 +186,9 @@ verification and approval.
   `ENOTFOUND` on Windows. At M1.3 test sign-in, sign-out,
   [browser navigation](09-testing.md#browser-test-servers), exact trusted origins and cookie
   isolation because [cookies span ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
-- **Session cookie caching** — Reconsider [caching](08-security.md#session-cookies) only if
-  measurements show session lookups are a database bottleneck. Require immediate revocation,
-  including after recovery, and enforcement of both expiration limits.
+- **Session caching** — Reconsider [caching](08-security.md#session-cookies) only if measurements
+  show session lookups are a database bottleneck and the proposed design demonstrably preserves
+  immediate revocation, including after recovery, and both expiration limits.
 
 - **Browser mutation protection** — Reassess [CSRF tokens](08-security.md#csrf-protection) before
   cross-origin clients, OAuth callbacks or any exception to mandatory origin validation. Verify
@@ -449,10 +454,11 @@ support, if manual monitoring becomes unreliable, and before production deployme
 - **Replacement delivery** — Reassess
   [undelivered session retention](08-security.md#interrupted-reauthentication) before production
   deployment and during relevant authentication security reviews.
-- **Cross-tab coordination** — During implementation, evaluate the
-  [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) for same-origin
-  cookie changes. Keep it optional unless browser compatibility and race tests demonstrate a need.
-  Verify [sign-out after replacement](08-security.md#interrupted-reauthentication) without it.
+- **Web Locks** — Verify [cross-tab authentication](03-architecture.md#cross-tab-authentication) and
+  [sign-out after replacement](08-security.md#interrupted-reauthentication) without locks.
+  Reconsider the [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+  only if browser race tests demonstrate a concrete need. Check browser compatibility before
+  adoption.
 
 - **OTP accounting** — Keep DEF-013 open through
   [runtime verification](09-testing.md#product-coverage). Reassess

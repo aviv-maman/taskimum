@@ -2,28 +2,30 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0 Foundation is closed. M0.1–M0.9 are complete.** Retain the
-[foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks) for regression
-testing.
-
 ## Current topic
 
-**M1.1 is closed.** All five database checkpoints are complete. Preserve the
-[database safeguards](planning/12-implementation-plan.md#product-sub-milestones) and
-[cancellation tests](planning/09-testing.md#database-cancellation-tests) as regression coverage. The
-[verification deferrals](planning/deferred-decisions.md) remain open through their respective
-milestones.
+**M1.3 is approved for local implementation.** Begin with the dependency preflight in
+[checkpoint 1](planning/12-implementation-plan.md#m13-implementation-checkpoints). Complete and
+verify each checkpoint in order. Follow the approved specifications for
+[session cookie validation](planning/08-security.md#session-cookies),
+[session transaction boundaries](planning/03-architecture.md#session-creation-and-account-wide-revocation),
+[session lookup and renewal](planning/03-architecture.md#browser-session-renewal),
+[sign-out and revocation](planning/08-security.md#session-management),
+[browser cleanup](planning/07-ui-ux.md#session-expiry-and-sign-out),
+[recent authentication](planning/08-security.md#recent-authentication),
+[recovery code issuance, regeneration and repair](planning/03-architecture.md#recovery-code-contracts),
+[account recovery and email replacement](planning/08-security.md#identity-changes) and
+[explicit sign-in and registration intent](planning/03-architecture.md#sign-in-contracts).
 
-**M1.2 is approved for a pull request.** Keep it open until CI and final PR review pass. Follow the
-[approved scope](planning/12-implementation-plan.md#product-sub-milestones) and
-[regression checks](planning/09-testing.md#product-coverage). Exercise
-[sign-in contracts](planning/03-architecture.md#sign-in-contracts) only in isolated tests until
-M1.3. Keep the ordinary API and OpenAPI inventory at three endpoints.
+Keep changes local, unstaged and uncommitted. Apply the [reviewed skills](development/skills.md).
+Require independent review and explicit approval before opening a PR. Preserve the
+[verification deferrals](planning/deferred-decisions.md) and the ordinary three-endpoint inventory
+through checkpoint 8.
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
 [template references by milestone](planning/07-ui-ux.md#astryx-template-references). Implement
-[appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.
+[appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.4.
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
@@ -100,6 +102,13 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
+- **Regression coverage** — Retain the
+  [foundation checks](planning/09-testing.md#foundation-acceptance-checks),
+  [database safeguards](planning/12-implementation-plan.md#product-sub-milestones),
+  [cancellation tests](planning/09-testing.md#database-cancellation-tests) and
+  [authentication checks](planning/09-testing.md#product-coverage). Keep
+  [verification deferrals](planning/deferred-decisions.md) open until their review conditions are
+  met.
 - **CI** — Check the first [Renovate PR](planning/deferred-decisions.md#open-planning-questions) and
   its required checks. Measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) across
   representative PRs.

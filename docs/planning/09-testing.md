@@ -12,7 +12,7 @@ controls without getting trapped. Passing lint alone cannot establish conformanc
 Use Playwright and the existing browser tools to walk through complete user journeys on desktop and
 mobile. Use disposable test data. Capture screenshots of key steps without credentials, sign-in
 codes or personal information. These manual captures leave the
-[automated screenshot settings](#playwright-diagnostics-and-reports) unchanged.
+[automated diagnostics policy](#playwright-diagnostics-and-reports) unchanged.
 
 Check navigation, labels, validation, error recovery and unnecessary steps. Perform the
 [accessibility checks](#accessibility) alongside visual review. Explain findings in plain English,
@@ -165,6 +165,17 @@ configuration. All durations are in milliseconds.
 Use the browser retry for diagnostics. A test that passes only on retry still fails CI.
 
 ### Playwright diagnostics and reports
+
+For credential-bearing authentication tests only, disable screenshots,
+[traces](https://playwright.dev/docs/trace-viewer) and video locally and in CI, including retries.
+Prevent sensitive capture by automatic accessibility snapshots and `error-context.md` attachments.
+Sanitize assertions, reporter output and logs. Keep reports and any uploaded artifacts free of
+credentials. Preserve the defaults below for unaffected suites.
+
+Before accepting this exception, deliberately fail an isolated synthetic test with recognizable
+dummy credentials. Verify the intended failure occurred. Inspect console and CI output, reports,
+attachments and artifact contents for those values, including on retry. Check that sensitive
+snapshots were never captured and that unaffected tests retain normal diagnostics.
 
 | [Diagnostic](https://playwright.dev/docs/test-use-options) | Local               | CI                                   |
 | ---------------------------------------------------------- | ------------------- | ------------------------------------ |
@@ -630,13 +641,19 @@ shared workspaces are introduced.
   Recreate the pair in a later transaction and verify that `created_at` reflects the new transaction
   start time. Require one project per idea and enforce current project permissions. Reject
   cross-project links even when the user can access both projects.
-- At M1.2, exercise [sign-in contracts](03-architecture.md#sign-in-contracts) in isolation. Verify
-  ordinary route inventory, published OpenAPI and generated web types omit inactive routes. Accept
-  `application/json` and `application/json; charset=utf-8`. Reject missing content types with
-  bodies, plain text, forms, malformed or oversized bodies, query parameters, extra properties and
-  client-controlled identity, purpose, profile or registration fields. Check normalization, byte
-  limits, leading zeros, no-store headers, exact 202 payloads, typed generic failures and absence of
-  private verification results in responses, logs and storage.
+- Follow the [M1.3 activation sequence](12-implementation-plan.md#m13-implementation-checkpoints).
+  Through checkpoint 8, verify the ordinary API still exposes three endpoints and the published
+  OpenAPI and checked-in TypeScript contracts remain unchanged. At checkpoint 8, type-check the web
+  application with the temporary contracts and run browser tests against the production web build
+  connected to the isolated Fastify composition. At checkpoint 9, repeat against the ordinary
+  application and compare all 25 method/path pairs across the specification, OpenAPI and generated
+  TypeScript contracts. Keep the owner CLI outside the API.
+- For [sign-in mutations](03-architecture.md#sign-in-contracts), accept `application/json` and
+  `application/json; charset=utf-8`. Reject missing content types with bodies, plain text, forms,
+  malformed or oversized bodies, query parameters, extra properties and client-controlled identity,
+  purpose, profile or registration eligibility. Check normalization, byte limits, leading zeros,
+  no-store headers, exact 202 payloads, typed generic failures and absence of private verification
+  results in responses, logs and storage.
 - Test missing registration settings, an isolated failed lookup inside an active transaction, failed
   recovery and connection loss. Verify existing accounts can continue only with reliable identity
   and accounting. Suppress a registration resend, reopen registration and reject the old code.
@@ -645,6 +662,21 @@ shared workspaces are introduced.
 - At M1.3, verify browser detection and backend validation of registration time zones, fallback to
   UTC for missing or unsupported values, unchanged existing workspace settings, translated errors
   and activation of the intended routes and generated contracts only.
+- Before activation, test the [amended contracts](03-architecture.md#sign-in-contracts) through
+  production Next.js Server Actions, Proxy and direct Fastify requests. Reject missing or unknown
+  intents. Test both verification kind mismatches, generic rejection, consumed versus incorrect code
+  accounting and no user, workspace or session creation on rejection.
+- Switch intents in both directions, including a live reauthentication code. Check local form
+  clearing, shared histories and cooldown, rotation, suppressed cleanup and preservation after
+  rejection or rollback. Verify static registration versus shared sign-in email wording.
+- Test the availability boolean allowlist, general limits and no-store responses. Distinguish
+  disabled, malformed and failed checks, including loss of availability after opening registration.
+  Keep existing-account sign-in usable when independently healthy.
+- Verify [entry and onboarding](07-ui-ux.md#authentication-entry), default sign-in, explicit
+  registration, keyboard submission, whole-code paste, autofill, translated messages and countdown
+  announcements. Check safe redirects, history restoration, sign-out before switching, delayed tab
+  responses and a valid session appearing between issuance and submission. Preserve it, reject stale
+  actions before consumption when possible and reconcile even without tab notifications.
 - Test each [OTP rate limit](08-security.md#otp-rate-limits) at and beyond its threshold, including
   direct requests, concurrent resends, normalized address variants, shared IPs and attempts across
   replacement codes. Verify the countdown, HTTP 429 with `Retry-After`, no email on blocked sends
@@ -777,19 +809,49 @@ shared workspaces are introduced.
   fixtures and binary round trips. Check independent 128-bit generation, purpose and user binding,
   both accepted input formats, leading zeros, case and strict rejection before decoding. Verify all
   ten slots, digest length, uniqueness, fresh UUIDs on replacement and deletion with the user.
-- Repeat onboarding and race initial requests without overwriting an existing set. Race manual
-  regenerations and verify only one complete set remains valid. Simulate partial insertion failure,
-  missing or inconsistent sets and uncertain commits. Reject invalid sets and withhold unconfirmed
-  codes. Check role exclusion, generic errors and timing for unknown accounts, owners and invalid
-  codes. Verify manual regeneration preserves the session and authentication version.
+- Test all four [recovery code contracts](03-architecture.md#recovery-code-contracts) directly and
+  through the production Next.js build, including Server Actions. Verify status never exposes codes
+  or digests. Check role exclusion, generic failures and timing for unknown accounts, owners and
+  invalid codes. Require freshness immediately before issuance and regeneration. Test just before
+  and exactly at 900 seconds and revoke or replace the session during lock waits.
+- Reject initial issuance with a missing or stale `expectedSessionId`. Change the session while
+  waiting for locks and verify no codes are issued. Require a fresh action after reauthentication.
+- Race initial requests and repeat onboarding without overwriting a set. Race regenerations from the
+  same version and race regeneration against recovery. Regenerate between display and saved-code
+  confirmation and during another tab's reauthentication. Require explicit reconfirmation with the
+  original version. Verify stale requests return `409 RECOVERY_CODES_CHANGED` without completing
+  onboarding or replacing codes. Switch accounts during issuance, regeneration and confirmation.
+  Reject cross-account effects and discard late responses.
+- Test zero rows before and after onboarding, each partial count from 1 through 9 and malformed
+  sets. Check sanitized warnings, no implicit repair, complete rollback on partial insertion or
+  failed validation and only one complete set after success. Verify manual regeneration preserves
+  all sessions and `auth_version` even if notification fails.
+- Test [repair](08-security.md#recovery-code-repair) only on confirmed inconsistent sets. Reject
+  zero records during incomplete onboarding, complete sets, failed reads, timeouts and unavailable
+  databases. Reject recovery even with a matching surviving code. Exclude unverified accounts, the
+  owner and missing or inconsistent ownership information. Keep owner recovery CLI-only and require
+  independent operator authorization.
+- Require explicit repair confirmation and a matching session. Switch accounts, revoke or replace
+  the session between confirmation and submission and cross 900 seconds while waiting for locks.
+  Verify a fresh session still permits repair after loss of email access.
+- Race two repairs, repair with manual regeneration and repair with ordinary email replacement.
+  Permit at most one repair. Verify a competing repair that finds a restored set returns
+  `409 RECOVERY_CODES_CHANGED` and never overwrites it. Check rollback, uncertain commits, status
+  checks without replay and one-time display. Confirm preserved sessions and `auth_version`,
+  notification to the current address and `recovery_codes_regenerate` with SQL `NULL` metadata.
+- Lose the acknowledgement of initial issuance and simulate uncertain commits for both writes.
+  Verify translated warnings distinguish confirmed generation with interrupted display from
+  uncertain issuance and regeneration. Withhold unconfirmed codes, success events and mail.
+  Interrupt display and recover by deliberate regeneration without replay or redisplay.
 - Test [recovery limits](08-security.md#otp-rate-limits) across processes and CLI invocations.
   Charge initial and final submissions independently. Check each threshold, database constraints,
   isolation from sign-in, destination limits, no fabricated CLI IP and safe rate-limit key rotation.
   Verify the sequence deadline survives OTP replacement and consumption. Exercise final lock waits,
   equality, CLI confirmation, earlier session freshness expiry and failed revival by resend.
 - Verify explicit copy, manual selection after clipboard denial, plain-text filename and contents,
-  no browser persistence or redisplay via back navigation and no disclosure on interrupted
-  responses. Verify the owner CLI never issues regular codes.
+  no browser persistence or redisplay via reload or history restoration and no disclosure on
+  interrupted responses. Verify plaintext never enters production Next.js caches, screenshots,
+  traces or other diagnostic artifacts. Verify the owner CLI never issues regular codes.
 - Verify setup issues codes without automatic expiration. Test failed-attempt limits and confirm
   security logs contain events without codes. Manual regeneration requires recent authentication and
   notifies the current address. Successful recovery revokes all sessions and notifies both
@@ -806,9 +868,15 @@ shared workspaces are introduced.
   changed confirmation data and expired overall authorization despite repeated resends. Interrupt
   the handoff between OTP steps. Revoke or replace the session or expire freshness just before the
   final update. Verify the initiating session is locked and checked.
+- Check three separate OTPs when ordinary email change requires reauthentication. Verify each OTP
+  expires at the earlier of five minutes and the original deadline. Test session freshness and both
+  expiration limits, lock waits, resends and interrupted handoffs at the boundary. Require
+  saved-code re-entry by typing or pasting, clear initial form state and check no code persists
+  between steps. Verify eligibility alone never consumes a saved code.
 - Race recovery with ordinary changes, another recovery using the same code and manual regeneration.
-  Race two accounts claiming one address, opposing changes and registration on each address. Confirm
-  one valid outcome, preserved rate histories and correct invalidation of registration identifiers.
+  Race recovery with ordinary sign-in and reject sessions based on the previous version. Race two
+  accounts claiming one address, opposing changes and registration on each address. Confirm one
+  valid outcome, preserved rate histories and correct invalidation of registration identifiers.
 - Fail the [account update](03-architecture.md#account-email-update) after version increment and
   session deletion. Verify rollback preserves old recovery codes and sessions while consumed OTPs
   stay spent. Lose commit acknowledgements and verify no replay or code release. Confirm success
@@ -819,6 +887,12 @@ shared workspaces are introduced.
   before display. Verify allowlisted, non-cacheable responses, no redisplay and recovery through
   fresh sign-in and regeneration. Fail notifications and check committed results, security events
   and sanitized diagnostics for leaks. Exclude codes from URLs, logs and notifications.
+- With public registration enabled, simulate uncertain recovery and email changes with missing or
+  failed notifications. Verify no mail is sent on an unknown commit, delivery failure after a
+  confirmed commit cannot undo it and missing mail never implies rollback. Check the translated
+  warning and ensure recovery guidance cannot accidentally register a second account. Exercise both
+  addresses, including the newly unoccupied original address after committed recovery. Verify
+  sign-in never creates an account or workspace or proves the recovery outcome.
 - Check [email normalization](08-security.md#email-normalization) across all account flows. Confirm
   case and surrounding whitespace variants identify one account, dots and plus tags remain distinct,
   and PostgreSQL rejects uppercase or duplicate inserts. Compare application and database
@@ -827,31 +901,45 @@ shared workspaces are introduced.
   backend agree and PostgreSQL rejects direct inserts over 254 bytes.
 - Test [display name onboarding](07-ui-ux.md#display-name) for regular users and the owner. Check
   the temporary name, profile edits, Hebrew, duplicates and lengths 0, 1, 100 and 101 after
-  trimming. Confirm choosing `User` completes onboarding without prompting again. Verify
-  [the completion timestamp](03-architecture.md#users) starts null, rejects client writes and is set
-  by PostgreSQL only once, even with concurrent submissions. Profile edits must preserve it.
+  trimming. Accept `User` without treating the name as completion. Require the current
+  `expectedSetVersion` for regular completion and skip recovery setup for the owner. Switch accounts
+  before display-name save and completion, including while awaiting locks. Verify neither stale form
+  changes the new account. Verify [the completion timestamp](03-architecture.md#users) starts null,
+  rejects client writes and is set by PostgreSQL only once, even with concurrent submissions.
+  Profile edits must preserve it.
 - Test [generated avatars](07-ui-ux.md#avatars) with Hebrew and other Unicode names. Check that
   renaming updates initials while preserving color. Verify no external avatar requests occur and
   direct attempts to set an avatar URL fail without changing the null value.
 - Check [user timestamps](03-architecture.md#users) before and after successful and failed sign-ins,
   profile edits, email changes, ordinary requests and session refreshes. Verify `last_login_at`
-  starts null and clients cannot set it. Reauthentication must preserve it. Fail session insertion
-  and timestamp updates independently and verify both roll back while consumption stays committed.
+  starts null and clients cannot set it. Reauthentication and renewal must preserve both
+  `last_login_at` and `users.updated_at`. Fail session insertion and timestamp updates independently
+  and verify both roll back while consumption stays committed.
+- Race submissions of the same OTP across API processes and verify at most one session commits. With
+  independently consumed codes for one account, verify both sessions can commit and remain usable
+  alongside existing sessions.
 - Test [authentication versions](03-architecture.md#session-creation-and-account-wide-revocation)
   with independently controlled PostgreSQL connections. Complete recovery between issuance and
   consumption. Change the version between consumption and insertion or replacement. Reject stale
   attempts even when the email still matches. Delete and recreate the account with the same email
   and initial version. Never transfer an old attempt to the new account or registration.
-- Race sign-in with sign-out everywhere in both commit orders. A session created first must be
-  revoked. Revocation first must prevent stale insertion. Verify all three account-wide triggers and
-  rollback of the version increment and account changes on failed revocation. Test exact values
-  beyond JavaScript's safe integer range, rejection of negative values and client writes, and no
-  reset, decrement or increment during unrelated operations.
+- Race session creation and replacement against sign-out everywhere, account recovery and verified
+  email changes in both commit orders. Revocation must delete any session committed first. If
+  revocation commits first, the locked version check must reject the stale attempt. Fail revocation
+  and verify session deletion, version increment and account changes roll back together. Test exact
+  values beyond JavaScript's safe integer range, rejection of negative values and client writes, and
+  no reset, decrement or increment during unrelated operations.
+- Measure indexed session lookup time and database load across authenticated Fastify requests.
+  Verify each request checks the primary, including immediately after revocation. Check that
+  [React memoization](04-configuration.md#caching) deduplicates identical reads only within one
+  server render request.
 - Test [session lifetime](08-security.md#session-lifetime-and-renewal) with controlled clocks and
   synthetic timestamps. Check immediately before and exactly at 24 hours, seven days without renewal
   and 30 days from creation. Include activity just before renewal becomes due followed by
-  inactivity. Verify all API processes reject stale cookies at either deadline before cleanup.
-  Verify cleanup removes sessions even when `expires_at` exceeds the absolute limit.
+  inactivity. At exactly the renewal threshold, allow extension only if it advances the effective
+  deadline. At exactly either expiration deadline, reject the session across all API processes
+  before cleanup, including during cookie-only recovery. Verify cleanup removes sessions even when
+  `expires_at` exceeds the absolute limit.
 - Exercise renewal through the filtered browser API. GET requests and Server Component rendering
   must never renew sessions. Check no background timer renewal, authenticated POST revalidation,
   origin and CSRF rejection, non-cacheable responses and cookie forwarding through Next.js. Verify
@@ -862,11 +950,22 @@ shared workspaces are introduced.
   clock changes while open. Verify `renewAfter` before eligibility, when due and once capped.
   Mounting, focus, visibility changes, hover, mouse movement, prefetching, background fetches and
   automatic revalidation must never trigger renewal.
-- Verify one in-flight POST per tab and bounded attempts during rapid input and outages. Lose the
-  cookie response after a committed renewal. Check read-only reconciliation before another attempt
-  and recovery without a duplicate extension. Exercise a stale tab after another tab renews. Start
-  sign-out during renewal and deliver the response late. Check scheduling state stays cleared across
-  tabs and no revoked session regains access.
+- Verify one outstanding request per tab across renewal, reconciliation and cookie-only recovery.
+  During rapid input, test just before and exactly at the 30-second cooldown and any longer
+  `Retry-After` delay. Change the system clock during the wait. Verify no automatic retry, polling
+  or delay to unrelated authenticated operations. Check that identity changes reset the schedule.
+- Simulate [session lookup failures](08-security.md#session-lookup-failures) during initial load and
+  active editing. Cover database outages, network timeouts, unexpected server errors and gateway
+  failures. Verify no new protected access, unintended sign-out, cookie removal or mutation replay.
+  Preserve in-memory edits where possible. Distinguish confirmed invalid authentication from
+  permission denial and throttling.
+- Verify initial Server Component reads go directly to Fastify. Check that interactive same-origin
+  GET reconciliation returns only allowlisted metadata with `Cache-Control: no-store`, shares the
+  per-tab limit and cooldown and never renews, issues cookies or replays a mutation.
+- Lose the cookie response after a committed renewal. Check read-only reconciliation before another
+  attempt and recovery without a duplicate extension. Exercise a stale tab after another tab renews.
+  Start sign-out during renewal and deliver the response late. Check scheduling state stays cleared
+  across tabs and no revoked session regains access.
 - Race [renewals](03-architecture.md#sessions) across tabs and API processes. Verify PostgreSQL time
   is read after locking, including expiration during the wait. Check no duplicate extension,
   shortening or change to token, creation time or freshness. Change unrelated metadata and confirm
@@ -874,15 +973,17 @@ shared workspaces are introduced.
   and verify no assumed cookie or write replay.
 - Renew with fewer than seven days remaining. Once capped, verify no further extension requests or
   writes. Repeat [cookie-only recovery](08-security.md#session-cookie-recovery) before and after
-  capping. Assert zero session writes, unchanged deadlines and rejection after expiry or revocation.
-  Test both modes for strict inputs, origin, CSRF, rate limits, ownership and absence of credentials
-  from JSON, logs and diagnostics.
+  capping. Assert no exclusive session lock, zero session writes, unchanged deadlines and rejection
+  without the original credential or after expiry or revocation. Test both modes for strict inputs,
+  origin, CSRF, rate limits, ownership and absence of credentials from JSON, logs and diagnostics.
 - Check serialized `Expires` against the confirmed effective deadline rounded down to seconds,
   absence of `Max-Age` and preservation of cookie attributes. Test browser storage and delayed
   delivery across supported engines with clock skew. Verify independent server enforcement.
 - Deliver responses out of order across tabs, after fresh sign-in and after confirmed, failed and
   unconfirmed sign-out. Include in-flight cookie recovery. Check actual browser cookies and server
-  authorization as well as application state. Verify reconciliation when a live session remains.
+  authorization as well as application state. Reconcile using the browser's actual credential.
+  Verify stale responses cannot authorize cached data and confirmed account changes clear the
+  previous account's state.
 - Verify renewal preserves the credential, freshness, revocation and security event behavior across
   API processes. Check strict TypeScript compatibility and repeat on relevant dependency upgrades.
   Reopen the design if race handling cannot be demonstrated.
@@ -895,10 +996,23 @@ shared workspaces are introduced.
   API requests with the correct typed project name. Require fresh authentication, authorization and
   confirmation together. Verify individual resource deletion retains its safeguards without a
   project-level OTP.
-- Test [recent authentication](08-security.md#recent-authentication) immediately before and at the
-  15-minute boundary, including direct requests. Verify ordinary activity and renewal cannot extend
-  freshness, OTP reauthentication restores access and normal work remains available. Check every
-  protected action and preserve separate authorization and email verification rules.
+- Test [recent authentication](08-security.md#recent-authentication) immediately before and exactly
+  at 900 seconds, including direct Fastify requests. Cross the boundary while waiting for locks.
+  Verify one post-lock time sample prevents a stale write. Activity, renewal and cookie-only
+  recovery must leave freshness unchanged. Check every protected action and preserve separate
+  authorization and email verification rules. Confirm ordinary work remains available.
+- Exercise both [reauthentication endpoints](03-architecture.md#reauthentication-contracts) through
+  Server Actions and Fastify. Verify strict bodies, origin and CSRF checks, response filtering,
+  no-store headers and error precedence. A missing, expired or revoked session takes precedence over
+  a UUID mismatch. Ordinary denial must preserve resource privacy and never open the prompt or send
+  an OTP.
+- Verify the current-session response exposes `sessionId` to the authenticated caller. Keep the
+  captured UUID fixed while the prompt is open and out of browser storage, logs, URLs and broadcast
+  messages. Reject session IDs in renewal requests.
+- Replace the session in another tab of the same account. Send a stale `expectedSessionId` on
+  issuance, resend and verification with an otherwise valid code. Expect `409 SESSION_CHANGED`,
+  unchanged accounting and an unspent code. Change the session after consumption and verify
+  replacement fails, the code stays spent and the new session is never adopted.
 - Test [OTP reauthentication](08-security.md#otp-reauthentication) with registration disabled. Use a
   valid ordinary sign-in code for the same account and test the reverse direction. Verify shared
   limits, attempt counts, the resend cooldown and resend rotation. Reject identity overrides,
@@ -913,6 +1027,14 @@ shared workspaces are introduced.
   spent, no replacement cookie is released on failure and unwanted sessions are resolved safely.
   Lose commit acknowledgement or the browser response and verify reconciliation or fresh sign-in
   without automatic replay.
+- During interrupted replacement, present a valid but unrelated fresh session. Confirm the pending
+  action is discarded. Only a reliably matched replacement may resume confirmation.
+- Test the [reauthentication prompt](07-ui-ux.md#reauthentication-prompt) in the production Next.js
+  build with local Mailpit, disposable PostgreSQL 19 and all supported browser engines. Cover
+  translated messages, keyboard navigation, focus restoration, account switching and cancellation
+  before issuance, after issuance or an incorrect code, during verification and after replacement.
+  Check cleared inputs, unchanged shared OTP state on close, retained committed replacements and
+  repeated typed confirmation. Never submit the protected action automatically.
 - Exercise [guarded account lookup](03-architecture.md#guarded-account-lookup) through Fastify,
   Drizzle and Postgres.js. Test missing, unknown or lost operation context after consumption before
   lookup and after lookup before insertion. Reject without ordinary sign-in fallback, account
@@ -932,9 +1054,10 @@ shared workspaces are introduced.
   global revocation and are invalidated by account recovery. Test expiry and scheduled cleanup.
   Verify the old credential cannot retrieve or revoke the new session and diagnostics contain no
   credentials.
-- Commit replacement before sign-out with the old cookie. Test delayed responses after another
-  account signs in and repeat races without browser coordination. Check database enforcement and
-  actual browser state. Repeat affected tests after Drizzle ORM, Postgres.js and Node.js upgrades.
+- Commit replacement before sign-out with the old cookie. Delay sign-in, replacement and renewal
+  responses until after revocation or another account signs in. Repeat without browser coordination.
+  Verify recovery validates the cookie the browser actually sends and delayed responses cannot
+  restore revoked access. Repeat affected tests after Drizzle ORM, Postgres.js and Node.js upgrades.
 - Remove permissions or modify the resource while the prompt is open. Verify no protected action
   runs automatically. Recheck permissions, resource state, freshness and confirmations on explicit
   resubmission.
@@ -942,10 +1065,16 @@ shared workspaces are introduced.
   separate API processes. Check OTP sign-in, current session, session lists and errors against the
   field allowlists. Verify multiple cookie updates survive filtering. Confirm no unfiltered route is
   exposed and no raw token appears in JSON or JavaScript-managed storage. Repeat for new flows.
-- Test [session revocation](08-security.md#session-cookies) with two signed-in browser contexts.
-  Revoke the second session from the first. With its original cookie still present, the second
-  context must lose access on its next protected request. Confirm the first session still works.
-  Reject another user's session UUID and verify that user's session remains active.
+- Test [individual revocation](08-security.md#individual-session-revocation) with two signed-in
+  browser contexts. Revoke the second session from the first. With its original cookie still
+  present, the second context must lose access on its next protected request. Confirm the first
+  session still works. Reject another user's session UUID and verify that user's session remains
+  active.
+- Verify the active session list, current-session indicator and device confirmation. Race reciprocal
+  revocations on disposable PostgreSQL 19. Check user-first locking, ascending session UUID order
+  and revalidation after lock waits, including expiry and replacement. Reject self-targeting and
+  return the same error for missing and inaccessible targets. Verify the initiating cookie and
+  unrelated sessions survive success, rollback, outage and lost acknowledgement.
 - Test [session credential generation and validation](08-security.md#session-token-storage) with
   synthetic values. Verify 32 random bytes, 43 Base64url characters without padding and SHA-256 over
   the original bytes. Reject incorrect lengths, padding, whitespace, ordinary Base64 symbols,
@@ -964,13 +1093,21 @@ shared workspaces are introduced.
   and HTTPS production. Verify the exact cookie name in each environment, including lookup and
   removal on sign-out. Verify the environment-specific Secure flag, HttpOnly, SameSite=Lax, Path=/
   and absence of Domain, Partitioned and signatures. Verify host isolation across sibling and child
-  subdomains. Reject duplicate session cookie names in either order before a parser selects a value.
-  Cover Server Actions including internal forwarding, Route Handlers and Fastify. Verify rejection
-  before header reconstruction or decoding. Check invalid cookies cannot authorize mutations and
-  multiple upstream `Set-Cookie` headers stay separate. Reject the development cookie in production.
-  Check application and database logs and diagnostics for tokens, digests, cookies, SQL and
-  sensitive parameters. Check every browser response for digests and credentials outside the
-  designated cookie. Verify account recovery invalidates every session.
+  subdomains. Check invalid cookies cannot authorize mutations and multiple upstream `Set-Cookie`
+  headers stay separate. Reject the development cookie in production. Check application and database
+  logs and diagnostics for tokens, digests, cookies, SQL and sensitive parameters. Check every
+  browser response for digests and credentials outside the designated cookie. Verify account
+  recovery invalidates every session.
+- Exercise [session cookie validation](08-security.md#session-cookies) end to end in a production
+  Next.js build. Verify Proxy matcher coverage for every authentication entry point. Exercise real
+  Server Action forwarding, Route Handlers and direct Fastify requests. Repeat through the
+  production reverse proxy before deployment.
+- Send identical and conflicting session cookies in both orders, in one `Cookie` header and across
+  multiple headers. [Node.js](https://nodejs.org/api/http.html#messageheaders) joins incoming cookie
+  fields with a semicolon and a space. Verify duplicate rejection before parsed cookie access or
+  forwarding, malformed token rejection before decoding and independent Fastify rejection before
+  authentication queries. Confirm unrelated cookies do not affect a valid request. Check diagnostics
+  and error responses for leaked cookie values.
 - Exercise cookie issuance, lookup, renewal, recovery and deletion in Chromium, Firefox and WebKit.
   Verify isolation between `taskimum.localhost`, `test.taskimum.localhost` and Mailpit. Keep
   [Playwright's production build](#browser-test-servers) working over test HTTP. Verify HTTPS behind
@@ -995,11 +1132,30 @@ shared workspaces are introduced.
   the transaction resolves. Require definitive deletion failure and confirmed activity for
   `failure`. Check event recording, no automatic deletion retry, appropriate Problem Details status
   and [sanitized logging](08-security.md#authentication-logging) across API processes.
-- Check separate removal headers and non-cacheable sign-out and error responses. Test Next.js
-  fallback with Fastify unavailable or removal headers missing, including production prefixes,
-  cookie scope and preservation of unrelated cookies. Invalid origins, failed CSRF checks and GET
-  requests must never trigger cleanup. Verify [warnings](07-ui-ux.md#session-expiry-and-sign-out),
-  private state removal across tabs and browser history, and no local success on a lost response.
+- For both current-session and account-wide sign-out, check separate removal headers and
+  non-cacheable responses including errors. Test Next.js fallback with Fastify unavailable or
+  removal headers missing, including production prefixes, cookie scope and preservation of unrelated
+  cookies. Invalid origins, failed CSRF checks and GET requests must never trigger cleanup. Verify
+  [warnings](07-ui-ux.md#session-expiry-and-sign-out), private state removal across tabs and browser
+  history, and no local success on a lost response.
+- Test explicit local sign-out POST with malformed and duplicate credentials. Verify origin and CSRF
+  rejection, GET and unrelated actions cannot clear cookies. Confirm the permitted path clears only
+  known authentication cookies, forwards no ambiguous credential, performs no authenticated database
+  mutation and reports no confirmed server revocation.
+- Race both sign-out operations and individual revocation with renewal, replacement and sign-in.
+  Lose the account-wide commit acknowledgement. Independently remove the initiating session or
+  advance the account version. Neither observation proves account-wide success. Check sanitized
+  operational warnings for unresolved account-wide and individual outcomes and no invented event.
+- Exercise [cross-tab coordination](03-architecture.md#cross-tab-authentication) with a production
+  Next.js build in all supported browser engines. Inspect notification types and exclude private
+  data. Check channel closure on unmount, immediate local cleanup and correct behavior without
+  messaging, without Web Locks and with suspended or unresponsive tabs.
+- Test unsaved edits, cancellation, account-wide confirmation and the general warning about other
+  tabs. Verify no silent save, automatic submission or loss of unrelated preferences. Check
+  translated warnings for each outcome. Interrupt sign-out and require deliberate recovery without
+  replay. Deliver a delayed response after account switching. Test Back and Forward restoration
+  during slow or unavailable validation. Verify no flash of previous-account data, automatic renewal
+  or polling.
 - At M1, verify [both IP columns](03-architecture.md#ip-address-columns) round-trip IPv4 and IPv6
   through Drizzle. Test empty-string normalization, missing values and rejection of client writes.
   Verify direct database writes reject malformed addresses and ranges such as IPv4 /24 and IPv6 /64.
@@ -1124,8 +1280,9 @@ shared workspaces are introduced.
 - Race matching and different owner addresses. Verify the first committed owner wins, with a
   separate initialization read after the advisory lock. Test lock timeout, inconsistent state, setup
   rollback and successful restart. Verify exactly one unverified owner, one UTC workspace and one
-  settings row without a session. Fail first session creation and check verification and login time
-  roll back. Complete a fresh sign-in and verify both updates commit with the session.
+  settings row without a session. Fail first session creation and verify email verification and both
+  sign-in timestamps roll back. Complete a fresh sign-in and verify all three fields commit with the
+  session.
 - At M0.5, verify inferred TypeScript types for the
   [registration mode enum](03-architecture.md#application-settings) accept only supported values.
   Reconsider the enum if inference produces unrestricted `string`. Test database rejection of null,
@@ -1135,9 +1292,10 @@ shared workspaces are introduced.
   of unsupported modes. Verify that owner changes survive restarts and redeployments with the
   variable removed or set to a different supported value.
 - Verify each API process can validate sessions and OTP digests created by another process. Check
-  that changing modes preserves shared rate limits. For unknown addresses, confirm code delivery
-  when open and no delivery when disabled. Check that responses and registration rejections hide
-  account existence.
+  that changing modes preserves shared rate limits. Verify all eight
+  [eligibility combinations](08-security.md#registration), including registration for the initial
+  owner. Compare issuance, suppression, generic responses, accounting and capacity. Check that
+  responses and registration rejections hide account existence.
 - Exercise all public user creation paths with
   [registration transactions](03-architecture.md#authentication-transactions). Verify schema
   compatibility, reuse of the same connection and rollback on failure.

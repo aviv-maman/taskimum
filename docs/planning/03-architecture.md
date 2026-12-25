@@ -84,6 +84,7 @@ apps/web/
 │   │       └── schema.mts
 │   ├── messages/
 │   │   └── en.json
+│   ├── proxy.ts
 │   └── styles/
 ├── tests/
 │   ├── e2e/
@@ -118,6 +119,14 @@ components. Default to Server Components. Keep interactive boundaries small.
 
 #### Browser session renewal
 
+Use `GET /api/v1/sessions/current` for read-only validation and reconciliation. Server Components
+call Fastify directly for initial reads. For interactive reconciliation use a same-origin Next.js
+GET Route Handler with `Cache-Control: no-store`, the same per-tab coordination and outage cooldown
+as renewal, and no automatic mutation replay. Return only
+[approved metadata](08-security.md#browser-authentication-responses), including `renewAfter`. Apply
+[request-scoped deduplication and no-store rules](04-configuration.md#caching). Never renew or
+change cookies during a GET or Server Component render.
+
 Use native `fetch` and a Next.js Route Handler for `POST /api/v1/sessions/current/renew`. This
 exception to Server Actions handles cookie propagation and
 [filtered responses](08-security.md#browser-authentication-responses). Fastify controls
@@ -128,8 +137,8 @@ renewal deadlines and extra fields.
 
 Use one small client component in the authenticated layout. Centralize
 [interaction handling](https://react.dev/learn/separating-events-from-effects) and keep only
-in-memory scheduling state. Use no interaction history, persistent scheduling data, leader election,
-extra library or database column.
+in-memory scheduling state. Use no interaction history, persistent scheduling data, cross-tab leader
+election, background worker, extra library or database column.
 
 - Check eligibility on intentional foreground navigation, task creation or editing, authenticated
   form use, keyboard actions and touch. Renewal and unrelated user actions must not depend on each
@@ -138,16 +147,41 @@ extra library or database column.
   [prefetching](https://nextjs.org/docs/app/guides/prefetching), automatic revalidation, background
   requests, hover, mouse movement, focus or visibility changes alone. Do not poll, send heartbeats
   or renew on timers.
-- Allow one outstanding renewal or recovery per tab. Update the schedule from successful responses.
-  Limit attempts during outages so rapid interactions cannot produce a burst. Never automatically
-  retry. After a lost response, reconcile through a read-only session lookup before another attempt.
-  If the renewal committed, use [cookie-only recovery](08-security.md#session-cookie-recovery) on a
-  subsequent deliberate interaction. A lookup cannot prove the browser received the cookie.
-- On [sign-out](07-ui-ux.md#session-expiry-and-sign-out), suppress both modes across tabs, clear
-  scheduling data and ignore stale results in client state. The browser can still apply a delayed
-  `Set-Cookie`. Reconcile authentication state when necessary, including after a new sign-in.
-  Confirmed revocation prevents restored access. After failed or unconfirmed sign-out, a delayed
-  cookie may still identify a live session.
+- Allow one request at a time per tab across renewal, reconciliation and cookie-only recovery.
+  Update the schedule from successful responses for the current identity. Keep ordinary
+  authenticated operations independent of this limit and cooldown.
+- After a temporary failure or rate limit, wait the longer of 30 seconds (provisional) and any valid
+  [`Retry-After`](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) delay. Measure elapsed
+  time with the monotonic
+  [`performance.now()`](https://developer.mozilla.org/en-US/docs/Web/API/Performance/now) clock.
+  Never retry automatically. Check the cooldown on the next deliberate interaction.
+- After an interrupted renewal, reconcile with the browser's actual cookie through the read-only GET
+  before another attempt. If the deadline advanced, use
+  [cookie-only recovery](08-security.md#session-cookie-recovery) on a subsequent deliberate
+  interaction. A lookup cannot prove the browser received the updated cookie.
+
+#### Cross-tab authentication
+
+Use
+[`BroadcastChannel("taskimum.auth")`](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API)
+for best-effort notifications within the same origin and storage partition. Send only predefined
+event types for sign-in, sign-out, session replacement and confirmed account changes. Never send
+user or session IDs, credentials or personal information. Close the channel on component unmount.
+Keep no persistent synchronization state. Defer
+[Web Locks](deferred-decisions.md#open-planning-questions).
+
+Apply [cleanup](07-ui-ux.md#session-expiry-and-sign-out) directly in the initiating tab. Never wait
+for other tabs. On sign-out, suppress renewal and cookie recovery across tabs and clear scheduling
+state. Notifications can invalidate state but cannot grant access. Preserve server enforcement when
+messages are missed or the channel is unavailable.
+
+Ignore stale results in client state. A delayed `Set-Cookie` can still change the browser
+credential, even after another account signs in. Confirmed revocation prevents restored access.
+After failed or unconfirmed sign-out, a delayed cookie may still identify a live session. If
+delivery or identity is uncertain, hide private views and reconcile through the read-only
+current-session endpoint using the browser's actual credential. Never authorize cached data from a
+delayed response. Reset scheduling and the cooldown on session or account changes. Clear
+previous-account state on a confirmed account change.
 
 ### Backend
 
@@ -429,16 +463,38 @@ stack traces.
 
 ### Sign-in contracts
 
-At M1.2, exercise these contracts in an isolated Fastify application. Keep both routes out of the
-ordinary application, published OpenAPI document and generated web types until M1.3. Keep Fastify
-private behind Next.js. Expose no standalone registration or verification route.
+Keep Fastify private behind Next.js. Follow the
+[activation sequence](12-implementation-plan.md#m13-implementation-checkpoints). The 25 Fastify
+operations comprise the three foundation endpoints, three entry operations below, two
+[reauthentication](#reauthentication-contracts), two [current session](#browser-session-renewal),
+four [session management](08-security.md#session-management), four
+[recovery code](#recovery-code-contracts) and seven
+[onboarding and identity change](#onboarding-and-identity-change-contracts) operations. Next.js
+handlers and the owner CLI are outside this inventory.
 
-| Method and path                   | Strict JSON body                                                | Operation                                             |
-| --------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- |
-| `POST /api/v1/auth/sign-in-codes` | Required `email` string                                         | Request or deliberately resend a sign-in code         |
-| `POST /api/v1/auth/sessions`      | Required `email` and `code` strings, optional `timeZone` string | Consume the code and complete sign-in or registration |
+Before implementing each operation, specify strict request and allowlisted response schemas,
+including [errors](#validation-and-error-handling), required confirmations and checks against
+trusted account, session or verification context. Apply
+[intent-aware eligibility](08-security.md#registration) before activation. Expose no standalone
+registration or sign-in verification mutation.
 
-Require `application/json`, including the UTF-8 charset form, explicitly.
+| Method and path                              | Request                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `GET /api/v1/auth/registration-availability` | No body, email or query parameters                               |
+| `POST /api/v1/auth/sign-in-codes`            | Required strings `email` and `intent`                            |
+| `POST /api/v1/auth/sessions`                 | Strings `email`, `code`, `intent` and optional string `timeZone` |
+
+Read availability during server rendering. Apply [general API limits](08-security.md#rate-limiting).
+Allowlist only `{"registrationAvailable":true}` or `{"registrationAvailable":false}` on 200.
+Distinguish a failed lookup from a confirmed disabled mode. Never cache, poll or authorize
+registration from this [display hint](07-ui-ux.md#authentication-entry).
+
+Use [Server Actions](https://nextjs.org/docs/app/guides/authentication) for both mutations.
+Independently validate each action and enforce
+[account switching](08-security.md#session-navigation-and-privacy) in Fastify. Require exactly
+`"sign-in"` or `"register"` as `intent` on issuance, resend and submission. Reject missing or
+unsupported values. For both POST routes require `application/json`, including the UTF-8 charset
+form, explicitly.
 [Fastify also parses plain text](https://fastify.dev/docs/latest/Reference/ContentTypeParser/).
 Return 415 for an unsupported type or a body without a type. Keep the
 [body limit](04-configuration.md#fastify). Reject query parameters and extra body fields. Apply
@@ -457,13 +513,103 @@ with exactly `{"status":"accepted","resendAfterSeconds":60}`. Exclude account st
 delivery outcome, identifiers and attempts remaining. Apply the
 [authentication allowlist](08-security.md#browser-authentication-responses) on session success.
 
-Use [Problem Details](#validation-and-error-handling) for errors. Add only the typed literal
-`INVALID_VERIFICATION_CODE` to the allowed codes and serialize it explicitly with HTTP 400. Use it
-for incorrect codes, absent, expired or exhausted verifications and rejected registration after
+Use [Problem Details](#validation-and-error-handling) for errors. For both POST routes, serialize
+the typed literal `INVALID_VERIFICATION_CODE` explicitly with HTTP 400. Use it for incorrect codes,
+absent, expired or exhausted verifications, intent mismatches and rejected registration after
 consumption. Keep malformed requests and field errors separate. Preserve 403 for failed origin
 checks, 413 for oversized requests, 429 with [`Retry-After`](08-security.md#otp-rate-limits) for
 throttling, 503 for unavailable capacity or dependencies and 500 for unexpected failures. Translate
 the [browser messages](07-ui-ux.md#otp-resend) by code.
+
+### Reauthentication contracts
+
+<!-- cspell:words reauthentications -->
+
+Use Next.js Server Actions to call these authenticated Fastify routes. Apply the
+[sign-in safeguards](#sign-in-contracts) for strict JSON, origin, CSRF, trusted IP, delivery,
+accounting and non-cacheable responses. Reject query parameters and extra fields.
+
+| Method and path                            | Required JSON fields                                                       | Operation                                                                   |
+| ------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /api/v1/auth/reauthentication-codes` | `expectedSessionId` (UUIDv7 string)                                        | Request or resend a sign-in code                                            |
+| `POST /api/v1/auth/reauthentications`      | `expectedSessionId` (UUIDv7 string), `code` (six ASCII digits as a string) | Consume the code and [replace the initiating session](#session-replacement) |
+
+Apply the [session continuity check](08-security.md#otp-reauthentication) before OTP processing. Use
+the existing shared verification record without a separate challenge, signing secret, persistent
+browser state or external service.
+
+After request safeguards, authenticate before comparing the expected session. On protected
+operations, check independent permissions before requesting recent authentication wherever possible.
+Preserve resource concealment. Use [Problem Details](#validation-and-error-handling) with these
+distinctions.
+
+| Condition                                                          | Response                                     |
+| ------------------------------------------------------------------ | -------------------------------------------- |
+| Missing, revoked or expired session                                | `401`                                        |
+| Valid session differs from the expected UUID                       | `409 SESSION_CHANGED`                        |
+| Insufficient freshness for an otherwise permitted protected action | `403 REAUTHENTICATION_REQUIRED`              |
+| Ordinary authorization denial                                      | `403` with the existing distinct denial code |
+| Incorrect, expired, missing or exhausted verification              | `400 INVALID_VERIFICATION_CODE`              |
+| Rate limit reached                                                 | `429` with `Retry-After`                     |
+| Temporary dependency failure                                       | `503`                                        |
+
+### Recovery code contracts
+
+Use the authenticated Fastify routes below for regular users only. Fetch initial status from a
+Server Component. Use Next.js Server Actions for mutations. Apply
+[session validation](08-security.md#session-cookies), origin and CSRF checks, strict request
+validation and `Cache-Control: no-store` throughout.
+
+| Method and path                          | Operation                                                    |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| `GET /api/v1/recovery-codes/status`      | Read issuance status and current `setVersion` when available |
+| `POST /api/v1/recovery-codes`            | Issue the first set during incomplete onboarding             |
+| `POST /api/v1/recovery-codes/regenerate` | Replace a complete set after explicit confirmation           |
+| `POST /api/v1/recovery-codes/repair`     | Replace an inconsistent set after explicit confirmation      |
+
+Never return codes or digests in status. Only a complete set has a `setVersion`, the immutable slot
+1 record UUID. Return it with each newly issued set. Bind all actions and confirmation to the
+original authenticated account. Verify continuity against the current session before acting. Never
+use a client value to authenticate, select a user or authorize a change.
+
+For initial issuance require `expectedSessionId` (UUIDv7) captured when presenting the action. Match
+it against the authenticated session under lock. After reauthentication require a new deliberate
+issuance action. Reject stale forms without issuing codes.
+
+Require `expectedSetVersion` for regeneration and regular-user onboarding confirmation. Under the
+user lock, validate the [complete current set](#recovery-codes) and compare its version with the one
+the user confirmed. On mismatch return `409 RECOVERY_CODES_CHANGED` without changing anything.
+Require a new deliberate decision. Only after a match may Fastify mark regular
+[onboarding complete](#users). Use no additional confirmation column.
+
+For [repair](08-security.md#recovery-code-repair), require explicit confirmation and
+`expectedSessionId` (UUIDv7) for the session that opened the confirmation. The set may lack slot 1.
+Use the [session continuity check](#reauthentication-contracts) and reclassify the set under lock.
+If another repair or replacement has restored a complete set, return `409 RECOVERY_CODES_CHANGED`
+without writing. Two simultaneous repairs may produce at most one replacement.
+
+### Onboarding and identity change contracts
+
+Use these Fastify operations under `/api/v1`. Keep
+[owner recovery](08-security.md#application-owner-recovery) exclusive to `pnpm admin:recover`.
+
+| Method | Path                                       | Operation                                                                       |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------- |
+| PATCH  | `/users/me/display-name`                   | Save the authenticated user's validated display name                            |
+| POST   | `/users/me/onboarding/complete`            | Confirm completion for the authenticated account                                |
+| POST   | `/auth/account-recovery-codes`             | Request or deliberately resend a replacement-address OTP                        |
+| POST   | `/auth/account-recoveries`                 | Confirm regular recovery with the same saved code and replacement OTP           |
+| POST   | `/users/me/email-change/current-codes`     | Request current-address verification                                            |
+| POST   | `/users/me/email-change/replacement-codes` | Verify the current address and issue the replacement OTP, or authorize a resend |
+| POST   | `/users/me/email-change`                   | Confirm the replacement address and commit the change                           |
+
+Bind display-name saves and onboarding confirmation to the original authenticated account. Recheck
+continuity under lock before writing. Reject stale forms after an account switch. Require
+[current-set confirmation](#recovery-code-contracts) for regular users. The owner skips recovery
+code setup. Only the backend sets [completion](#users).
+
+Apply the [identity change proofs and deadlines](08-security.md#identity-changes) throughout. Use
+the [shared account transaction](#account-email-update) after independent OTP consumption.
 
 ### Task search
 
@@ -560,7 +706,7 @@ each transaction independently under the
   advance the workflow. Missing verification data cannot prove consumption. Require a fresh code
   after uncertain verification. Allow deliberate resend under normal limits only with valid context.
 
-When current state matters, allow at most one immediate read-only check on the primary using a
+When current state matters, allow at most one immediate read-only query on the primary using a
 separate healthy connection from the existing pool. Never reuse a connection in uncertain
 transaction state. Skip the check unless acquisition, execution and result processing fit within the
 remaining request budget. Respect cancellation throughout. Fail closed if inconclusive.
@@ -591,9 +737,11 @@ for registration, email changes, recovery, deletion and OTP work. Take only requ
    addresses on changes. Follow this order even when creating rows. Recheck expected ownership.
 2. Lock `ip` and `recovery_ip` rows in the same order or the `owner_cli` row. Then lock the
    verification record. Use this order across scopes for cleanup too.
-3. Lock application settings when required, then the user and any initiating session.
+3. Lock application settings when required, then the user, then required session rows in ascending
+   UUID order. For [individual revocation](08-security.md#individual-session-revocation), include
+   both the initiating and target sessions in this order.
 4. Lock required recovery code records in ascending UUID order. Use the same order for manual
-   regeneration, recovery and replacement. Serialize changes to a set under the user lock.
+   regeneration, repair, recovery and replacement. Serialize changes to a set under the user lock.
 
 Invalidate registration identifiers on all affected addresses in the same transaction as any claim
 or release of email ownership. Preserve rate-limit histories. If the expected addresses changed,
@@ -613,8 +761,9 @@ registration code to sign into an existing account.
 2. Create the [personal workspace](#workspace-ownership), clear the registration identifier and
    commit together. Roll back the whole registration on failure. On uncertain commit, withhold
    access and reconcile on the primary without replay.
-3. After confirmed commit pass the exact returned UUID and initial version into a separate
-   [session transaction](#session-creation-and-account-wide-revocation).
+3. After confirmed commit, pass the exact user UUID and initial `auth_version` returned by the
+   insert into a separate [session transaction](#session-creation-and-account-wide-revocation).
+   Never substitute a version read after registration.
 
 #### Account email update
 
@@ -629,10 +778,13 @@ connection while waiting for confirmation, codes or email delivery.
    [freshness](08-security.md#recent-authentication). For regular recovery, lock and revalidate the
    exact original recovery code record and submitted code. After lock waits check the overall
    deadline against PostgreSQL time, the confirmed destination and its availability.
-3. Update the same user's email, set `email_verified = true`, clear both registration identifiers,
-   apply [account-wide revocation](#session-creation-and-account-wide-revocation) and enforce the
-   [recovery code policy](08-security.md#regular-user-recovery). Preserve identity, ownership,
-   workspaces and all rate-limit histories. Enforce database email uniqueness at the write.
+3. Update the original user's email, set `email_verified = true` and clear both registration
+   identifiers. Apply [account-wide revocation](#session-creation-and-account-wide-revocation) by
+   incrementing `auth_version` with PostgreSQL arithmetic and deleting every session. Replace all
+   regular-user codes or invalidate outstanding owner codes under the
+   [recovery code policy](08-security.md#regular-user-recovery). Preserve the original user UUID,
+   workspace ownership, data and rate-limit histories. Enforce database email uniqueness at the
+   write.
 4. Commit together. On rollback keep the original account, sessions and saved codes intact. Consumed
    email OTPs stay spent. On uncertain commit withhold replacement codes and reconcile on the
    primary without replay.
@@ -643,23 +795,27 @@ At issuance, bind each existing-user authentication attempt to the immutable use
 `users.auth_version`. Preserve both through independent OTP consumption. Never substitute a later
 version or turn an existing-user attempt into registration.
 
-For ordinary sign-in, use one short Read Committed transaction on one connection with the
+For each ordinary sign-in, use one short
+[Read Committed](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED)
+transaction on one connection with the
 [five-second lock timeout](04-configuration.md#postgresql-query-and-transaction-timeouts). Lock the
-user with `SELECT ... FOR UPDATE`. Recheck identity and eligibility. Compare the captured UUID and
-version under the lock before creating or [replacing](#session-replacement) a session, including the
-first session after [registration](#public-registration). Reject a missing account or mismatch.
+user with `SELECT ... FOR UPDATE`. Once locked, compare the row with the original user UUID,
+normalized email and exact `auth_version`. Recheck eligibility before creating or
+[replacing](#session-replacement) a session, including the first session after
+[registration](#public-registration). Reject a missing account or mismatch.
 
 For creation and replacement, sample PostgreSQL
 [`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) once after all
 required locks. Use that instant for `created_at`, initial `updated_at`, the initial
 [rolling and absolute deadlines](08-security.md#session-lifetime-and-renewal) and
 [freshness](08-security.md#recent-authentication). Commit the ordinary session insert and
-[ordinary sign-in timestamps](#users) together. Release the cookie only after confirmed commit. On
-an uncertain commit, withhold the credential and reconcile against the primary database without
-replay. Preserve [registration boundaries](08-security.md#registration).
+[ordinary sign-in timestamps](#users) together. Release the cookie only after confirmed commit.
+Follow [interrupted authentication](#interrupted-authentication) on rollback, uncertain commit or
+lost response. Preserve [registration boundaries](08-security.md#registration).
 
 For sign-out everywhere, account recovery and verified email changes, follow the
-[identity lock order](#identity-lock-order). Lock the user before revoking sessions. Increment
+[identity lock order](#identity-lock-order). Lock the user before revoking sessions. For sign-out
+everywhere, lock and revalidate the initiating session, its owner and both deadlines. Increment
 `auth_version` with PostgreSQL arithmetic and delete all the user's sessions in the same transaction
 as the account change. Roll back together on failure. Earlier attempts cannot create sessions after
 revocation. Individual session revocation, profile edits, sign-in, reauthentication and renewal
@@ -737,7 +893,8 @@ the server.
 
 A null `onboarding_completed_at` means onboarding is incomplete. Only the backend may mark
 completion. Set `onboarding_completed_at` to PostgreSQL `now()` only while it is null, independently
-of the display name. Never overwrite or clear it. No index initially.
+of the display name. Require [saved-code confirmation](#recovery-code-contracts) for regular users.
+Never overwrite or clear it. No index initially.
 
 Only the backend sets `last_login_at`. It starts null and has no index. Only successful ordinary
 sign-in updates it together with `users.updated_at`. Reauthentication, renewal, failed sign-in and
@@ -751,7 +908,9 @@ session-level version column is needed.
 
 #### Sessions
 
-A user may have multiple sessions. Enforce the
+Allow independently verified ordinary sign-ins to create concurrent sessions without a per-user
+limit in the MVP. Preserve existing sessions. A single consumed OTP authorizes at most one session
+creation or [replacement](#session-replacement). Enforce the
 [rolling and absolute deadlines](08-security.md#session-lifetime-and-renewal) in Fastify. Follow the
 [session token safeguards](08-security.md#session-token-storage),
 [timestamp conventions](05-coding-conventions.md#postgresql) and
@@ -886,11 +1045,30 @@ Enforce `UNIQUE (user_id, slot)` and `UNIQUE (user_id, code_digest)`. Use the
 [typed binary mapping](#sessions) and only the primary and unique indexes. Keep no historical
 records or consumption timestamps.
 
-Follow the [identity lock order](#identity-lock-order). Under the user lock, initial setup may
-insert only when no set exists. Never overwrite codes on repeated onboarding. Replace by deleting
-the previous set and inserting all 10 distinct verifiers in one transaction. Use fresh immutable
-record UUIDs every time so pending attempts tied to old records fail. Roll back the whole change on
-failure. Never release codes on uncertain commit or replay a write.
+The schema limits the number of rows. Fastify must establish completeness for each regular user.
+
+- **Unissued** — No records and incomplete onboarding. Permit initial issuance only in this state.
+- **Complete** — Exactly 10 valid, distinct records for the user, one per slot. Permit confirmation
+  or regeneration. Repeated onboarding must never overwrite the set.
+- **Inconsistent** — Any partial, malformed or inconsistent set, including zero records after
+  onboarding. Fail closed and emit a sanitized operational warning. Never repair through initial
+  issuance. Only [authorized repair](08-security.md#recovery-code-repair) may restore the set.
+
+Classify only after a successful read. A timeout, failed read or unavailable database leaves the
+state unknown. Reject the operation without authorizing repair.
+
+Serialize changes and confirmation under the user lock. Follow the
+[identity lock order](#identity-lock-order) for settings when required, user, initiating session and
+recovery rows in ascending UUID order. Use a short `READ COMMITTED` transaction with a five-second
+lock timeout. After lock waits recheck account, role, session, applicable
+[freshness](08-security.md#recent-authentication), set state and
+[version](#recovery-code-contracts).
+
+For replacement, delete the previous set and insert all 10 new verifiers in the same transaction.
+Use fresh immutable record UUIDs every time so attempts tied to old records fail. For issuance and
+replacement verify all 10 distinct records before commit. Roll back the whole change on insertion or
+validation failure. Follow [interrupted authentication](#interrupted-authentication). Never release
+codes on uncertain commit, replay a write or regenerate automatically.
 
 #### Verifications
 
@@ -1064,18 +1242,18 @@ Lock existing verifications with `FOR UPDATE`. Evaluate [limits](08-security.md#
 deadlines after lock waits.
 
 - **Issuance** — After [admission](#authentication-email-delivery) and limit checks, determine the
-  current account and [registration eligibility](08-security.md#registration) under the address
-  lock. For an eligible request, obtain a fresh PostgreSQL
+  current account and [eligibility for the requested intent](08-security.md#registration) under the
+  address lock. For an eligible request, obtain a fresh PostgreSQL
   [`uuidv7()`](https://www.postgresql.org/docs/19/functions-uuid.html) before computing the
   [digest](08-security.md#otp-verification-input). For replacement, delete the locked verification
-  and insert the fresh row atomically. Insert the exact generated ID. Reject client-supplied IDs.
-  Set the deadline from PostgreSQL time and commit both request histories with the replacement.
-  Release the connection before SMTP. Delivery failure leaves the committed code and accounting in
-  place.
+  and insert the fresh row atomically. Insert the exact generated ID. Never populate verification
+  fields from client-supplied IDs. Set the deadline from PostgreSQL time and commit both request
+  histories with the replacement. Release the connection before SMTP. Delivery failure leaves the
+  committed code and accounting in place.
 - **Suppression** — In one transaction charge the same address and IP histories, apply the cooldown,
-  remove superseded registration verification state and clear its registration marker. Preserve
-  address failures. Create no replacement, send no email and retain the same reservation and 202
-  response. Rejected or rolled-back resends preserve the preceding verification.
+  remove the superseded verification and clear the registration marker. Preserve address failures.
+  Create no replacement, send no email and retain the same reservation and 202 response. Rejected or
+  rolled-back resends preserve the preceding verification.
 - **Verification** — Preserve the original identity and version. Commit chargeable failures as
   ordinary rejection results. [Rolling back](https://orm.drizzle.team/docs/transactions) would
   discard the increments. After a match, require exactly one `DELETE ... RETURNING` by the locked
@@ -1086,10 +1264,18 @@ deadlines after lock waits.
   preserves earlier accounting. On uncertain commit, fail closed without sending mail, granting
   access, compensating writes or [automatic replay](#transaction-retries).
 
-After confirmed sign-in code consumption, construct a server-only TypeScript discriminated union.
-Both variants carry the normalized email. The `sign-in` variant carries the original user UUID and
-exact `bigint` authentication version. The `registration` variant carries the consumed verification
-UUID. Keep the result in this invocation only. Never serialize, log, persist or exchange it for a
+Apply rotation, suppression and rollback rules across intents and shared reauthentication codes.
+Changing the interface alone never changes server state or resets any budget.
+
+For ordinary authentication, match submitted `sign-in` only to stored kind `sign-in` and `register`
+only to `registration`. Never reinterpret a verification. A valid code consumed with mismatched
+intent stays spent. Return the generic rejection without charging an incorrect attempt or creating a
+user, workspace or session. Preserve incorrect-code accounting for wrong codes.
+
+After confirmed matching consumption, construct a server-only TypeScript discriminated union. Both
+variants carry the normalized email. The `sign-in` variant carries the original user UUID and exact
+`bigint` authentication version. The `registration` variant carries the consumed verification UUID.
+Keep the result in this invocation only. Never serialize, log, persist or exchange it for a
 temporary browser credential. At M1.3 require the final locked
 [identity and session checks](#session-creation-and-account-wide-revocation) and, for registration,
 the [registration transaction](#public-registration) before granting access. Later failures leave

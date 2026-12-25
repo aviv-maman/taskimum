@@ -131,13 +131,10 @@ Retain the [Drizzle mutation safeguards](05-coding-conventions.md#drizzle-mutati
 [permission and startup checks](04-configuration.md#permission-provisioning), migration regression
 tests and [interruption safeguards](03-architecture.md#interrupted-authentication).
 
-At M1.2, implement internal [OTP issuance and consumption](03-architecture.md#otp-coordination),
-registration eligibility and suppression, shared accounting, trusted IP handling and SMTP delivery
-with capacity limits. Test the [sign-in contracts](03-architecture.md#sign-in-contracts) in
-isolation. At M1.3, activate the routes with browser authentication, registration, sessions,
-recovery and email changes. Provision the
-[workspace atomically](03-architecture.md#public-registration) with registration. Record
-[security events](03-architecture.md#security-events) with each dependent operation as it ships.
+Preserve [OTP issuance and consumption](03-architecture.md#otp-coordination), shared accounting,
+trusted IP handling and SMTP capacity limits. Follow the
+[M1.3 checkpoints](#m13-implementation-checkpoints) for authentication. Record
+[security events](03-architecture.md#security-events) with each dependent operation.
 
 | Stage | Sequence                                                                                                                                                                                                                                                                                                                                                                                               | Completion check                                                                                                                                  |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -150,6 +147,51 @@ recovery and email changes. Provision the
 | M7    | M7.1 Overview • M7.2 Kanban • M7.3 Preferences • M7.4 Responsive design and accessibility                                                                                                                                                                                                                                                                                                              | Perform core workflows on desktop, tablet and mobile and with keyboard navigation.                                                                |
 | M8    | M8.1 Passkeys • M8.2 GitHub sign-in and [provider accounts](03-architecture.md#accounts) • M8.3 Account linking • M8.4 Invitation-only registration • M8.5 Account controls                                                                                                                                                                                                                            | Verify each sign-in method, recovery, linking and account protections.                                                                            |
 | M9    | M9.1 Real-world feedback • M9.2 Security review • M9.3 Performance • M9.4 Recovery and documentation • M9.5 Release readiness                                                                                                                                                                                                                                                                          | Meet all [MVP criteria](01-product-vision.md#m9-complete-mvp), including at least four weeks of real project use.                                 |
+
+### M1.3 implementation checkpoints
+
+Local implementation is approved subject to the dependency preflight. Complete and verify each
+checkpoint before advancing. Resolve routine details within the approved architecture. Report
+material conflicts or new dependency needs before proceeding. Use the
+[local security review process](11-ai-agents.md#security-skills). Add no paid services or
+infrastructure.
+
+1. Check [dependencies](02-technology-stack.md#authentication-dependencies), configuration,
+   [contracts](03-architecture.md#sign-in-contracts),
+   [disposable fixtures](10-development-workflow.md#main-ci-jobs) and
+   [credential-safe test diagnostics](09-testing.md#playwright-diagnostics-and-reports).
+2. Implement [session credentials](08-security.md#session-token-storage), creation, validation and
+   authoritative lookup. Verify both expiration deadlines.
+3. Enforce [explicit intent](08-security.md#registration), provision the initial owner and complete
+   sign-in and registration. Verify
+   [atomic personal workspace creation](03-architecture.md#public-registration).
+4. Implement [renewal and cookie recovery](03-architecture.md#browser-session-renewal), session
+   listing, sign-out and revocation. Verify concurrent and interrupted operations.
+5. Implement [OTP reauthentication](08-security.md#otp-reauthentication), atomic replacement and
+   protected-action enforcement. Verify freshness after lock waits and explicit reconfirmation.
+6. Implement
+   [recovery code issuance, regeneration, confirmation and repair](03-architecture.md#recovery-code-contracts).
+   Verify account continuity, complete sets, single disclosure and concurrent replacements.
+7. Implement
+   [email changes and account recovery](03-architecture.md#onboarding-and-identity-change-contracts)
+   and the owner CLI. Verify independent proofs, atomic account updates and interrupted delivery.
+8. Integrate Next.js, onboarding, accessibility and browser coordination. Run the production web
+   build against an isolated Fastify test composition. For this build only, reuse the existing
+   generators to produce temporary OpenAPI and TypeScript contracts from that composition in an
+   isolated workspace. Keep strict type checking. Avoid handwritten duplicate contracts and
+   generator forks. Keep the ordinary API, published OpenAPI and checked-in TypeScript contracts at
+   three endpoints.
+9. Activate the approved routes in the ordinary application. Regenerate OpenAPI and web types,
+   verify all 25 operations, run the [regression suite](09-testing.md#product-coverage) and complete
+   [final review](#sub-milestone-completion). Use no permanent runtime flag for the transition.
+
+Preserve and extend the 69-test baseline (18 unit, 35 API and 16 browser tests). Use disposable
+PostgreSQL 19 and isolated Mailpit. Leave existing local databases and the separate provisioning
+issue untouched. Keep all seven existing verification deferrals open.
+
+Schedule workspace integration, isolation and
+[appearance persistence](07-ui-ux.md#appearance-preferences) for M1.4. Administration screens,
+personal security activity and scheduled cleanup remain at M1.5.
 
 ### Sub-milestone completion
 

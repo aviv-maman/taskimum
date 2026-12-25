@@ -20,6 +20,7 @@ implementation review. Require independent review before opening a PR. Start eac
 - Use the existing Git repository. Limit implementation and dependency installation to approved
   milestone work. Follow the [current review scope](docs/README.md#current-topic). Approving a
   planning decision alone does not authorize implementation.
+- Include [Skills used](.github/pull_request_template.md#skills-used) in every PR description.
 - For each approved PR merge or cleanup after a merge, follow the
   [branch cleanup workflow](docs/planning/10-development-workflow.md#merged-branch-cleanup).
 - Discuss one topic at a time. Prefer simplicity for the MVP. Explain recommendations, alternatives,

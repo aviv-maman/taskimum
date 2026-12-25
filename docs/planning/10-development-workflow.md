@@ -238,7 +238,9 @@ users in the guide and templates to omit credentials and personal information.
   to direct security reports to [private reporting](#private-vulnerability-reporting).
 - Keep
   [`.github/pull_request_template.md`](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository)
-  short. Ask for a summary, testing and related issues. Include a checklist item for applicable
+  short. Ask for a summary, testing and related issues. Require the
+  [Skills used](../../.github/pull_request_template.md#skills-used) section in every PR description,
+  including PRs created through the CLI. Include a checklist item for applicable
   [changelog updates](#version-control).
 
 ## Local hooks and editor
@@ -536,6 +538,13 @@ deployment separate.
   `pnpm exec playwright install --only-shell chromium`. Verify system libraries and fonts on fresh
   runners. Add `--with-deps` if required. In both database jobs overlap the pinned PostgreSQL
   download with setup and verify it before starting separate disposable databases.
+
+Use separate disposable PostgreSQL 19 instances, synthetic credentials and distinct identities for
+authentication verification. Supply synthetic `INITIAL_OWNER_EMAIL` in browser and startup jobs and
+set `INITIAL_REGISTRATION_MODE` explicitly for each fresh scenario. Provision isolated,
+[checksum-verified Mailpit 1.35.1](#local-environment) for browser authentication as well as
+integration tests. Never depend on external SMTP. Clean up fixtures after success or failure. Apply
+[credential-safe diagnostics](09-testing.md#playwright-diagnostics-and-reports).
 
 On PRs compare the checked-out merge with its verified base parent. Include both sides of renames
 and deletions. Run all checks for unknown, mixed or uncertain changes. Keep the

@@ -78,8 +78,14 @@ runtime dependencies.
 
 | Candidate                                                                   | Scope                                                                                                                                                                              |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`cookie`](https://github.com/jshttp/cookie) `^2.0.2`                       | Declare directly in every app importing it for [session cookies](08-security.md#session-cookies).                                                                                  |
+| [`cookie`](https://github.com/jshttp/cookie) `^2.0.2`                       | Declare directly in the API at first import for [session cookies](08-security.md#session-cookies).                                                                                 |
 | [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) `^11.2.0` | API dependency for [SMTP](04-configuration.md#email-configuration). Repeat [delivery checks](deferred-decisions.md#open-planning-questions) on upgrades. Use bundled declarations. |
+
+Before installing `cookie`, repeat the stable release, license, compatibility and advisory checks.
+Keep [strict 480-minute release age enforcement](04-configuration.md#workspace-toolchain) even for a
+transitive lockfile entry. After dependency changes run a frozen installation, peer checks, audit
+and TypeScript verification. M1.3 adds no authentication framework, cryptographic package,
+persistent cache or workflow dependency.
 
 Keep [Nodemailer's own types](https://nodemailer.com/) without `@types/nodemailer`. Version `11.2.0`
 is MIT-0 licensed, requires Node.js 20 or later and has no runtime or peer dependencies.
