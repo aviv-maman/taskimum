@@ -130,17 +130,27 @@ browser screenshots, and test
 Follow [Working with AI](https://astryx.atmeta.com/docs/working-with-ai) using the installed CLI
 from `apps/web`.
 
-1. Before creating a page, run `pnpm exec astryx build "<idea>"`. Preview candidate templates with
-   `pnpm exec astryx template <name>`. Adapt suitable examples to Taskimum’s architecture and
-   approved dependencies. For existing pages, preserve functionality and improve them in place.
-2. Read `pnpm exec astryx component <Name>` before using a component. Run
-   `pnpm exec astryx docs layout` before layout changes and `pnpm exec astryx docs theme` before
-   theme changes. Prefer Astryx components, props and tokens. Use [plain CSS](07-ui-ux.md#styles)
-   for application-specific details and accessibility needs.
-3. After building, run `pnpm exec astryx doctor --built .` locally. Target the project directory
+1. Before designing a new page or a significant UI change, review the
+   [template gallery](https://astryx.atmeta.com/templates) and
+   [milestone examples](07-ui-ux.md#astryx-template-references). Run
+   `pnpm exec astryx build "<idea>"`. Search installed pages and smaller examples with
+   `pnpm exec astryx template --list --type page` and
+   `pnpm exec astryx template --list --type block`. Inspect candidates without writing files using
+   `pnpm exec astryx template <name>`.
+2. Show the user clickable previews of relevant options. Recommend which parts to combine and
+   explain the trade-offs. Agree on the design before implementation. If no page fits, propose a
+   layout using individual components and blocks.
+3. Adapt the selected parts to Taskimum’s architecture, accessibility requirements and approved
+   dependencies. Check imports against the [dependency policy](decisions.md#dependency-selection).
+   Preserve existing functionality and improve existing pages in place. Read
+   `pnpm exec astryx component <Name>` before using a component. Run `pnpm exec astryx docs layout`
+   before layout changes and `pnpm exec astryx docs theme` before theme changes. Prefer Astryx
+   components, props and tokens. Use [plain CSS](07-ui-ux.md#styles) for application-specific
+   details and accessibility needs.
+4. After building, run `pnpm exec astryx doctor --built .` locally. Target the project directory
    because `.next` alone skips source inspection. Keep Doctor out of CI. Use `pnpm typecheck` for
    component props because Doctor cannot inspect them with TypeScript 7.
-4. Resolve failures and review every finding, including those omitted from the warning summary.
+5. Resolve failures and review every finding, including those omitted from the warning summary.
    Replace unnecessary custom UI with Astryx components and tokens. Warnings may remain for
    branding, decorative art, accessibility or framework requirements. Summarize the reasons in the
    implementation PR.

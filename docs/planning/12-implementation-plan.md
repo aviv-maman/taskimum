@@ -32,7 +32,8 @@ milestone. Flag conflicts before changing agreed decisions.
 
 ## UI checks before each milestone
 
-Before implementing each relevant milestone, review available Astryx components, responsive layouts,
+For new pages and significant UI changes, follow the
+[Astryx workflow](11-ai-agents.md#astryx-workflow). Review available components, responsive layouts,
 light and dark themes, keyboard and screen-reader interaction, and
 [shared interface states](07-ui-ux.md#shared-interface-states), including permission denial. Check
 official documentation and relevant free skills. Include the applicable cases in acceptance tests.
