@@ -6,12 +6,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-Review the Astryx foundation implementation before continuing the foundation checks. Follow the
-[Astryx workflow](planning/11-ai-agents.md#astryx-workflow),
-[shared provider settings](planning/04-configuration.md#shared-providers-and-navigation),
-[layout and typography guidance](planning/07-ui-ux.md#layout-and-typography),
-[theme registration](planning/07-ui-ux.md#theme-registration) and
-[browser support policy](planning/09-testing.md#browser-support). Implement
+The Astryx foundation is in place. For new pages and significant UI changes, follow the
+[Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
+[template references by milestone](planning/07-ui-ux.md#astryx-template-references). Implement
 [appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.
 
 Review the [foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks)

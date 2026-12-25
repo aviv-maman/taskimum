@@ -226,6 +226,45 @@ with the current [caching settings](04-configuration.md#caching). Once account p
 synchronize the choice across signed-in devices. At M1, define cookie lifetime, scope and
 validation. Decide how account and device choices interact before enabling synchronization.
 
+### Astryx template references
+
+Use these examples as starting points for the [Astryx workflow](11-ai-agents.md#astryx-workflow).
+Choose designs at the relevant milestone. The examples do not expand product scope. Use a wizard
+only when splitting a task into steps helps the user.
+
+| Milestone | Area                         | Astryx previews                                                                           | What to compare                                                                     |
+| --------- | ---------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| M1        | Sign-in and recovery         | [Login Card], [Form Wizard]                                                               | Email entry and progress through recovery steps                                     |
+| M1–M2     | Account and project settings | [Settings Panels], [Settings Form], [Settings Dialog]                                     | Section navigation, grouped forms and appearance previews within the planned routes |
+| M2        | Projects and navigation      | [Side Nav], [Card Grid]                                                                   | Collapsible navigation, project search and empty states                             |
+| M3        | Task list                    | [Grouped Table], [Filterable Table]                                                       | Status groups, counts and filters that reflect the URL                              |
+| M3–M4     | Task details and subtasks    | [Work Item Detail], [Tree Table]                                                          | Property layout, activity and task hierarchy on a dedicated page                    |
+| M5        | Agent permissions            | [Inline Wizard], [Vertical Wizard]                                                        | Step summaries and review of project access before confirmation                     |
+| M6        | Documents                    | [File Explorer]                                                                           | Document selection and metadata alongside the list                                  |
+| M7        | Project overview             | [Project Status Dashboard], [Executive Summary Dashboard], [Service Monitoring Dashboard] | Status counts, milestone progress and alerts for overdue work                       |
+| M7        | Board                        | [Kanban Board]                                                                            | Status columns and cards with a keyboard alternative to dragging                    |
+| M8        | Invitations                  | [Dialog Wizard]                                                                           | Short flows that keep the surrounding page visible                                  |
+
+[Login Card]: https://astryx.atmeta.com/playground?template=login-card
+[Form Wizard]: https://astryx.atmeta.com/playground?template=form-wizard
+[Settings Panels]: https://astryx.atmeta.com/playground?template=settings-sidebar
+[Settings Form]: https://astryx.atmeta.com/playground?template=settings
+[Settings Dialog]: https://astryx.atmeta.com/playground?template=settings-dialog
+[Side Nav]: https://astryx.atmeta.com/playground?template=shell-side-nav
+[Card Grid]: https://astryx.atmeta.com/playground?template=library
+[Grouped Table]: https://astryx.atmeta.com/playground?template=table-grouped
+[Filterable Table]: https://astryx.atmeta.com/playground?template=table-filter
+[Work Item Detail]: https://astryx.atmeta.com/playground?template=work-item-detail
+[Tree Table]: https://astryx.atmeta.com/playground?template=table-tree
+[Inline Wizard]: https://astryx.atmeta.com/playground?template=form-wizard-inline
+[Vertical Wizard]: https://astryx.atmeta.com/playground?template=form-wizard-vertical
+[File Explorer]: https://astryx.atmeta.com/playground?template=file-explorer
+[Project Status Dashboard]: https://astryx.atmeta.com/playground?template=dashboard-progress
+[Executive Summary Dashboard]: https://astryx.atmeta.com/playground?template=dashboard-scorecard
+[Service Monitoring Dashboard]: https://astryx.atmeta.com/playground?template=dashboard-alert-rail
+[Kanban Board]: https://astryx.atmeta.com/playground?template=kanban-board
+[Dialog Wizard]: https://astryx.atmeta.com/playground?template=form-wizard-dialog
+
 ### Layout and typography
 
 Use [Astryx layout components](https://astryx.atmeta.com/docs/layout) inside `AppFrame`. Let
