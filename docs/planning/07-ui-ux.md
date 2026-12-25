@@ -110,18 +110,54 @@ Ask for confirmation before [revoking access immediately](11-ai-agents.md#runtim
 
 ### Personal security activity
 
-At `/settings/security`, show active sessions with sign-in IP, current session indicator and
-revocation controls. Separately show the user's own recent
+At `/settings/security`, show active sessions with sign-in IP, creation and expiration times and a
+current-session indicator. Offer **Sign out** for the current session and **Revoke** for other
+sessions. Confirm the selected device before
+[revocation](08-security.md#individual-session-revocation). Separately show the user's own recent
 [security events](08-security.md#security-events) with event type, IP and date when available. In
 both lists, show [device labels](08-security.md#user-agent-privacy) such as `Chrome on Windows`.
 Display `Unknown device` when identification fails. Exclude unattributed events. Translate the
 [`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Session revocation could not be
 confirmed.”
 
+### Authentication entry
+
+Default `/sign-in` to existing-account **Sign in**. Offer **Send sign-in code** and **Recover your
+account**. Only explicit selection of **Create an account** enters registration on the same page.
+Explain personal workspace creation. Offer **Send verification code** and a return to sign-in. Use
+**Sign in** or **Create account** for the final explicit submission. Never offer automatic
+registration after a failed sign-in.
+
+Show registration only on confirmed [availability](03-architecture.md#sign-in-contracts). On a
+confirmed disabled response hide it and explain why. On failed, unavailable or malformed responses
+hide it temporarily without claiming it was disabled. Keep sign-in available when healthy. Never
+carry an open form's availability decision into server authorization.
+
+Require [sign-out before switching accounts](08-security.md#session-navigation-and-privacy). Clear
+stale forms on authentication changes and reconcile the browser's actual session, including after
+interrupted sign-in or registration. Never replay a write or automatically request another code. For
+committed registration without a session, offer fresh existing-account sign-in.
+
+Route incomplete users to `/onboarding` first. Prefill any saved [display name](#display-name) and
+allow reconfirmation. Resume [recovery code setup](#recovery-code-setup) for regular users. Keep
+sign-out, necessary reauthentication, repair and accessibility controls available. After completion,
+continue to the [authorized destination](08-security.md#session-navigation-and-privacy). For
+authenticated visits to sign-in or a confirmed switch, resume onboarding or open All projects. After
+confirmed sign-out return to sign-in. Never reuse another account's destination.
+
 ### OTP resend
 
+Use a single labelled text input with `inputmode="numeric"`, `autocomplete="one-time-code"` and
+`maxlength="6"`. Preserve leading zeros and allow
+[whole-code paste and autofill](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html).
+Support keyboard submission, visible focus and associated errors. Never auto-submit or auto-resend.
+Disable duplicate pending actions. Changing email or intent clears local verification state only.
+Clear the previous input on accepted resend. Keep codes and addresses out of URLs, diagnostics,
+persistent browser storage and cross-tab messages.
+
 Show the remaining [resend cooldown](08-security.md#otp-rate-limits) in seconds. Disable resend
-during the countdown and respect the server’s `Retry-After` response.
+during the countdown and respect the server’s `Retry-After` response. Announce resend availability
+without announcing every second.
 
 At M1.3, translate [sign-in responses](03-architecture.md#sign-in-contracts) with next-intl. Use
 plural forms for the remaining seconds.
@@ -134,6 +170,56 @@ plural forms for the remaining seconds.
 | Verification rejected  | This code is invalid or has expired.                                    |
 | Rate limited           | Too many attempts. Please try again in {seconds} seconds.               |
 | Service unavailable    | We’re unable to process your request right now. Please try again later. |
+
+Translate these additional messages. Show existing-account guidance consistently on registration.
+
+- **Registration request** — If this address is eligible, you’ll receive a verification code
+  shortly.
+- **Existing account** — If you already have an account, sign in instead.
+- **Registration disabled** — New account registration is currently disabled.
+- **Replacement OTP** — Only the latest code can be used.
+- **Resend available** — You can now request another code.
+- **Interrupted registration** — We couldn't confirm whether your account was created. Try signing
+  in before registering again.
+- **Interrupted sign-in** — We couldn't confirm whether you signed in. Please check your session
+  before trying again.
+- **Authentication changed** — Your sign-in status has changed. Please continue with your current
+  account or start again.
+
+### Reauthentication prompt
+
+Open the prompt only for
+[`403 REAUTHENTICATION_REQUIRED`](03-architecture.md#reauthentication-contracts). Never send a code
+automatically. At opening, capture `sessionId` from the authenticated
+[current-session response](08-security.md#browser-authentication-responses) as `expectedSessionId`.
+Keep it fixed in memory until the prompt closes. Exclude it from logs, URLs and broadcast messages.
+Keep pending action context in memory only.
+
+Translate with next-intl and reuse the [OTP messages and resend controls](#otp-resend).
+
+| Situation                | English message                                                                               |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| Dialog title             | Confirm your identity                                                                         |
+| Explanation              | For your security, enter a sign-in code before continuing.                                    |
+| Request button           | Send code                                                                                     |
+| Verification button      | Verify                                                                                        |
+| Cancellation             | Cancel                                                                                        |
+| Session changed          | Your session has changed. Please start again.                                                 |
+| Verification successful  | Your identity has been confirmed. Review and confirm your action.                             |
+| Interrupted verification | We couldn't confirm that verification was completed. Please check your session and try again. |
+
+- On close, clear the entered OTP and captured UUID. Restore keyboard focus to the relevant control.
+  Closing before issuance sends nothing. After issuance or an incorrect attempt, preserve the shared
+  code, expiry, cooldown and remaining budgets. Never store the code in browser storage.
+- On cancellation during verification, stop unnecessary client work and
+  [reconcile uncertain results](08-security.md#interrupted-reauthentication). Cancellation after
+  replacement preserves the new session. Never resume a cancelled action.
+- On confirmed replacement, [notify other tabs](03-architecture.md#cross-tab-authentication) and
+  clear stale prompts and renewal schedules. Discard pending actions on account changes. On
+  `SESSION_CHANGED`, close the stale prompt and require a deliberate restart.
+- After successful reauthentication, return to confirmation. Clear typed destructive confirmations
+  and require the user to enter them again, including for permanent project deletion. Restart an
+  [email change](08-security.md#email-changes) if its initiating session was replaced.
 
 ### Display name
 
@@ -152,20 +238,84 @@ external avatar services.
 
 ### Recovery code setup
 
-When showing [recovery codes](08-security.md#regular-user-recovery) during setup, warn regular users
-that losing both email access and all codes may permanently lock them out. Explain that
-administrators cannot restore access.
+After the [display name](#display-name) step, explain
+[recovery codes](08-security.md#regular-user-recovery) and require **Generate recovery codes** for
+regular users without a set. Show each set once. Require **I've saved my recovery codes** to finish
+onboarding. If a complete set already exists when setup resumes, offer **I've already saved my
+recovery codes** or **Generate new recovery codes**. Skip this step and hide regeneration for the
+application owner.
+
+Use the same regeneration confirmation in setup and at `/settings/security`. Capture the
+[set version](03-architecture.md#recovery-code-contracts) when opening confirmation. Preserve it
+through reauthentication and require explicit confirmation again. Never silently replace it with a
+newer version. Bind saved-code confirmation to the displayed set or the existing set identified when
+resuming setup. On `RECOVERY_CODES_CHANGED`, discard the stale prompt and codes and require a new
+decision. If the account changes during issuance, regeneration, repair or confirmation, discard the
+context, codes and late results. Never carry an action over to another account.
+
+Translate the following messages. Use **Cancel** and **Generate new codes** for regeneration.
+
+- **Setup** — Save these recovery codes somewhere secure. If you lose access to your email and all
+  your recovery codes, you may permanently lose access to your account. Administrators cannot
+  restore your access.
+- **Regeneration** — Generating new recovery codes will permanently invalidate all 10 existing
+  codes. Save the new codes somewhere secure.
+- **Stale confirmation** — Your recovery codes have changed since you opened this page. Refresh the
+  page before generating another set.
+- **Clipboard and file privacy** — Keep copied codes and downloaded files private. Anyone with
+  access to them may be able to recover your account.
+- **Clipboard failure** — We couldn't copy your recovery codes. Select and copy them manually.
+- **Confirmed generation with interrupted display** — Your recovery codes were generated, but we
+  couldn't display them. Generate a new set if you didn't save them.
+- **Uncertain initial issuance** — We couldn't confirm whether your recovery codes were generated.
+  Check your recovery code settings before continuing.
+- **Uncertain regeneration** — We couldn't confirm whether your recovery codes were replaced. Check
+  your recovery code settings and generate a new set before relying on them.
+- **Inconsistent set** — Your recovery codes are unavailable. Generate a new set to restore account
+  recovery.
+- **Repair confirmation** — This will permanently invalidate any remaining recovery codes and
+  generate 10 new ones. Save the new codes somewhere secure.
+
+Show set integrity information only to the authenticated account holder. Offer
+[repair](08-security.md#recovery-code-repair) only for a confirmed inconsistent set. Capture the
+initiating session when opening the confirmation. Use the regeneration display and interruption
+messages for repair according to the confirmed outcome.
 
 For every set, provide explicit **Copy** and **Download** actions. Keep manual selection available
 when [clipboard access](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) fails.
-Download plain text as `taskimum-recovery-codes.txt` without email or account identifiers. Warn
-users to secure both clipboard contents and files. Never persist codes in browser storage. Clear the
-display on exit and prevent redisplay through reload or back navigation.
+Download plain text as `taskimum-recovery-codes.txt` with one code per line and no email or account
+identifiers. Never overwrite the clipboard automatically or persist codes in browser storage. Clear
+the display on exit, sign-out or account change. Prevent redisplay through reload, browser history
+and back/forward cache restoration.
 
 ### Recovery completion
 
-Before a regular user confirms an email change or recovery, show the exact replacement address and
-warn that all 10 existing recovery codes will become invalid. After a confirmed change, show the
+For [regular recovery](08-security.md#regular-user-recovery), collect the original email, saved code
+and proposed replacement address. Clear the initial code from application-controlled form state
+after processing. Never persist it across steps. Require the user to type or paste the same code
+again alongside the replacement email OTP at final confirmation.
+
+Show the exact normalized replacement address before confirmation. Translate these messages.
+
+- **Recovery request** — If the recovery details are valid, a verification code will be sent to the
+  new email address.
+- **Recovery unavailable** — We couldn't verify your recovery details. Check the information you
+  entered and try again.
+- **Email change** — Your email address will change to {email}. You will be signed out on all
+  devices, and all 10 existing recovery codes will become invalid.
+- **Owner email change** — Your email address will change to {email}. You will be signed out on all
+  devices.
+- **Account recovery** — Your account will be recovered using {email}. All existing sessions and
+  recovery codes will become invalid. You will receive 10 new recovery codes.
+- **Uncertain change** — We couldn't confirm whether your email address was changed. Check both
+  email accounts for notifications before continuing. Do not create a new account.
+
+While the result is uncertain, offer **Sign in to an existing account** and **Return to recovery**.
+Hide registration throughout this journey. Require `sign-in` for requests, resends and submission.
+Never automatically select another address or send a code. Neither missing mail nor successful
+authentication proves the outcome of the earlier recovery.
+
+After a confirmed change, show regular users the
 [replacement codes](08-security.md#regular-user-recovery) once with the
 [setup controls](#recovery-code-setup). Require confirmation that the user saved the codes before
 redirecting to sign-in with the new email address. A missed or interrupted display leaves the change
@@ -235,15 +385,15 @@ theme build.
 
 ### Appearance preferences
 
-At M1, remember Light and Dark in a
+At M1.4, remember Light and Dark in a
 [cookie](https://nextjs.org/docs/app/api-reference/functions/cookies) without adding a dependency.
 Selecting System clears the override. Use System when the cookie is missing or invalid. Apply the
 choice in the server-rendered HTML and initialize Astryx with the same mode so a refresh shows the
 correct colors from the first paint.
 
-Keep the selection in React state until M1. Reading cookies in the root layout makes routes dynamic
-with the current [caching settings](04-configuration.md#caching). Once account preferences exist,
-synchronize the choice across signed-in devices. At M1, define cookie lifetime, scope and
+Keep the selection in React state until M1.4. Reading cookies in the root layout makes routes
+dynamic with the current [caching settings](04-configuration.md#caching). Once account preferences
+exist, synchronize the choice across signed-in devices. At M1.4, define cookie lifetime, scope and
 validation. Decide how account and device choices interact before enabling synchronization.
 
 ### Astryx template references
@@ -310,21 +460,41 @@ from assistive technologies and give every icon-only button an accessible name.
 
 When a session expires, redirect to sign-in and return to the
 [validated internal destination](08-security.md#session-navigation-and-privacy) after
-authentication. Never replay an interrupted write automatically. When the
-[freshness window](08-security.md#recent-authentication) expires, explain why a sign-in code is
-required for the protected action. After successful
-[reauthentication](08-security.md#otp-reauthentication), return to confirmation and require explicit
-resubmission, including for permanent project deletion.
+authentication. Never replay an interrupted write automatically. For an otherwise valid session
+outside the [freshness window](08-security.md#recent-authentication), follow the
+[reauthentication prompt](#reauthentication-prompt) for protected actions.
 
-On [sign-out](08-security.md#sign-out), clear private views and state across open tabs and prevent
-stale views through browser history. Report local success only after receiving the cleanup response
-and clearing local state. Use these warnings as appropriate.
+Allow immediate [current-session sign-out](08-security.md#sign-out) without unsaved changes. For
+unsaved work, ask “Sign out?” with “You have unsaved changes that will be lost when you sign out.”
+Offer **Cancel** and **Sign out**. Always confirm **Sign out everywhere**. When other tabs may have
+unsaved work, warn that signing out affects all open Taskimum tabs. Never wait for acknowledgement
+from another tab, silently save drafts or submit pending edits.
+
+On sign-out, cancel pending private requests and clear private views, cached account and workspace
+data and sensitive forms across [open tabs](03-architecture.md#cross-tab-authentication). Preserve
+non-sensitive preferences such as appearance. Clear private state on confirmed remote revocation.
+Never let a delayed sign-out response apply the previous account's state to a new account.
+
+<!-- cspell:words pagehide pageshow -->
+
+Conceal sensitive views before suspension using [`pagehide`](https://web.dev/articles/bfcache). On
+restoration from the back/forward cache, use `pageshow` to revalidate the browser's actual
+credential before revealing any private content. Keep it hidden throughout reconciliation, even
+during an outage. Never renew or poll as part of restoration.
+
+Report local success only after receiving the cleanup response and clearing private client state.
+After an interrupted request, reconcile before offering a deliberate retry if still authorized.
+Translate these warnings with next-intl.
 
 - **Server revocation unconfirmed after local cleanup** — You have been signed out on this device.
   We could not confirm that your server session was ended.
 - **Server session confirmed active after local cleanup** — You have been signed out on this device,
   but your server session is still active.
 - **Request incomplete** — We couldn't confirm that you were signed out. Please try again.
+- **Account-wide revocation unconfirmed after local cleanup** — You have been signed out on this
+  device. We couldn't confirm that all your server sessions were ended.
+- **Individual revocation unconfirmed** — We couldn't confirm that this session was ended. Refresh
+  the session list and try again if it is still active.
 
 ### Archived project view
 

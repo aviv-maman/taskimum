@@ -127,9 +127,8 @@ days. The provisional durations reduce repeat sign-ins for the personal, self-ho
 unattended sessions usable longer. Reassess them before public deployment using
 [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#session-expiration).
 
-Keep GET session validation and Server Component rendering read-only. Use
-[interaction-driven renewal](03-architecture.md#browser-session-renewal) through Taskimum's filtered
-API. For both modes require [origin and CSRF checks](#csrf-protection),
+Use [interaction-driven renewal](03-architecture.md#browser-session-renewal) through Taskimum's
+filtered API. For both modes require [origin and CSRF checks](#csrf-protection),
 [rate limits](#rate-limiting), the existing HttpOnly cookie, verified session ownership and
 non-cacheable responses. Forward updated cookies through a
 [Next.js Route Handler](https://nextjs.org/docs/app/api-reference/functions/cookies).
@@ -156,37 +155,59 @@ current time when due and beneficial, or `null` once capped. Account for browser
 changes, preferring reliable server response timing information. Never trust client timing for
 authorization. Never expose session tokens, cookie contents or internal session objects in JSON.
 
-If another tab has renewed, return current metadata without another write. Expired or revoked
-sessions require sign-in and receive no authenticated response. During temporary database outages,
-keep existing client state provisionally while continuing to enforce validity on the server.
+If another tab has renewed, return current metadata without another write.
+
+### Session lookup failures
+
+Require sign-in only on confirmed missing or invalid authentication for the current session (`401`),
+including expiry or revocation. Preserve the session on permission or CSRF rejection (`403`) and
+throttling (`429`). Return `503` for temporary database or API unavailability.
+
+Treat timeouts, network failures, gateway failures and unexpected server errors as inconclusive.
+Withhold new protected data and operations until validation succeeds. Keep the cookie and preserve
+existing client state and unsaved work provisionally in memory where possible. Never redirect to
+sign-in or clear the cookie solely because validation failed to complete. Never automatically replay
+an interrupted write. Follow the separate cleanup rules for [explicit sign-out](#sign-out).
 
 ### Session cookie recovery
 
-For `cookie-only`, revalidate the existing cookie and session against the primary database with a
-read-only lookup. No exclusive row lock or session write is needed. Reissue only for a valid
-session, including a capped one. Preserve both deadlines, token, timestamps, freshness and
-`renewAfter`. If the original cookie has expired or is unavailable, require fresh sign-in. Use no
-separate recovery credential.
+For `cookie-only`, require the original valid credential. Revalidate ownership and both expiration
+deadlines on the primary with a read-only lookup, without an exclusive session lock or a write.
+Reissue only for a valid session, including a capped one. Preserve both deadlines, token,
+timestamps, freshness and `renewAfter`. If the original cookie has expired or is unavailable,
+require fresh sign-in. Use no separate recovery credential.
 
 ## Recent authentication
 
-Require email OTP reauthentication for protected actions at 15 minutes (900 seconds) from session
-creation. Enforce this boundary on every protected Fastify route. Activity, renewal and cookie-only
-recovery do not restart the window.
+Enforce a 15-minute freshness window on every protected Fastify route. Recheck it immediately before
+the operation, after acquiring all required locks. Sample PostgreSQL
+[`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) once at that
+point. Require email OTP reauthentication when that instant is at or after
+`sessions.created_at + interval '900 seconds'`. Allow no grace period. Derive freshness without
+another column. Activity, renewal and cookie-only recovery do not restart the window.
 
 Require recent authentication for [email changes](#email-changes) in addition to verifying both
-addresses, manual recovery code regeneration, adding or removing passkeys, linking or unlinking
-GitHub, changing registration mode,
+addresses, initial [recovery code issuance](#regular-user-recovery), manual regeneration and
+[repair](#recovery-code-repair), adding or removing passkeys, linking or unlinking GitHub, changing
+registration mode,
 [permanent project deletion](06-product-requirements.md#permanent-project-deletion) and permanent
 account deletion where permitted. Preserve [owner protections](#owner-account-protection). Creating
 or editing tasks, changing the display name and signing out need no freshness check. Individual
 project resources retain their existing confirmation and version safeguards without an extra OTP.
+Archiving or restoring a project and revoking another session also require no freshness check.
 
 ### OTP reauthentication
 
-Require a valid initiating session at code request and submission. Derive the verified email
-exclusively from the authenticated account. Reject client-supplied email addresses and user IDs.
-Never register a user during reauthentication. Describe the code as a sign-in code in the email.
+Before issuance, resend and verification, authenticate the initiating session using only the
+HttpOnly cookie and validate the account. Compare its database session UUID with
+[`expectedSessionId`](03-architecture.md#reauthentication-contracts). This untrusted precondition
+cannot authenticate or select a session. Reject a mismatch before consuming or issuing a code or
+charging OTP accounting. Keep client-supplied session IDs out of
+[renewal requests](03-architecture.md#browser-session-renewal).
+
+Derive the verified email exclusively from the authenticated account. Reject client-supplied email
+addresses, user IDs, authentication versions, purposes and profile overrides. Never register a user
+during reauthentication. Describe the code as a sign-in code in the email.
 
 At [guarded account lookup](03-architecture.md#guarded-account-lookup) and again under the
 [replacement locks](03-architecture.md#session-replacement), require one existing account matching
@@ -203,24 +224,34 @@ email-change and recovery purposes separate. Require successful code consumption
 replacement to establish freshness. An incorrect code leaves an otherwise valid session and its
 freshness unchanged.
 
-Follow the [session replacement safeguards](03-architecture.md#session-replacement). After
-reauthentication, require a new explicit submission of the protected action. Recheck authorization,
-resource state, freshness and all applicable confirmations and verification requirements.
-Authentication alone never authorizes or executes the action.
+Preserve the original trusted session UUID, user UUID, normalized email and exact `auth_version`
+through independent consumption and [atomic replacement](03-architecture.md#session-replacement). If
+the initiating session changes after consumption, reject replacement and keep the OTP spent. Never
+adopt a different session, even for the same account.
+
+After reauthentication, require [explicit confirmation](07-ui-ux.md#reauthentication-prompt) and a
+new submission. Recheck authorization, ownership, resource state, version, freshness and all
+applicable confirmations and verification requirements. Never automatically execute or resubmit the
+protected action.
 
 ### Interrupted reauthentication
 
 Withhold the replacement cookie and success on failure or an uncertain commit. After a rollback,
 require another code. Never automatically replay OTP consumption, session creation or the protected
-action. Never exchange the old credential for the replacement or use it to revoke the replacement.
+action. A rollback leaves the original session subject to normal expiry and revocation. Never
+recreate a superseded session, exchange its credential for the replacement or use it to revoke the
+replacement.
 
 - Apply
   [bounded reconciliation and targeted cleanup](03-architecture.md#interrupted-authentication). When
-  delivery is uncertain, continue only after validating the browser's replacement cookie. Require
-  fresh sign-in if only the invalidated cookie remains.
-- An undelivered, unused replacement can remain until its initial seven-day expiry and scheduled
-  cleanup unless revoked earlier. Include it in session management, individual and global revocation
-  and account recovery. Never log credentials. Accept this MVP limitation without pending state, a
+  delivery is uncertain, validate the credential the browser actually presents against the primary
+  database. Resume confirmation only if the valid session can be reliably identified as the intended
+  replacement. Freshness alone cannot establish this. Otherwise discard the pending action and
+  require a new deliberate attempt under the currently authenticated account. Require fresh sign-in
+  if only the invalidated cookie remains.
+- An undelivered, unused session can remain until its initial seven-day expiry and scheduled cleanup
+  unless revoked earlier. Include it in session management, individual and global revocation and
+  account recovery. Never log credentials. Accept this MVP limitation without pending state, a
   browser acknowledgement protocol or another recovery credential.
 
 Coordinate sign-in, replacement, renewal, cookie recovery and sign-out across tabs. If replacement
@@ -233,6 +264,12 @@ authoritative even without browser coordination.
 Only accept validated internal destinations for sign-in redirects. Fall back to All projects for
 missing or invalid destinations. Never reveal whether a private resource exists to an unauthorized
 caller. Enforce resource authorization independently of redirect validation.
+
+Reject external, protocol-relative and ambiguous destinations. Require deliberate sign-out before
+switching accounts. If the browser already has a valid session, reject stale ordinary sign-in or
+registration actions on the server and preserve that session. Check before issuing or consuming an
+OTP whenever the conflict is knowable. Reconcile the actual browser credential before continuing.
+Treat inconclusive session validation as a [temporary failure](#session-lookup-failures).
 
 On session expiry, require sign-in and preserve only the validated internal destination. Follow
 [sign-out cleanup](07-ui-ux.md#session-expiry-and-sign-out) and
@@ -248,12 +285,12 @@ characters without padding. Store only the
 [SHA-256 digest](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#server-side-session-token-storage)
 of the original 32 bytes. Use Node.js built-ins without an additional dependency or hashing secret.
 
-Before any database lookup, require the entire session cookie value to contain exactly 43 characters
-from `A–Z`, `a–z`, `0–9`, `-` and `_`. Require exactly 32 decoded bytes and an exact
-[canonical encoding](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) match after
-re-encoding. [Node.js decoding](https://nodejs.org/api/buffer.html#buffers-and-character-encodings)
-also accepts ordinary Base64. Reject malformed credentials generically. Hash the decoded bytes for
-lookup. Never authenticate with a session UUID or stored digest.
+Before decoding, require exactly 43 characters from `A–Z`, `a–z`, `0–9`, `-` and `_` with
+[zero unused bits](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) in the final character.
+Require exactly 32 decoded bytes and an exact match after re-encoding.
+[Node.js decoding](https://nodejs.org/api/buffer.html#buffers-and-character-encodings) also accepts
+ordinary Base64. Reject malformed credentials generically. Hash the decoded bytes for lookup. Never
+authenticate with a session UUID or stored digest.
 
 Issue the credential only after confirmed transaction commit. Preserve the original browser-supplied
 credential during renewal and [cookie-only recovery](#session-cookie-recovery). Require fresh
@@ -272,23 +309,47 @@ Fastify must explicitly allowlist response fields for every exposed authenticati
 future passkey and OAuth flows. Never forward arbitrary authentication payloads after removing
 individual fields. Preserve each required `Set-Cookie` header separately.
 
-| Operation              | Browser response                                                           |
-| ---------------------- | -------------------------------------------------------------------------- |
-| OTP sign-in            | Approved user and authentication metadata                                  |
-| Current session        | Approved user and session metadata                                         |
-| Session renewal        | Updated scheduling metadata or a safe error                                |
-| Session list           | Session UUID, device information, timestamps and current-session indicator |
-| Individual revocation  | Success or safe error                                                      |
-| Sign-out               | Success or safe error with cookie removal                                  |
-| Authentication failure | Sanitized error                                                            |
+| Operation              | Browser response                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| OTP sign-in            | Approved user and authentication metadata                                        |
+| Current session        | Approved user and session metadata including `sessionId` (UUID) and `renewAfter` |
+| Session renewal        | Updated scheduling metadata or a safe error                                      |
+| Session list           | Session UUID, device information, timestamps and current-session indicator       |
+| Individual revocation  | Success or safe error                                                            |
+| Sign-out               | Success or safe error with cookie removal                                        |
+| Authentication failure | Sanitized error                                                                  |
 
-For individual revocation, authenticate the caller and resolve the target by both session UUID and
-authenticated user ID. Verify revocation before returning success.
+### Session management
+
+| Fastify endpoint                           | Operation                       | Security event   |
+| ------------------------------------------ | ------------------------------- | ---------------- |
+| `GET /api/v1/sessions`                     | List the user's active sessions | None             |
+| `POST /api/v1/sessions/current/sign-out`   | Sign out of the current session | `sign_out`       |
+| `POST /api/v1/sessions/sign-out-all`       | Sign out everywhere             | `sign_out_all`   |
+| `POST /api/v1/sessions/{sessionId}/revoke` | Revoke another session by UUID  | `session_revoke` |
+
+Use Next.js Server Actions for these mutations. Require no additional OTP. Enforce
+[origin and CSRF checks](#csrf-protection) before mutation or cookie cleanup, including fallback
+removal. Apply [rate limits](#rate-limiting) and `Cache-Control: no-store` to these endpoints,
+including errors. Never automatically replay mutations. Use no additional dependency or service.
+
+### Individual session revocation
+
+Authenticate the caller. In one transaction follow the
+[identity lock order](03-architecture.md#identity-lock-order). Scope both session lookups to the
+authenticated user. Under the locks revalidate the initiating session, ownership and both expiration
+deadlines. Require a distinct active target. Return the same generic unavailable-session error for
+missing or inaccessible targets.
+
+Delete only the target by session UUID and verified user ID. Confirm revocation before reporting
+success. Preserve the initiating session, its cookie, unrelated sessions and `auth_version` on every
+outcome. The affected device loses access on its next authenticated request. For the current session
+use [sign-out](#sign-out) instead.
 
 ### Sign-out
 
-Use `POST` and validate the origin and [CSRF protections](#csrf-protection) before any sign-out or
-cookie cleanup. Keep sign-out and error responses non-cacheable. No additional dependency is needed.
+For [current-session sign-out](#session-management), establish the server outcome independently of
+browser cleanup.
 
 1. Fastify verifies the current session without renewing it. Retain the original session UUID and
    authenticated user ID for confirmation.
@@ -313,21 +374,35 @@ Record the server-side result under the [sign-out event policy](#sign-out-event-
 | Deletion may still be running or confirmation unavailable                  | Revocation unresolved        | `unconfirmed`                  |
 | Missing or invalid cookie                                                  | Local cleanup only           | No successful revocation event |
 
-Follow [account-wide revocation](03-architecture.md#session-creation-and-account-wide-revocation)
-for sign-out everywhere, recovery and verified email changes.
+For sign-out everywhere, follow
+[account-wide revocation](03-architecture.md#session-creation-and-account-wide-revocation). A
+superseded credential cannot authorize it. After an uncertain commit, neither absence of the
+initiating session nor a higher `auth_version` proves that this operation revoked every session.
+Keep the result unresolved without conclusive evidence. For inconclusive `sign_out_all` and
+`session_revoke` operations, use only a sanitized
+[operational warning](#security-event-types-and-outcomes). Reserve `unconfirmed` for `sign_out`.
 
 Never interpret a failed lookup as absence. Return HTTP 503 with
 [Problem Details](03-architecture.md#validation-and-error-handling) for temporary service failures.
 Preserve the normal status for other errors.
 
-Always attempt cleanup for legitimate requests. Forward each removal header separately. If Fastify
-is unavailable or omits required removal headers,
+Always attempt local cleanup for legitimate current-session and account-wide sign-out requests, even
+during outages. Never remove the initiating cookie for individual revocation. Forward each removal
+header separately. If Fastify is unavailable or omits required removal headers,
 [Next.js](https://nextjs.org/docs/app/api-reference/functions/cookies) must expire the affected
-Taskimum authentication cookies with `maxAge: 0`. Use only known
-[cookie definitions](#session-cookies), matching names, secure prefixes, paths and domain scope.
-Centralize definitions where practical. Follow the
+Taskimum authentication cookies with an empty value and `maxAge: 0`. Preserve unrelated cookies. Use
+only known [cookie definitions](#session-cookies), matching names, secure prefixes, paths and domain
+scope. Centralize definitions where practical. Follow the
 [browser cleanup and warnings](07-ui-ux.md#session-expiry-and-sign-out). If Fastify is unavailable,
 warn that server revocation is unconfirmed after local cleanup.
+
+For malformed or duplicate credentials, allow only **local cleanup** on an explicit sign-out POST.
+Use an identifiable Next.js cleanup path when necessary. Never infer sign-out from undocumented
+[Server Action identifiers](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#execution-order).
+Independently enforce [origin and CSRF checks](#csrf-protection) before expiring only the known
+Taskimum authentication cookies. Never forward ambiguous credentials, perform authenticated database
+mutations with invalid credentials or claim confirmed server revocation. Reject all other
+authentication operations with invalid credentials generically.
 
 ### Authentication logging
 
@@ -338,8 +413,10 @@ parameters, tokens, cookies, OTPs and verification identifiers.
 
 ## Session cookies
 
-Validate sessions against PostgreSQL on every authenticated request. Disable session caching so
-revocation takes effect immediately.
+On every authenticated Fastify request, validate the session on the PostgreSQL primary using the
+[indexed token digest](03-architecture.md#sessions). Reuse the result only within that request and
+repeat required checks under transaction locks. Disable cross-request session caching so revocation
+takes effect on the next request.
 
 Select the cookie by the validated
 [application URL](04-configuration.md#authentication-configuration). Require HTTPS in production.
@@ -353,9 +430,26 @@ Never accept the development cookie as a production credential.
 Set `HttpOnly`, explicit `SameSite=Lax` and `Path=/`. Omit `Domain` and `Partitioned`. The
 [`__Host-` prefix](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes)
 requires host-only scope, the root path and secure transport. Use the unsigned
-[opaque token](#session-token-storage) without a signing secret. Reject duplicate session cookie
-names before any parsing or forwarding can discard duplicates. Require canonical credentials before
-decoding. Never depend on [cookie order](https://www.rfc-editor.org/rfc/rfc6265.html#section-4.2.2).
+[opaque token](#session-token-storage) without a signing secret.
+
+Validate the incoming `Cookie` header independently at both entry points. Use existing platform APIs
+without adding a dependency, shared service or infrastructure.
+
+1. In
+   [Next.js Proxy](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#execution-order)
+   (`apps/web/src/proxy.ts`), inspect `request.headers.get("cookie")` before using parsed cookie
+   APIs or forwarding a request. Parsed cookies can hide duplicates. Match every authentication
+   entry point, including Route Handlers and every page hosting a Server Action. Excluding a page
+   also excludes its actions.
+2. In Fastify, inspect the incoming header before cookie parsing, session lookup or any other
+   authentication-related database operation. Fastify owns session authentication.
+
+At both points, ignore unrelated cookie names. Reject repeated occurrences of the session cookie
+even when the values match, regardless of
+[order](https://www.rfc-editor.org/rfc/rfc6265.html#section-4.2.2). For a single occurrence, enforce
+the [canonical token format](#session-token-storage) before decoding. Never include cookie values in
+diagnostics or error responses. Reject invalid credentials before forwarding. An explicit sign-out
+POST may still trigger [local cleanup](#sign-out) after independent origin and CSRF checks.
 
 Use [`cookie.stringifySetCookie()`](https://github.com/jshttp/cookie) in Fastify. Use
 [Next.js cookie APIs](https://nextjs.org/docs/app/api-reference/functions/cookies) for browser
@@ -511,7 +605,7 @@ security-sensitive features.
 | `email_change`              | Email address change           |
 | `account_recovery`          | Account recovery               |
 | `owner_recovery`            | Application owner CLI recovery |
-| `recovery_codes_regenerate` | Recovery code regeneration     |
+| `recovery_codes_regenerate` | Code regeneration or repair    |
 | `registration_mode_change`  | Registration settings change   |
 
 - `success` means the operation completed.
@@ -799,30 +893,35 @@ browser fields alone.
 
 At the start of each
 [authorization sequence](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html),
-use PostgreSQL time to set a 15-minute deadline. Cap ordinary changes at the initiating session's
-[freshness deadline](#recent-authentication). Cap each OTP at the earlier of its five-minute expiry
-and the sequence deadline. Preserve the original deadline in trusted server context across record
-replacement, independent consumption, step changes and resends. Recheck after final locks and reject
-at `clock_timestamp() >= authorization_expires_at`. This includes CLI confirmation. Never revive
-expired authorization. Require all initial proofs again for a new sequence.
+use PostgreSQL time to set a 15-minute deadline. For ordinary changes also cap authorization at the
+earliest of the initiating session's [freshness deadline](#recent-authentication) and
+[rolling and absolute expiration](#session-lifetime-and-renewal). Each OTP expires at the earlier of
+five minutes after issuance and the original authorization deadline. Preserve that deadline in
+trusted server context across verification replacement, independent consumption, step changes and
+resends. Lock waits and interrupted handoffs never extend it. Recheck after final locks and reject
+at `clock_timestamp() >= authorization_expires_at`, including CLI confirmation. Require all initial
+proofs again for a new sequence.
 
 Consume each email OTP independently. Issue the next step only after confirmed proof. Restart if
 continuity is lost, including interruption between consumption and the next issuance.
 
 Apply the [shared account update](03-architecture.md#account-email-update). After confirmed commit,
 remove the affected browser's session cookie when applicable and require fresh sign-in. Record the
-appropriate [security event](#security-event-types-and-outcomes). Send notifications outside the
-transaction. Delivery failures leave the change in effect and produce only sanitized operational
-warnings.
+appropriate [security event](#security-event-types-and-outcomes). Send each
+[notification](https://pages.nist.gov/800-63-4/sp800-63b.html#account-recovery-notification)
+independently outside the transaction. Delivery failures leave the change in effect and produce only
+sanitized operational warnings. Missing notifications cannot establish rollback. Follow
+[interruption guidance](07-ui-ux.md#recovery-completion) when the outcome is unknown.
 
 ### Regular user recovery
 
 During authenticated regular account setup, generate 10 independent single-use
-[recovery codes](https://pages.nist.gov/800-63-4/sp800-63b.html) without automatic expiration. Use
+[recovery codes](https://pages.nist.gov/800-63-4/sp800-63b.html#saved-recovery-codes) without
+automatic expiration. Use
 [`crypto.randomBytes(16)`](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) per
 code for 128 bits of entropy. Display uppercase hexadecimal in eight groups of four separated by
-ASCII hyphens. Accept exactly that grouping or 32 ungrouped ASCII hexadecimal characters,
-case-insensitively. Validate before
+ASCII hyphens. Preserve leading zeros. Accept exactly that grouping or 32 ungrouped ASCII
+hexadecimal characters, case-insensitively. Reject whitespace and non-ASCII input before
 [decoding](https://nodejs.org/api/buffer.html#buffers-and-character-encodings) to prevent silent
 truncation.
 
@@ -840,34 +939,75 @@ is valid and exactly one code matches. Keep failures generic and review end-to-e
 [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).
 Administrators cannot retrieve codes. Log recovery events without credentials.
 
-For regular users, atomically replace all 10 codes on manual regeneration, ordinary email change or
-successful recovery. Manual regeneration requires recent authentication and explicit confirmation.
-Preserve the session and authentication version and notify the current address. Owner email changes
-and owner recovery invalidate any outstanding codes without issuing regular codes. Sign-out
-everywhere and ordinary reauthentication preserve codes.
+Enforce the [recovery code contracts](03-architecture.md#recovery-code-contracts) in Fastify.
+Require explicit [user action](07-ui-ux.md#recovery-code-setup) and
+[recent authentication](#recent-authentication) for initial issuance, manual regeneration and
+repair. A fresh session needs no additional OTP.
 
-For recovery after loss of email access, validate the original regular account and saved code before
-issuing a replacement-address OTP. Require that same saved code again at final submission. Consume
-it only when the [account update](03-architecture.md#account-email-update) commits. Notify both
-addresses. Owners must use [owner recovery](#application-owner-recovery).
+For manual regeneration and repair, preserve all sessions and `auth_version`. Record
+[`recovery_codes_regenerate`](#security-event-types-and-outcomes) with
+[SQL `NULL` metadata](03-architecture.md#security-events). If needed, distinguish repair only
+through a separate sanitized operational event identifier. Use a sanitized operational warning for
+an unresolved outcome. Notify the current address only after confirmed replacement. Notification or
+logging failure cannot undo the change.
+
+For regular users, atomically replace the entire set with 10 new codes on manual regeneration,
+repair, ordinary email change or successful recovery. Exclude the owner from regular code setup,
+regeneration, repair and regular recovery. Owner email changes and owner recovery invalidate any
+outstanding codes without issuing regular codes. Sign-out everywhere and ordinary reauthentication
+preserve codes.
+
+Recovery after loss of email access requires no session. Validate the original regular account,
+saved code and proposed address before issuing the `account-recovery` OTP. Preliminary eligibility
+never consumes a saved code. At [final confirmation](07-ui-ux.md#recovery-completion), require the
+replacement OTP and re-entry of the same saved code. Charge both saved-code submissions
+[independently](#otp-rate-limits). Revalidate the complete set, original immutable code record and
+[authorization context](#identity-changes) under lock. Consume the saved code only when the
+[account update](03-architecture.md#account-email-update) commits. Notify both addresses. Owners
+must use [owner recovery](#application-owner-recovery).
 
 Persist only protected verifiers. Release each set once through an explicitly allowlisted
-`Cache-Control: no-store` response after confirmed commit. Exclude codes from logs, security events,
-URLs and notifications. Use the [completion screen](07-ui-ux.md#recovery-completion) after email
-changes and recovery. Never sign the user in automatically.
+`Cache-Control: no-store` response after confirmed outer commit. Release application references to
+plaintext as soon as practical without promising memory erasure. Exclude codes from logs, security
+events, URLs, notifications, caches and diagnostic artifacts. A lost response leaves a committed set
+in effect. Never retrieve or redisplay it. Require deliberate authorized regeneration if lost. Use
+the [completion screen](07-ui-ux.md#recovery-completion) after email changes and recovery. Never
+sign the user in automatically.
 
 If a regular user loses both email access and all recovery codes, the MVP offers no administrator
 override, security questions or verification through personal information. The user may create a
 separate account if [registration](#registration) permits it. This grants no access to the original
 account or its data.
 
+### Recovery code repair
+
+Use the dedicated [repair endpoint](03-architecture.md#recovery-code-contracts). After acquiring the
+[required locks](03-architecture.md#identity-lock-order), independently require all of the following
+before replacing any records.
+
+- Confirm a regular user with a verified account email. Reject the owner and fail closed if
+  application ownership information is missing or inconsistent.
+- Validate the initiating session, match `expectedSessionId`, require authentication less than 900
+  seconds old and verify explicit confirmation for that session. After reauthentication require a
+  new confirmation.
+- Verify an [inconsistent set](03-architecture.md#recovery-codes). Reject an unissued, complete or
+  unknown set. No surviving code from an inconsistent set can authorize account recovery.
+
+A fresh session suffices even after loss of email access. Otherwise require ordinary sign-in or
+reauthentication using the current verified address. Without either proof, repair is unavailable.
+Never use repair to change an address or recover the owner. Apply the same
+[replacement and one-time display rules](#regular-user-recovery) as manual regeneration. On an
+uncertain result, withhold codes and check current status before any new deliberate action.
+
 ### Email changes
 
 For regular users and the owner, require the same valid, [fresh session](#recent-authentication)
-throughout. Verify the current address first and the proposed new address second with distinct OTPs.
-Restart if the session expires, loses freshness, is revoked or is replaced. Follow the
-[identity change rules](#identity-changes) and notify the previous address. An owner who loses
-access to the current address must use [server-side recovery](#application-owner-recovery).
+throughout. Validate the proposed address. Complete any required reauthentication before starting
+the change. Verify the current address first and the proposed new address second with distinct OTPs.
+Keep all three OTPs separate when reauthentication is needed. Restart if the session expires, loses
+freshness, is revoked or is replaced. Follow the [identity change rules](#identity-changes) and
+notify the previous address. An owner who loses access to the current address must use
+[server-side recovery](#application-owner-recovery).
 
 ## Application administration
 
@@ -910,14 +1050,15 @@ The first successful initialization establishes ownership. Apply the existing-ow
 concurrent starts that follow it. Never promote the first registrant. Require ordinary email OTP
 sign-in. For the initial owner, revalidate the original account, email and version under the
 [user lock](03-architecture.md#session-creation-and-account-wide-revocation). Commit
-`email_verified = true` with the first session and `last_login_at`. Roll back all three changes if
-session creation fails. Preserve the provisioned owner and workspace for a fresh sign-in.
+`email_verified = true`, the first session and both [sign-in timestamps](03-architecture.md#users)
+(`last_login_at` and `users.updated_at`) atomically. On rollback, preserve the provisioned owner and
+workspace for a fresh sign-in.
 
 ### Application owner recovery
 
-For the MVP, allow authorized server operators to run `pnpm admin:recover`. Provide no public
-ownership recovery endpoint, master password or permanent recovery secret. The initial owner setting
-cannot recover access.
+For the MVP, restrict recovery to `pnpm admin:recover`. Require server operator authorization
+independently of replacement-address verification. Provide no public ownership recovery endpoint,
+master password or permanent recovery secret. The initial owner setting cannot recover access.
 
 Resolve the original owner from PostgreSQL. Prompt for the replacement address, verify it with the
 dedicated owner recovery OTP and require explicit operator confirmation before the deadline. Recheck
@@ -945,10 +1086,25 @@ each sign-in code request, resend and submission. Never accept a mode from the c
 | `disabled`, missing or unavailable | Reject                                  |
 | `invitation-only` from M8          | Require a separate valid invitation     |
 
-Keep remote registration closed by default. For each request and resend, issue an existing-user code
-to an eligible account regardless of mode. Issue a registration code to an unknown address only when
-open. Otherwise apply [suppressed issuance](03-architecture.md#otp-coordination). Never reveal
-account existence through code requests or registration rejections.
+Keep remote registration closed by default. Require
+[explicit intent](03-architecture.md#sign-in-contracts). Sign-in never creates an account.
+Registration never signs into an existing account. For each request and resend use the trusted
+account lookup and current mode.
+
+| Intent     | Address                | Open              | Disabled     |
+| ---------- | ---------------------- | ----------------- | ------------ |
+| `sign-in`  | Eligible existing user | Sign-in code      | Sign-in code |
+| `sign-in`  | Unknown                | Suppress          | Suppress     |
+| `register` | Existing user          | Suppress          | Suppress     |
+| `register` | Unknown                | Registration code | Suppress     |
+
+Include the [initial owner](#initial-application-owner) in existing accounts. Preserve the shared
+`sign-in` purpose and digest. Select distinct static registration email subject and message wording
+from the trusted verification kind. Use sign-in wording for ordinary sign-in and reauthentication.
+Follow [suppressed issuance](03-architecture.md#otp-coordination) with equivalent accounting,
+capacity, timing safeguards and
+[generic responses](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#authentication-responses)
+across intents. Never reveal account existence through requests or registration rejections.
 
 Treat missing settings as disabled. If a settings lookup fails in isolation, keep existing-user
 sign-in available and suppress registration only while identity and accounting remain reliable.
