@@ -4,9 +4,10 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**M1.3 is approved for local implementation.** Begin with the dependency preflight in
-[checkpoint 1](planning/12-implementation-plan.md#m13-implementation-checkpoints). Complete and
-verify each checkpoint in order. Follow the approved specifications for
+**M1.3 is in local review at
+[checkpoint 9](planning/12-implementation-plan.md#m13-implementation-checkpoints).** Review the 25
+Fastify operations, generated TypeScript contracts and
+[authentication UI](planning/07-ui-ux.md#authentication-entry). Follow the specifications for
 [session cookie validation](planning/08-security.md#session-cookies),
 [session transaction boundaries](planning/03-architecture.md#session-creation-and-account-wide-revocation),
 [session lookup and renewal](planning/03-architecture.md#browser-session-renewal),
@@ -19,8 +20,7 @@ verify each checkpoint in order. Follow the approved specifications for
 
 Keep changes local, unstaged and uncommitted. Apply the [reviewed skills](development/skills.md).
 Require independent review and explicit approval before opening a PR. Preserve the
-[verification deferrals](planning/deferred-decisions.md) and the ordinary three-endpoint inventory
-through checkpoint 8.
+[verification deferrals](planning/deferred-decisions.md).
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
@@ -42,11 +42,13 @@ installations. Run `pnpm env:check` and `pnpm dev:api`. Check
 [liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
 Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
 
-Run `pnpm test:unit` without servers. For `pnpm test:api` and `pnpm test:e2e`, start PostgreSQL and
-configure the [test database](planning/04-configuration.md#test-database-configuration). Install
+Run `pnpm test:unit` without servers. Follow the
+[local test instructions](planning/09-testing.md#local-test-runs) to run `pnpm test:api` and
+`pnpm test:e2e` on separate disposable PostgreSQL 19 instances. Install
 [browser binaries](https://playwright.dev/docs/browsers) with
 `pnpm exec playwright install chromium firefox webkit` after installing or upgrading Playwright. Run
-`pnpm test:e2e --project=chromium` for a quick browser check or `pnpm test` for all projects.
+`pnpm test:e2e --project=chromium` for a quick browser check or `pnpm test:e2e` for all four browser
+projects.
 
 For web development, copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run
 `pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production

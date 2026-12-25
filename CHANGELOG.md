@@ -6,6 +6,11 @@
 
 - View the All projects empty state and switch between system, light and dark appearance.
 - Return to projects from a missing page or retry a page that failed to load.
+- Sign in with an emailed code or create an account when registration is open. Choose a display name
+  and save recovery codes during setup.
+- Review active sessions, revoke a session or sign out everywhere.
+- Change your email address or recover your account with a recovery code. Application owners use
+  `pnpm admin:recover` for account recovery.
 
 ### Changed
 
@@ -14,3 +19,7 @@
   [configure the keys](docs/planning/04-configuration.md#authentication-configuration) and run
   `pnpm auth:init` after migrations and permissions. Use `pnpm auth:init:test` for a new test
   installation.
+- Before starting the API on an installation without an owner, set
+  [`INITIAL_OWNER_EMAIL`](docs/planning/08-security.md#initial-application-owner). Set
+  [`INITIAL_REGISTRATION_MODE`](docs/planning/08-security.md#registration) to `open` or `disabled`
+  to control whether new users can register.

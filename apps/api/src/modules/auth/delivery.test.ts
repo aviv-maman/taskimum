@@ -3,7 +3,12 @@ import { setImmediate } from "node:timers/promises";
 import { test } from "@playwright/test";
 import { createDelivery, type Outcome } from "./delivery.ts";
 
-const message = { code: "000001", email: "otp@example.invalid", validUntil: 300_000 };
+const message = {
+  code: "000001",
+  email: "otp@example.invalid",
+  kind: "sign-in" as const,
+  validUntil: 300_000,
+};
 
 test("late delivery cannot borrow time from the response or the code lifetime", async () => {
   const outcomes: Outcome[] = [];

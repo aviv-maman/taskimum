@@ -2,6 +2,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { AuthKeys } from "../../config/env.ts";
 import { statementFailure } from "../../db/request.ts";
 import { type Budget, repository } from "./auth.repository.ts";
+import type { Intent } from "./auth.schemas.ts";
 import type { Message } from "./delivery.ts";
 import {
   accountKey,
@@ -12,6 +13,7 @@ import {
   type Proof,
   type StoredProof,
 } from "./otp.ts";
+import { lockIdentity, type SessionContext, SessionRejected } from "./session-guard.ts";
 
 export class Throttled extends Error {
   readonly seconds: number;
@@ -31,12 +33,23 @@ type Consumed = { email: string } & (
   | { kind: "registration"; verificationId: string }
   | { kind: "sign-in"; userId: string; authVersion: bigint }
 );
+type Operation = Intent | SessionContext;
+async function validateOperation(
+  tx: Parameters<Budget["beforeStatement"]>[0],
+  email: string,
+  operation: Operation,
+  budget: Budget,
+) {
+  if (operation === "sign-in" || operation === "register") return;
+  if (!operation || operation.email !== email) throw new SessionRejected();
+  await lockIdentity(tx, operation, budget);
+}
 
 export function createOtpService(
   db: PostgresJsDatabase,
   { OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: limits }: AuthKeys,
 ) {
-  async function issue(email: string, ip: string, budget: Budget) {
+  async function issue(email: string, intent: Operation, ip: string, budget: Budget) {
     let committing = false;
     try {
       budget.check();
@@ -47,21 +60,25 @@ export function createOtpService(
           const client = await store.lock("ip", accountKey(limits, "ip", ip));
           const target = identifier(email);
           const previous = await store.current(target);
+          await validateOperation(tx, email, intent, budget);
           const validUntil = performance.now() + 300_000;
           const { stamp, wait, id } = await store.window(address.id, client.id);
           if (wait) throw new Throttled(wait);
-          const open = await store.registrationOpen();
-          const account = await store.account(email);
+          const open = typeof intent === "string" && (await store.registrationOpen());
+          const account =
+            typeof intent === "string"
+              ? await store.account(email)
+              : { authVersion: intent.authVersion, userId: intent.userId };
           if (previous) await store.remove(previous.id);
-          let message: Message | undefined;
+          let message: Extract<Message, { code: string }> | undefined;
           let record: StoredProof | undefined;
-          if (account || open) {
+          if ((intent !== "register" && account) || (intent === "register" && !account && open)) {
             const proof: Proof = account
               ? { id, identifier: target, kind: "sign-in", ...account }
               : { authVersion: null, id, identifier: target, kind: "registration", userId: null };
             const code = newCode(secret, previous);
             record = { ...proof, codeDigest: digest(secret, proof, code) };
-            message = { code, email, validUntil };
+            message = { code, email, kind: proof.kind, validUntil };
           }
           await store.insertEligible(record, stamp);
           await store.chargeRequests(
@@ -77,11 +94,16 @@ export function createOtpService(
         { isolationLevel: "read committed" },
       );
     } catch (error) {
-      if (error instanceof Throttled) throw error;
+      if (error instanceof Throttled || error instanceof SessionRejected) throw error;
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
-  async function consume(email: string, code: string, budget: Budget): Promise<Consumed | null> {
+  async function consume(
+    email: string,
+    intent: Operation,
+    code: string,
+    budget: Budget,
+  ): Promise<Consumed | null> {
     let committing = false;
     try {
       budget.check();
@@ -90,9 +112,10 @@ export function createOtpService(
           const store = repository(tx, budget);
           const address = await store.lock("email", accountKey(limits, "email", email));
           const current = await store.current(identifier(email));
+          await validateOperation(tx, email, intent, budget);
           const { stamp, wait } = await store.window(address.id);
           if (wait) throw new Throttled(wait);
-          const open = await store.registrationOpen();
+          const open = typeof intent === "string" && (await store.registrationOpen());
           let accepted = false;
           if (current && matches(secret, current, code)) accepted = await store.consume(current.id);
           if (!accepted) await store.chargeFailure(address.id, stamp, current?.id);
@@ -100,7 +123,12 @@ export function createOtpService(
           committing = true;
           return accepted &&
             current &&
-            (current.kind === "sign-in" || (open && address.marker === current.id))
+            (current.kind === "sign-in"
+              ? intent === "sign-in" ||
+                (typeof intent === "object" &&
+                  current.userId === intent.userId &&
+                  current.authVersion === intent.authVersion)
+              : intent === "register" && open && address.marker === current.id)
             ? current
             : null;
         },
@@ -111,7 +139,7 @@ export function createOtpService(
         ? { email, kind: "registration", verificationId: result.id }
         : { authVersion: result.authVersion, email, kind: "sign-in", userId: result.userId };
     } catch (error) {
-      if (error instanceof Throttled) throw error;
+      if (error instanceof Throttled || error instanceof SessionRejected) throw error;
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }

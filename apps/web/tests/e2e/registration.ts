@@ -1,0 +1,81 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import type { Page } from "@playwright/test";
+import { z } from "zod";
+import { checkPrivate, fillPrivate } from "./auth-test";
+
+export async function inboxCode(email: string) {
+  for (let i = 0; i < 40; i++) {
+    const response = await fetch("http://127.0.0.1:8026/api/v1/messages");
+    const list = z
+      .object({
+        messages: z.array(
+          z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })) }),
+        ),
+      })
+      .safeParse(await response.json());
+    if (list.success) {
+      const mail = list.data.messages.find((m) => m.To[0]?.Address === email);
+      if (mail) {
+        const text = z
+          .object({ Text: z.string() })
+          .safeParse(await (await fetch(`http://127.0.0.1:8026/api/v1/message/${mail.ID}`)).json());
+        const code = text.success ? /\b[0-9]{6}\b/.exec(text.data.Text)?.[0] : undefined;
+        if (code) return code;
+      }
+    }
+    await delay(100);
+  }
+  throw new Error("Expected an isolated verification message");
+}
+export async function beginRegistration(page: Page, path = "/sign-in") {
+  // Give real SMTP reservations time to expire between browser projects.
+  const inbox = z
+    .object({ messages: z.array(z.object({ Created: z.string() })) })
+    .safeParse(await (await fetch("http://127.0.0.1:8026/api/v1/messages")).json());
+  if (inbox.success) {
+    const recent = inbox.data.messages
+      .map((m) => Date.parse(m.Created))
+      .filter((time) => time > Date.now() - 20000);
+    if (recent.length >= 4) await delay(Math.max(0, Math.max(...recent) + 20100 - Date.now()));
+  }
+  const email = `${randomUUID()}@example.invalid`;
+  await page.goto(path);
+  await page.getByRole("button", { exact: true, name: "Create an account" }).click();
+  await fillPrivate(page.getByRole("textbox", { name: "Email address" }), email);
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  await page.getByRole("heading", { name: "Check your email" }).waitFor({ timeout: 5000 });
+  return email;
+}
+
+export async function register(page: Page, target?: "/settings/profile" | "/settings/security") {
+  const email = await beginRegistration(page, target);
+  const code = await inboxCode(email);
+  await fillPrivate(page.getByRole("textbox", { name: "Verification code" }), code);
+  await page.getByRole("button", { exact: true, name: "Create account" }).click();
+  await page.getByRole("heading", { name: "Set up your account" }).waitFor();
+  await fillPrivate(page.getByRole("textbox", { name: "Display name" }), "Synthetic");
+  await page.getByRole("button", { exact: true, name: "Continue" }).click();
+  await page.getByRole("button", { exact: true, name: "Generate recovery codes" }).click();
+  let first = "";
+  await checkPrivate(async () => {
+    const value = await page.getByRole("textbox", { name: "Recovery codes" }).inputValue();
+    first = value.slice(0, 39);
+    return (
+      value.split("\n").length === 10 &&
+      value.split("\n").every((line) => /^[0-9A-F]{4}(?:-[0-9A-F]{4}){7}$/.test(line))
+    );
+  });
+  await page.getByRole("button", { name: "I've saved my recovery codes" }).click();
+  await page
+    .getByRole("heading", {
+      name:
+        target === "/settings/profile"
+          ? "Profile"
+          : target === "/settings/security"
+            ? "Active sessions"
+            : "All projects",
+    })
+    .waitFor();
+  return { email, first };
+}

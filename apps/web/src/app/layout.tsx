@@ -1,3 +1,4 @@
+import { Completion } from "@/features/auth/completion";
 import "../styles/globals.css";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
@@ -17,7 +18,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html dir={getLocaleDirection(locale)} lang={locale}>
       <body>
         <NextIntlClientProvider>
-          <Providers>{children}</Providers>
+          <Providers>
+            <Completion>{children}</Completion>
+          </Providers>
         </NextIntlClientProvider>
       </body>
     </html>

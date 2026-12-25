@@ -48,8 +48,9 @@ different branch or commit. Leave other edits open. CI checks the proposed merge
    [coding conventions](docs/planning/05-coding-conventions.md). Use a
    [commit subject](docs/planning/10-development-workflow.md#commit-messages) such as
    `feat(tasks): Add recurring tasks` for commits and PR titles.
-2. Run `pnpm check`, `pnpm test` and `pnpm build`. Run `pnpm audit` for dependency changes. Review
-   computed imports and private re-exports manually. Check applicable
+2. Run `pnpm check`, the [three local test suites](docs/planning/09-testing.md#local-test-runs) and
+   `pnpm build`. Run `pnpm audit` for dependency changes. Review computed imports and private
+   re-exports manually. Check applicable
    [changelog requirements](docs/planning/10-development-workflow.md#version-control).
 3. Follow [title validation](docs/planning/10-development-workflow.md#pull-request-titles) when
    opening a PR targeting `main` and before merging. Review changes and check results. Follow

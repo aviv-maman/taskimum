@@ -14,7 +14,12 @@ try {
   const email = process.argv[2];
   assert(email?.endsWith("@example.invalid") && email);
   try {
-    await service.issue(email, "192.0.2.233", requestBudget(new AbortController().signal, 0));
+    await service.issue(
+      email,
+      "register",
+      "192.0.2.233",
+      requestBudget(new AbortController().signal, 0),
+    );
     process.stdout.write("admitted");
   } catch (error) {
     if (!(error instanceof Throttled)) throw error;

@@ -1,6 +1,6 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Budget } from "./auth.repository.ts";
-import { insertEvent, type SignInEvent } from "./security-events.repository.ts";
+import { type AuthEvent, insertEvent } from "./security-events.repository.ts";
 
 export function deviceLabels(agent: string) {
   const browserFamily = agent.includes("Edg/")
@@ -49,17 +49,26 @@ export function blockedCache(clock = () => performance.now()) {
   };
 }
 
-export function signInEvents(db: PostgresJsDatabase, warn: () => void) {
+export function authEvents(
+  db: PostgresJsDatabase,
+  warn: (event: Pick<AuthEvent, "requestId" | "eventType" | "outcome">) => void,
+) {
   const cache = blockedCache();
   return {
     close: cache.close,
-    async record(event: SignInEvent, budget: Budget) {
-      if (event.outcome === "blocked" && !cache.admit(event.ipAddress)) return;
+    async record(event: AuthEvent, budget: Budget) {
+      if (
+        event.eventType === "sign_in" &&
+        event.outcome === "blocked" &&
+        event.ipAddress &&
+        !cache.admit(event.ipAddress)
+      )
+        return;
       try {
         await insertEvent(db, event, budget);
       } catch {
         try {
-          warn();
+          warn({ eventType: event.eventType, outcome: event.outcome, requestId: event.requestId });
         } catch {
           // The authentication decision is already final.
         }

@@ -137,3 +137,1812 @@ export type GetVersionResponses = {
 };
 
 export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
+
+export type GetCurrentSessionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/sessions/current';
+};
+
+export type GetCurrentSessionErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetCurrentSessionError = GetCurrentSessionErrors[keyof GetCurrentSessionErrors];
+
+export type GetCurrentSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    renewAfter: string | null;
+    sessionId: string;
+    user: {
+      email: string;
+      id: string;
+      name: string;
+      onboardingComplete: boolean;
+      owner: boolean;
+    };
+  };
+};
+
+export type GetCurrentSessionResponse = GetCurrentSessionResponses[keyof GetCurrentSessionResponses];
+
+export type ListSessionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/sessions';
+};
+
+export type ListSessionsErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
+
+export type ListSessionsResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    browserFamily: 'Edge' | 'Firefox' | 'Chrome' | 'Safari' | null;
+    createdAt: string;
+    current: boolean;
+    expiresAt: string;
+    ipAddress: string | string | null;
+    osFamily: 'Windows' | 'Android' | 'iOS' | 'macOS' | 'Linux' | null;
+    sessionId: string;
+  }>;
+};
+
+export type ListSessionsResponse = ListSessionsResponses[keyof ListSessionsResponses];
+
+export type RenewSessionData = {
+  body: {
+    mode: 'renew' | 'cookie-only';
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/sessions/current/renew';
+};
+
+export type RenewSessionErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RenewSessionError = RenewSessionErrors[keyof RenewSessionErrors];
+
+export type RenewSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    renewAfter: string | null;
+  };
+};
+
+export type RenewSessionResponse = RenewSessionResponses[keyof RenewSessionResponses];
+
+export type SignOutData = {
+  body: {
+    confirmed: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/sessions/current/sign-out';
+};
+
+export type SignOutErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: {
+    code: 'SERVICE_UNAVAILABLE' | 'SESSION_STILL_ACTIVE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+};
+
+export type SignOutError = SignOutErrors[keyof SignOutErrors];
+
+export type SignOutResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    revoked: true;
+  };
+};
+
+export type SignOutResponse = SignOutResponses[keyof SignOutResponses];
+
+export type SignOutAllData = {
+  body: {
+    confirmed: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/sessions/sign-out-all';
+};
+
+export type SignOutAllErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type SignOutAllError = SignOutAllErrors[keyof SignOutAllErrors];
+
+export type SignOutAllResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    revoked: true;
+  };
+};
+
+export type SignOutAllResponse = SignOutAllResponses[keyof SignOutAllResponses];
+
+export type RevokeSessionData = {
+  body: {
+    confirmed: true;
+  };
+  path: {
+    sessionId: string;
+  };
+  query?: never;
+  url: '/api/v1/sessions/{sessionId}/revoke';
+};
+
+export type RevokeSessionErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RevokeSessionError = RevokeSessionErrors[keyof RevokeSessionErrors];
+
+export type RevokeSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    revoked: true;
+  };
+};
+
+export type RevokeSessionResponse = RevokeSessionResponses[keyof RevokeSessionResponses];
+
+export type RequestAccountRecoveryCodeData = {
+  body: {
+    email: string;
+    recoveryCode: string;
+    replacementEmail: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/account-recovery-codes';
+};
+
+export type RequestAccountRecoveryCodeErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RequestAccountRecoveryCodeError = RequestAccountRecoveryCodeErrors[keyof RequestAccountRecoveryCodeErrors];
+
+export type RequestAccountRecoveryCodeResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    resendAfterSeconds: 60;
+    status: 'accepted';
+  };
+};
+
+export type RequestAccountRecoveryCodeResponse = RequestAccountRecoveryCodeResponses[keyof RequestAccountRecoveryCodeResponses];
+
+export type RecoverAccountData = {
+  body: {
+    email: string;
+    recoveryCode: string;
+    replacementEmail: string;
+    code: string;
+    confirmed: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/account-recoveries';
+};
+
+export type RecoverAccountErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RecoverAccountError = RecoverAccountErrors[keyof RecoverAccountErrors];
+
+export type RecoverAccountResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    changed: true;
+    recovery: {
+      codes: [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ];
+      setVersion: string;
+    } | null;
+  };
+};
+
+export type RecoverAccountResponse = RecoverAccountResponses[keyof RecoverAccountResponses];
+
+export type VerifyCurrentAddressData = {
+  body: {
+    expectedSessionId: string;
+    replacementEmail: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/email-change/current-codes';
+};
+
+export type VerifyCurrentAddressErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type VerifyCurrentAddressError = VerifyCurrentAddressErrors[keyof VerifyCurrentAddressErrors];
+
+export type VerifyCurrentAddressResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    resendAfterSeconds: 60;
+    status: 'accepted';
+  };
+};
+
+export type VerifyCurrentAddressResponse = VerifyCurrentAddressResponses[keyof VerifyCurrentAddressResponses];
+
+export type VerifyReplacementAddressData = {
+  body: {
+    expectedSessionId: string;
+    replacementEmail: string;
+    currentCode: string;
+  } | {
+    expectedSessionId: string;
+    replacementEmail: string;
+    resend: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/email-change/replacement-codes';
+};
+
+export type VerifyReplacementAddressErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type VerifyReplacementAddressError = VerifyReplacementAddressErrors[keyof VerifyReplacementAddressErrors];
+
+export type VerifyReplacementAddressResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    resendAfterSeconds: 60;
+    status: 'accepted';
+  };
+};
+
+export type VerifyReplacementAddressResponse = VerifyReplacementAddressResponses[keyof VerifyReplacementAddressResponses];
+
+export type ChangeEmailData = {
+  body: {
+    expectedSessionId: string;
+    replacementEmail: string;
+    code: string;
+    confirmed: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/email-change';
+};
+
+export type ChangeEmailErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ChangeEmailError = ChangeEmailErrors[keyof ChangeEmailErrors];
+
+export type ChangeEmailResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    changed: true;
+    recovery: {
+      codes: [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string
+      ];
+      setVersion: string;
+    } | null;
+  };
+};
+
+export type ChangeEmailResponse = ChangeEmailResponses[keyof ChangeEmailResponses];
+
+export type RecoveryCodeStatusData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/recovery-codes/status';
+};
+
+export type RecoveryCodeStatusErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RecoveryCodeStatusError = RecoveryCodeStatusErrors[keyof RecoveryCodeStatusErrors];
+
+export type RecoveryCodeStatusResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    status: 'unissued';
+  } | {
+    status: 'inconsistent';
+  } | {
+    setVersion: string;
+    status: 'complete';
+  };
+};
+
+export type RecoveryCodeStatusResponse = RecoveryCodeStatusResponses[keyof RecoveryCodeStatusResponses];
+
+export type IssueRecoveryCodesData = {
+  body: {
+    expectedSessionId: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/recovery-codes';
+};
+
+export type IssueRecoveryCodesErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type IssueRecoveryCodesError = IssueRecoveryCodesErrors[keyof IssueRecoveryCodesErrors];
+
+export type IssueRecoveryCodesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    codes: [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+    setVersion: string;
+  };
+};
+
+export type IssueRecoveryCodesResponse = IssueRecoveryCodesResponses[keyof IssueRecoveryCodesResponses];
+
+export type RegenerateRecoveryCodesData = {
+  body: {
+    confirmed: true;
+    expectedSetVersion: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/recovery-codes/regenerate';
+};
+
+export type RegenerateRecoveryCodesErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RegenerateRecoveryCodesError = RegenerateRecoveryCodesErrors[keyof RegenerateRecoveryCodesErrors];
+
+export type RegenerateRecoveryCodesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    codes: [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+    setVersion: string;
+  };
+};
+
+export type RegenerateRecoveryCodesResponse = RegenerateRecoveryCodesResponses[keyof RegenerateRecoveryCodesResponses];
+
+export type RepairRecoveryCodesData = {
+  body: {
+    expectedSessionId: string;
+    confirmed: true;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/recovery-codes/repair';
+};
+
+export type RepairRecoveryCodesErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RepairRecoveryCodesError = RepairRecoveryCodesErrors[keyof RepairRecoveryCodesErrors];
+
+export type RepairRecoveryCodesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    codes: [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string
+    ];
+    setVersion: string;
+  };
+};
+
+export type RepairRecoveryCodesResponse = RepairRecoveryCodesResponses[keyof RepairRecoveryCodesResponses];
+
+export type SaveDisplayNameData = {
+  body: {
+    expectedSessionId: string;
+    name: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/display-name';
+};
+
+export type SaveDisplayNameErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type SaveDisplayNameError = SaveDisplayNameErrors[keyof SaveDisplayNameErrors];
+
+export type SaveDisplayNameResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    name: string;
+  };
+};
+
+export type SaveDisplayNameResponse = SaveDisplayNameResponses[keyof SaveDisplayNameResponses];
+
+export type CompleteOnboardingData = {
+  body: {
+    expectedSessionId: string;
+    expectedSetVersion: string;
+  } | {
+    expectedSessionId: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/onboarding/complete';
+};
+
+export type CompleteOnboardingErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CompleteOnboardingError = CompleteOnboardingErrors[keyof CompleteOnboardingErrors];
+
+export type CompleteOnboardingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    onboardingComplete: true;
+  };
+};
+
+export type CompleteOnboardingResponse = CompleteOnboardingResponses[keyof CompleteOnboardingResponses];
+
+export type GetRegistrationAvailabilityData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/registration-availability';
+};
+
+export type GetRegistrationAvailabilityErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetRegistrationAvailabilityError = GetRegistrationAvailabilityErrors[keyof GetRegistrationAvailabilityErrors];
+
+export type GetRegistrationAvailabilityResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    registrationAvailable: boolean;
+  };
+};
+
+export type GetRegistrationAvailabilityResponse = GetRegistrationAvailabilityResponses[keyof GetRegistrationAvailabilityResponses];
+
+export type RequestSignInCodeData = {
+  body: {
+    email: string;
+    intent: 'sign-in' | 'register';
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/sign-in-codes';
+};
+
+export type RequestSignInCodeErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RequestSignInCodeError = RequestSignInCodeErrors[keyof RequestSignInCodeErrors];
+
+export type RequestSignInCodeResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    resendAfterSeconds: 60;
+    status: 'accepted';
+  };
+};
+
+export type RequestSignInCodeResponse = RequestSignInCodeResponses[keyof RequestSignInCodeResponses];
+
+export type RequestReauthenticationCodeData = {
+  body: {
+    expectedSessionId: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/reauthentication-codes';
+};
+
+export type RequestReauthenticationCodeErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type RequestReauthenticationCodeError = RequestReauthenticationCodeErrors[keyof RequestReauthenticationCodeErrors];
+
+export type RequestReauthenticationCodeResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    resendAfterSeconds: 60;
+    status: 'accepted';
+  };
+};
+
+export type RequestReauthenticationCodeResponse = RequestReauthenticationCodeResponses[keyof RequestReauthenticationCodeResponses];
+
+export type ReauthenticateData = {
+  body: {
+    expectedSessionId: string;
+    code: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/reauthentications';
+};
+
+export type ReauthenticateErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ReauthenticateError = ReauthenticateErrors[keyof ReauthenticateErrors];
+
+export type ReauthenticateResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    renewAfter: string | null;
+    sessionId: string;
+    user: {
+      email: string;
+      id: string;
+      name: string;
+      onboardingComplete: boolean;
+      owner: boolean;
+    };
+  };
+};
+
+export type ReauthenticateResponse = ReauthenticateResponses[keyof ReauthenticateResponses];
+
+export type CreateSessionData = {
+  body: {
+    email: string;
+    intent: 'sign-in' | 'register';
+    code: string;
+    timeZone?: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/auth/sessions';
+};
+
+export type CreateSessionErrors = {
+  /**
+   * Bad Request
+   */
+  400: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'INVALID_VERIFICATION_CODE';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type CreateSessionError = CreateSessionErrors[keyof CreateSessionErrors];
+
+export type CreateSessionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    renewAfter: string | null;
+    sessionId: string;
+    user: {
+      email: string;
+      id: string;
+      name: string;
+      onboardingComplete: boolean;
+      owner: boolean;
+    };
+  };
+};
+
+export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];

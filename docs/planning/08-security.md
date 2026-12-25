@@ -384,7 +384,10 @@ Keep the result unresolved without conclusive evidence. For inconclusive `sign_o
 
 Never interpret a failed lookup as absence. Return HTTP 503 with
 [Problem Details](03-architecture.md#validation-and-error-handling) for temporary service failures.
-Preserve the normal status for other errors.
+Only current-session sign-out may return `503 SESSION_STILL_ACTIVE`. Require a definitive deletion
+failure and a separate read confirming the original session is valid under both expiration limits.
+Use `503 SERVICE_UNAVAILABLE` when the outcome remains unresolved. Preserve the normal status for
+other errors.
 
 Always attempt local cleanup for legitimate current-session and account-wide sign-out requests, even
 during outages. Never remove the initiating cookie for individual revocation. Forward each removal

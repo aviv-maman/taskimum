@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 // cspell:words savepoint
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { connect, createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "@playwright/test";
@@ -17,7 +15,10 @@ import {
   Throttled,
 } from "../../src/modules/auth/auth.service.ts";
 import { accountKey, digest, identifier } from "../../src/modules/auth/otp.ts";
+import { createRegistrationService } from "../../src/modules/auth/registration.service.ts";
+import { createSessionService } from "../../src/modules/auth/session.service.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
+import { lostCommit } from "./lost-commit.ts";
 
 const env = readEnv(testSettings());
 const database = createDatabase(env);
@@ -44,11 +45,96 @@ test.beforeAll(async () => {
   const [user] =
     await pool`insert into users(email,name,auth_version) values(${owner},'Synthetic',9007199254740993) returning id`;
   assert(user);
-  assert.equal(await first.issue(email(), "192.0.2.17", budget()), undefined);
+  assert.equal(await first.issue(email(), "register", "192.0.2.17", budget()), undefined);
   await pool`insert into application_settings(owner_user_id,registration_mode) values(${user.id},'open')`;
 });
 test.afterAll(async () => {
   await Promise.all([database.close(), other.close()]);
+});
+
+test("intent mismatches spend a valid code without charging a wrong guess", async () => {
+  const ip = "192.0.2.185";
+  const existing = email();
+  await pool`insert into users(email,name,email_verified) values(${existing},'User',true)`;
+  const unknown = email();
+  assert(!(await first.issue(unknown, "sign-in", ip, budget())));
+  assert(!(await first.issue(existing, "register", ip, budget())));
+  for (const [address, intent, wrong] of [
+    [existing, "sign-in", "register"],
+    [unknown, "register", "sign-in"],
+  ] as const) {
+    await assert.rejects(first.issue(address, intent, ip, budget()), Throttled);
+    await cooldown(address);
+    const message = await first.issue(address, intent, ip, budget());
+    assert(message && message.kind === (intent === "register" ? "registration" : "sign-in"));
+    assert(!(await first.consume(address, wrong, message.code, budget())));
+    const [history] =
+      await pool`select cardinality(failure_times) as failures from otp_limits where identifier=${key(address)}`;
+    assert.equal(history?.failures, 0);
+    assert(!(await second.consume(address, intent, message.code, budget())));
+  }
+  assert.equal((await pool`select id from users where email=${unknown}`).length, 0);
+});
+
+test("registration serializes claims and hands the inserted version to sign-in", async () => {
+  const registration = createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET);
+  const signIn = createSessionService(database.db);
+  for (const [zone, expected] of [
+    ["Asia/Jerusalem", "Asia/Jerusalem"],
+    ["+02:00", "UTC"],
+    ["invalid", "UTC"],
+    [undefined, "UTC"],
+  ] as const) {
+    const address = email();
+    const message = await first.issue(address, "register", "192.0.2.186", budget());
+    assert(message);
+    const proof = await first.consume(address, "register", message.code, budget());
+    assert(proof?.kind === "registration");
+    const claims = await Promise.all([
+      registration.register(proof, zone, budget()),
+      registration.register(proof, zone, budget()),
+    ]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    const identity = claims.find(Boolean);
+    assert(identity && identity.authVersion === 0n);
+    const [row] =
+      await pool`select w.time_zone, w.slug, u.name, u.email_verified, u.last_login_at, u.onboarding_completed_at
+      from workspaces w join users u on w.owner_user_id=u.id where u.id=${identity.userId}`;
+    assert(
+      row?.email_verified &&
+        row.name === "User" &&
+        row.last_login_at === null &&
+        row.onboarding_completed_at === null,
+    );
+    assert.equal(row.time_zone, expected);
+    assert(/^ws-[0-9a-f]{24}$/.test(row.slug));
+    const [marker] =
+      await pool`select registration_verification_id as marker,cardinality(request_times) as requests
+      from otp_limits where identifier=${key(address)}`;
+    assert(marker?.marker === null && marker.requests === 1);
+    await pool`update users set auth_version=auth_version+1 where id=${identity.userId}`;
+    assert(!(await signIn.signIn(identity, {}, budget())));
+  }
+});
+
+test("locked registration rejects a disabled mode or a superseding resend", async () => {
+  const registration = createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET);
+  const address = email();
+  const ip = "192.0.2.187";
+  const message = await first.issue(address, "register", ip, budget());
+  assert(message);
+  const proof = await first.consume(address, "register", message.code, budget());
+  assert(proof?.kind === "registration");
+  await mode("disabled");
+  try {
+    assert(!(await registration.register(proof, "UTC", budget())));
+  } finally {
+    await mode("open");
+  }
+  await cooldown(address);
+  assert(await second.issue(address, "register", ip, budget()));
+  assert(!(await registration.register(proof, "UTC", budget())));
+  assert.equal((await pool`select 1 from users where email=${address}`).length, 0);
 });
 
 test("independent API processes share a cooldown after restart", async () => {
@@ -100,7 +186,7 @@ test("database expiry between comparison and deletion overrides a valid code", a
       await tx.execute(sql`select pg_sleep(1)`);
     }
   };
-  assert.equal(await first.consume(address, code, b), null);
+  assert.equal(await first.consume(address, "sign-in", code, b), null);
   assert(tested);
   const [row] = await pool`select failed_attempts from verifications where id=${proof.id}`;
   assert.equal(row?.failed_attempts, 0);
@@ -111,80 +197,61 @@ test("database expiry between comparison and deletion overrides a valid code", a
 
 test("lock timeout preserves the previous verification and allows unrelated addresses", async () => {
   const address = email();
-  const message = await first.issue(address, "192.0.2.113", budget());
+  const message = await first.issue(address, "register", "192.0.2.113", budget());
   assert(message);
   await cooldown(address);
   await pool.begin(async (tx) => {
     await tx`select id from otp_limits where identifier=${key(address)} for update`;
-    const waiting = assert.rejects(second.issue(address, "192.0.2.112", budget()), AuthUnavailable);
-    assert(await first.issue(email(), "192.0.2.113", budget()));
+    const waiting = assert.rejects(
+      second.issue(address, "register", "192.0.2.112", budget()),
+      AuthUnavailable,
+    );
+    assert(await first.issue(email(), "register", "192.0.2.113", budget()));
     await waiting;
   });
-  assert(await second.consume(address, message.code, budget()));
+  assert(await second.consume(address, "register", message.code, budget()));
 });
 
 test("rejected registration consumes the code permanently, even after reopening", async () => {
   const address = email();
-  const message = await first.issue(address, "192.0.2.114", budget());
+  const message = await first.issue(address, "register", "192.0.2.114", budget());
   assert(message);
   await mode("disabled");
   try {
-    assert.equal(await first.consume(address, message.code, budget()), null);
+    assert.equal(await first.consume(address, "register", message.code, budget()), null);
   } finally {
     await mode("open");
   }
-  assert.equal(await second.consume(address, message.code, budget()), null);
+  assert.equal(await second.consume(address, "register", message.code, budget()), null);
 });
 
 test("lost commit acknowledgements withhold delivery and proof without replay", async () => {
   const ip = "192.0.2.115";
-  assert(env.connection.host === "127.0.0.1" && !env.connection.tls);
-  const server = createServer((client) => {
-    const upstream = connect(env.connection.port, "127.0.0.1");
-    for (const socket of [client, upstream]) {
-      socket.on("error", () => socket.destroy());
-      socket.on("close", () => {
-        client.destroy();
-        upstream.destroy();
-      });
-    }
-    client.pipe(upstream);
-    // PostgreSQL CommandComplete for COMMIT. Drop the acknowledgement, not the work.
-    upstream.on("data", (chunk) => {
-      if (chunk.includes("COMMIT\0")) client.destroy();
-      else client.write(chunk);
-    });
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const bound = server.address();
-  assert(bound && typeof bound !== "string");
-  const fault = createDatabase({ ...env, connection: { ...env.connection, port: bound.port } });
+  const fault = await lostCommit(env);
   const service = createOtpService(fault.db, env);
   const address = email();
   try {
     const uncertain = (e: unknown) => e instanceof AuthUnavailable && e.uncertain;
-    await assert.rejects(service.issue(address, ip, budget()), uncertain);
-    await assert.rejects(first.issue(address, ip, budget()), Throttled);
+    await assert.rejects(service.issue(address, "register", ip, budget()), uncertain);
+    await assert.rejects(first.issue(address, "register", ip, budget()), Throttled);
     const [state] =
       await pool`select cardinality(request_times) as requests from otp_limits where identifier=${key(address)}`;
     assert.equal(state?.requests, 1);
     await cooldown(address);
-    const message = await first.issue(address, ip, budget());
+    const message = await first.issue(address, "register", ip, budget());
     assert(message);
-    await assert.rejects(service.consume(address, message.code, budget()), uncertain);
-    assert.equal(await first.consume(address, message.code, budget()), null);
+    await assert.rejects(service.consume(address, "register", message.code, budget()), uncertain);
+    assert.equal(await first.consume(address, "register", message.code, budget()), null);
   } finally {
     await fault.close();
-    server.close();
   }
 });
 
 test("concurrent issuance, exact snapshots and single consumption across pools", async () => {
   const ip = "192.0.2.116";
   const outcomes = await Promise.allSettled([
-    first.issue(owner, ip, budget()),
-    second.issue(owner, ip, budget()),
+    first.issue(owner, "sign-in", ip, budget()),
+    second.issue(owner, "sign-in", ip, budget()),
   ]);
   const success = outcomes.find((r) => r.status === "fulfilled")?.value;
   assert(success);
@@ -192,8 +259,8 @@ test("concurrent issuance, exact snapshots and single consumption across pools",
   assert(blocked instanceof Throttled && blocked.seconds === 60);
   await pool`update users set auth_version=auth_version+1 where email=${owner}`;
   const results = await Promise.all([
-    first.consume(owner, success.code, budget()),
-    second.consume(owner, success.code, budget()),
+    first.consume(owner, "sign-in", success.code, budget()),
+    second.consume(owner, "sign-in", success.code, budget()),
   ]);
   const consumed = results.find(Boolean);
   assert(consumed?.kind === "sign-in" && consumed.authVersion === 9007199254740993n);
@@ -202,21 +269,21 @@ test("concurrent issuance, exact snapshots and single consumption across pools",
 test("registration marker survives consumption but a suppressed resend removes all proof", async () => {
   const ip = "192.0.2.117";
   const address = email();
-  const issued = await first.issue(address, ip, budget());
+  const issued = await first.issue(address, "register", ip, budget());
   assert(issued);
-  const consumed = await second.consume(address, issued.code, budget());
+  const consumed = await second.consume(address, "register", issued.code, budget());
   assert(consumed?.kind === "registration");
   const [marker] =
     await pool`select registration_verification_id as id from otp_limits where identifier=${key(address)}`;
   assert(marker?.id === consumed.verificationId);
   await cooldown(address);
-  const resend = await first.issue(address, ip, budget());
+  const resend = await first.issue(address, "register", ip, budget());
   assert(resend);
   await mode("disabled");
   try {
-    await assert.rejects(first.issue(address, ip, budget()), Throttled);
+    await assert.rejects(first.issue(address, "register", ip, budget()), Throttled);
     await cooldown(address);
-    assert.equal(await second.issue(address, ip, budget()), undefined);
+    assert.equal(await second.issue(address, "register", ip, budget()), undefined);
     assert.equal(
       (await pool`select 1 from verifications where identifier=${identifier(address)}`).length,
       0,
@@ -227,29 +294,31 @@ test("registration marker survives consumption but a suppressed resend removes a
   } finally {
     await mode("open");
   }
-  assert.equal(await first.consume(address, resend.code, budget()), null);
+  assert.equal(await first.consume(address, "register", resend.code, budget()), null);
 });
 test("three errors exhaust one code, ten span resends, expiration charges only the address", async () => {
   const ip = "192.0.2.118";
   const address = email();
   for (let i = 0; i < 3; i++) {
-    const message = await first.issue(address, ip, budget());
+    const message = await first.issue(address, "register", ip, budget());
     assert(message);
     const wrong = message.code === "000000" ? "000001" : "000000";
     const [before] =
       await pool`select expires_at::text as deadline from verifications where identifier=${identifier(address)}`;
-    for (let n = 0; n < 3; n++) assert.equal(await second.consume(address, wrong, budget()), null);
+    for (let n = 0; n < 3; n++)
+      assert.equal(await second.consume(address, "register", wrong, budget()), null);
     const [after] =
       await pool`select failed_attempts,expires_at::text as deadline from verifications where identifier=${identifier(address)}`;
     assert(after?.failed_attempts === 3 && after.deadline === before?.deadline);
-    if (i === 0) assert.equal(await first.consume(address, message.code, budget()), null);
+    if (i === 0)
+      assert.equal(await first.consume(address, "register", message.code, budget()), null);
     await cooldown(address);
   }
-  await assert.rejects(first.consume(address, "999999", budget()), Throttled);
+  await assert.rejects(first.consume(address, "register", "999999", budget()), Throttled);
   const expired = email();
   await pool`insert into verifications(identifier,kind,code_digest,created_at,updated_at,expires_at)
  values(${identifier(expired)},'registration',${Buffer.alloc(32)},now()-interval '300 seconds',now(),now())`;
-  assert.equal(await first.consume(expired, "000000", budget()), null);
+  assert.equal(await first.consume(expired, "register", "000000", budget()), null);
   const [record] =
     await pool`select failed_attempts from verifications where identifier=${identifier(expired)}`;
   assert.equal(record?.failed_attempts, 0);
@@ -260,33 +329,33 @@ test("shared IP and email windows preserve duplicates and round the longest wait
   const sharedKey = accountKey(env.OTP_RATE_LIMIT_SECRET, "ip", shared);
   await pool`insert into otp_limits(scope,identifier,request_times) values('ip',${sharedKey},array_fill(now(),array[19]))`;
   const outcomes = await Promise.allSettled([
-    first.issue(email(), shared, budget()),
-    second.issue(email(), shared, budget()),
+    first.issue(email(), "register", shared, budget()),
+    second.issue(email(), "register", shared, budget()),
   ]);
   assert.equal(outcomes.filter((r) => r.status === "fulfilled").length, 1);
   const address = email();
   await pool`insert into otp_limits(scope,identifier,request_times) values('email',${key(address)},array[now(),now()-interval '120 seconds',now(),now(),now()])`;
   await assert.rejects(
-    first.issue(address, shared, budget()),
+    first.issue(address, "register", shared, budget()),
     (e) => e instanceof Throttled && e.seconds === 900,
   );
   await assert.rejects(
-    first.issue(address, ip, budget()),
+    first.issue(address, "register", ip, budget()),
     (e) => e instanceof Throttled && e.seconds === 780,
   );
   await pool`update otp_limits set request_times=array_fill(now()-interval '15 minutes',array[5]) where identifier=${key(address)}`;
-  assert(await first.issue(address, ip, budget()));
+  assert(await first.issue(address, "register", ip, budget()));
 });
 test("cancelled operations cannot charge or consume", async () => {
   const ip = "192.0.2.120";
   const address = email();
-  const message = await first.issue(address, ip, budget());
+  const message = await first.issue(address, "register", ip, budget());
   assert(message);
   await assert.rejects(
-    second.consume(address, message.code, requestBudget(AbortSignal.abort(), 0)),
+    second.consume(address, "register", message.code, requestBudget(AbortSignal.abort(), 0)),
     AuthUnavailable,
   );
-  assert(await first.consume(address, message.code, budget()));
+  assert(await first.consume(address, "register", message.code, budget()));
 });
 
 test("isolated settings failures suppress registration, never discard reliable sign-in", async () => {
@@ -304,10 +373,10 @@ test("isolated settings failures suppress registration, never discard reliable s
     return b;
   };
   await cooldown(owner);
-  const issued = await first.issue(owner, ip, isolated());
+  const issued = await first.issue(owner, "sign-in", ip, isolated());
   assert(issued);
-  assert((await first.consume(owner, issued.code, isolated()))?.kind === "sign-in");
-  assert.equal(await first.issue(email(), ip, isolated()), undefined);
+  assert((await first.consume(owner, "sign-in", issued.code, isolated()))?.kind === "sign-in");
+  assert.equal(await first.issue(email(), "register", ip, isolated()), undefined);
 });
 
 test("loss of the connection in a settings lookup never continues or charges", async () => {
@@ -321,14 +390,14 @@ test("loss of the connection in a settings lookup never continues or charges", a
     outer ??= tx;
     if (tx !== outer) await tx.execute(sql`select pg_terminate_backend(pg_backend_pid())`);
   };
-  await assert.rejects(first.issue(address, ip, b), AuthUnavailable);
+  await assert.rejects(first.issue(address, "register", ip, b), AuthUnavailable);
   assert.equal((await pool`select 1 from otp_limits where identifier=${key(address)}`).length, 0);
 });
 
 test("a failed accounting write rolls replacement and attempt changes back", async () => {
   const ip = "192.0.2.123";
   const address = email();
-  const previous = await first.issue(address, ip, budget());
+  const previous = await first.issue(address, "register", ip, budget());
   assert(previous);
   await cooldown(address);
   const failAfterMutation = () => {
@@ -342,31 +411,37 @@ test("a failed accounting write rolls replacement and attempt changes back", asy
     };
     return b;
   };
-  await assert.rejects(second.issue(address, ip, failAfterMutation()), AuthUnavailable);
+  await assert.rejects(second.issue(address, "register", ip, failAfterMutation()), AuthUnavailable);
   await assert.rejects(
-    first.consume(address, previous.code === "000000" ? "000001" : "000000", failAfterMutation()),
+    first.consume(
+      address,
+      "register",
+      previous.code === "000000" ? "000001" : "000000",
+      failAfterMutation(),
+    ),
     AuthUnavailable,
   );
   const [row] =
     await pool`select cardinality(failure_times) as failures,cardinality(request_times) as requests from otp_limits where identifier=${key(address)}`;
   assert(row?.failures === 0 && row.requests === 1);
-  assert(await first.consume(address, previous.code, budget()));
+  assert(await first.consume(address, "register", previous.code, budget()));
 });
 
 test("a correct submission racing the third error has only one terminal result", async () => {
   const ip = "192.0.2.124";
   const address = email();
-  const issued = await first.issue(address, ip, budget());
+  const issued = await first.issue(address, "register", ip, budget());
   assert(issued);
   const wrong = issued.code === "000000" ? "000001" : "000000";
-  for (let n = 0; n < 2; n++) assert.equal(await first.consume(address, wrong, budget()), null);
+  for (let n = 0; n < 2; n++)
+    assert.equal(await first.consume(address, "register", wrong, budget()), null);
   const [accepted, rejected] = await Promise.all([
-    first.consume(address, issued.code, budget()),
-    second.consume(address, wrong, budget()),
+    first.consume(address, "register", issued.code, budget()),
+    second.consume(address, "register", wrong, budget()),
   ]);
   assert(!rejected);
   const [record] =
     await pool`select failed_attempts from verifications where identifier=${identifier(address)}`;
   assert(accepted ? !record : record?.failed_attempts === 3);
-  assert.equal(await first.consume(address, issued.code, budget()), null);
+  assert.equal(await first.consume(address, "register", issued.code, budget()), null);
 });

@@ -10,7 +10,9 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import manifest from "../../../package.json" with { type: "json" };
 import type { ApiEnv } from "./config/env.ts";
+import type { createDatabase } from "./db/client.ts";
 import { handlerTimeout, requestBudget } from "./db/request.ts";
+import { registerAuthentication } from "./modules/auth/index.ts";
 import { errorStatus, problem, sendProblem } from "./plugins/errors.ts";
 import { ApiLogController, logCompletion, loggerOptions } from "./plugins/logging.ts";
 
@@ -146,5 +148,17 @@ export function buildApp(
     );
   });
 
+  return app;
+}
+
+export function buildApi(
+  env: ApiEnv,
+  database: ReturnType<typeof createDatabase>,
+  registerSpec?: (app: FastifyInstance) => void,
+) {
+  const app = buildApp(env, database.check, registerSpec);
+  // No production sender is trusted until the deployment enforces isolation between hops.
+  registerAuthentication(app, database.db, env, () => false);
+  app.addHook("onClose", database.close);
   return app;
 }

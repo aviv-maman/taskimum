@@ -5,12 +5,13 @@ import type { otpLimits } from "../../db/schema/otp-limits.ts";
 type SignIn =
   | Pick<Extract<VerificationContext, { kind: "sign-in" }>, "userId" | "authVersion" | "kind">
   | Pick<Extract<VerificationContext, { kind: "registration" }>, "userId" | "authVersion" | "kind">;
+export type IdentityKind = Exclude<VerificationContext["kind"], "registration" | "sign-in">;
 export type Proof = SignIn & { id: string; identifier: string };
 export type StoredProof = Proof & { codeDigest: Buffer };
 
-export function identifier(email: string) {
+export function identifier(email: string, purpose: IdentityKind | "sign-in" = "sign-in") {
   return createHash("sha256")
-    .update(JSON.stringify(["taskimum.verification-identifier.v1", "sign-in", email]))
+    .update(JSON.stringify(["taskimum.verification-identifier.v1", purpose, email]))
     .digest("hex");
 }
 

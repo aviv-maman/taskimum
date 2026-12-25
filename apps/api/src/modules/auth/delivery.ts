@@ -1,6 +1,13 @@
 import { setImmediate } from "node:timers/promises";
+import type { IdentityKind } from "./otp.ts";
 
-export type Message = { email: string; code: string; validUntil: number };
+export type Message = {
+  email: string;
+  validUntil: number;
+} & (
+  | { kind: "sign-in" | "registration" | IdentityKind; code: string }
+  | { kind: "codes-replaced" | "email-changed"; code?: never }
+);
 export type Outcome = "accepted" | "rejected" | "failed" | "unconfirmed" | "not_attempted";
 export type Send = (message: Message, signal: AbortSignal) => Promise<Outcome>;
 type Slot = { until: number; active: boolean };
