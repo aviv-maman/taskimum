@@ -31,12 +31,9 @@
 
 @layer components {
   .status-panel {
-    min-block-size: 80svh;
+    min-block-size: 100%;
     padding: 24svh var(--gutter) 3rem;
     text-align: center;
-  }
-
-  .status-panel p {
-    margin-block: 0.75rem 1.5rem;
+    background: var(--canvas);
   }
 }

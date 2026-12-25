@@ -1,15 +1,15 @@
-"use client";
-
+import type { Route } from "next";
 import { Button } from "@astryxdesign/core/Button";
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { StatusPanel } from "@/components/status-panel";
 
-export default function NotFound() {
-  const t = useTranslations("Errors");
+const projectsRoute = "/" satisfies Route;
+
+export default async function NotFound() {
+  const t = await getTranslations("Errors");
   return (
-    <section className="status-panel">
-      <h1>{t("missing")}</h1>
-      <p>{t("missingDetail")}</p>
-      <Button href="/" label={t("back")} />
-    </section>
+    <StatusPanel detail={t("missingDetail")} title={t("missing")}>
+      <Button href={projectsRoute} label={t("back")} />
+    </StatusPanel>
   );
 }

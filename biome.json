@@ -39,6 +39,7 @@
     "includes": [
       "**",
       "!apps/web/src/lib/api/generated",
+      "!apps/web/src/astryx-themes.ts",
       "!!apps/api/openapi.json",
       "!!skills-lock.json",
       "!!pnpm-lock.yaml",

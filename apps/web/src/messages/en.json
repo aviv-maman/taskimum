@@ -7,8 +7,7 @@
   },
   "Common": {
     "appName": "Taskimum",
-    "retry": "Try again",
-    "skip": "Skip to content"
+    "retry": "Try again"
   },
   "Errors": {
     "back": "Back to projects",

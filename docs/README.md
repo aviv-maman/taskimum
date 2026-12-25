@@ -6,7 +6,7 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-Complete the Astryx integration review before continuing the foundation checks. Follow the
+Review the Astryx foundation implementation before continuing the foundation checks. Follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow),
 [shared provider settings](planning/04-configuration.md#shared-providers-and-navigation),
 [layout and typography guidance](planning/07-ui-ux.md#layout-and-typography),
