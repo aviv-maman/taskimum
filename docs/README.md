@@ -14,17 +14,11 @@ testing.
 [verification deferrals](planning/deferred-decisions.md) remain open through their respective
 milestones.
 
-**M1.2 readiness is approved. Implementation is paused.** Wait for explicit direction to start.
-Follow the [approved scope](planning/12-implementation-plan.md#product-sub-milestones) in order.
-
-1. Establish authentication foundations, including key validation and administrative initialization.
-2. Implement [PostgreSQL OTP operations](planning/03-architecture.md#otp-coordination).
-3. Complete the [dependency checks](planning/deferred-decisions.md#open-planning-questions) before
-   installing Nodemailer. Verify Mailpit checksums and implement SMTP delivery and capacity limits.
-4. Test [sign-in contracts](planning/03-architecture.md#sign-in-contracts) in isolation and record
-   applicable security events. Activate authentication routes at M1.3.
-5. Complete [integration and regression checks](planning/09-testing.md#product-coverage) before
-   independent review.
+**M1.2 is approved for a pull request.** Keep it open until CI and final PR review pass. Follow the
+[approved scope](planning/12-implementation-plan.md#product-sub-milestones) and
+[regression checks](planning/09-testing.md#product-coverage). Exercise
+[sign-in contracts](planning/03-architecture.md#sign-in-contracts) only in isolated tests until
+M1.3. Keep the ordinary API and OpenAPI inventory at three endpoints.
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
@@ -40,7 +34,9 @@ installed versions on Windows,
 [verify them with pnpm](../CONTRIBUTING.md#missing-installed-versions-in-vs-code-on-windows).
 
 For local API development, [configure PostgreSQL](development/postgresql.md) and start the Windows
-service manually. Run `pnpm env:check` and `pnpm dev:api`. Check
+service manually. Initialize the
+[authentication keys](planning/04-configuration.md#authentication-configuration) on new
+installations. Run `pnpm env:check` and `pnpm dev:api`. Check
 [liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
 Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
 
@@ -74,9 +70,9 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
   [security skill instructions](planning/11-ai-agents.md#security-skills).
 - At M1, review authentication security and follow the
   [email guidance](planning/11-ai-agents.md#email-skills).
-- Resolve the
+- Repeat
   [SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)
-  before adopting the affected packages.
+  on upgrades and when enabling new entry points.
 - Apply the [dependency policy](planning/decisions.md#dependency-selection) with the
   [Hey API release channel exception](planning/02-technology-stack.md#tooling-constraints).
 - Decide the [post-release upgrade strategy](planning/deferred-decisions.md#deferred-decisions)

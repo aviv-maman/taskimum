@@ -5,7 +5,7 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } f
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import postgres from "postgres";
-import { readEnv } from "../../src/config/env.ts";
+import { keyFingerprint, readEnv } from "../../src/config/env.ts";
 import { createDatabase } from "../../src/db/client.ts";
 
 // Run from apps/api. Never use the installed service or the developer's environment files.
@@ -163,13 +163,14 @@ try {
     // Both the API and fresh permission command connections inherit these database defaults.
     await sql`alter database taskimum set IntervalStyle = 'iso_8601'`;
     await sql`alter database taskimum set quote_all_identifiers = on`;
-    const database = createDatabase(
-      readEnv({
-        APP_URL: "http://taskimum.localhost:3000",
-        DATABASE_POOL_MAX: "1",
-        DATABASE_URL: `postgresql://taskimum_app:${appPassword}@${host}:${port}/taskimum`,
-      }),
-    );
+    const settings = readEnv({
+      APP_URL: "http://taskimum.localhost:3000",
+      DATABASE_POOL_MAX: "1",
+      DATABASE_URL: `postgresql://taskimum_app:${appPassword}@${host}:${port}/taskimum`,
+      OTP_HMAC_SECRET: randomBytes(32).toString("base64"),
+      OTP_RATE_LIMIT_SECRET: randomBytes(32).toString("base64"),
+    });
+    const database = createDatabase(settings);
     async function checkDisplay() {
       const [row] = await database.db.$client`select current_setting('IntervalStyle') as style,
         current_setting('quote_all_identifiers') as quoted`;
@@ -179,6 +180,14 @@ try {
     try {
       await assert.rejects(database.initialize(), /provisioning check failed/);
       permissions("apply");
+      await assert.rejects(database.initialize(), /Authentication key state/);
+      await sql`insert into authentication_key_state values (1,${keyFingerprint(settings)},null,clock_timestamp())`;
+      await database.initialize();
+      await sql`update authentication_key_state set maintenance_started_at=clock_timestamp() where id=1`;
+      await assert.rejects(database.initialize(), /Authentication key state/);
+      await sql`update authentication_key_state set maintenance_started_at=null,key_fingerprint=${randomBytes(32)} where id=1`;
+      await assert.rejects(database.initialize(), /Authentication key state/);
+      await sql`update authentication_key_state set key_fingerprint=${keyFingerprint(settings)} where id=1`;
       await database.initialize();
       await checkDisplay();
       // Each defect must fail independently, even with the correct column and grant matrix.

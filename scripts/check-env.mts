@@ -75,7 +75,18 @@ for (const file of [
       problems.push(`${template}: incorrect NODE_ENV`);
     if (web) readWebEnv(values);
     else if (migration) readMigrationEnv(values);
-    else readEnv(values);
+    else {
+      if (
+        values.OTP_HMAC_SECRET !== "replace-with-independent-key" ||
+        values.OTP_RATE_LIMIT_SECRET !== "replace-with-independent-key"
+      )
+        problems.push(`${template}: use placeholders for authentication keys`);
+      readEnv({
+        ...values,
+        OTP_HMAC_SECRET: Buffer.alloc(32, 1).toString("base64"),
+        OTP_RATE_LIMIT_SECRET: Buffer.alloc(32, 2).toString("base64"),
+      });
+    }
   } catch (error) {
     const reason =
       error instanceof EnvironmentError || error instanceof WebEnvironmentError

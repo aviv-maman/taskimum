@@ -11,7 +11,7 @@
 | Functions vs. classes                 | Prefer functions and allow classes when useful                              |
 | Formatting and linting                | Biome                                                                       |
 | TypeScript                            | Strict mode                                                                 |
-| Comments                              | Explain non-obvious reasoning, not obvious code                             |
+| Comments                              | Explain non-obvious behavior. Omit milestones, dates and change history.    |
 | Dependencies                          | Prefer native capabilities before introducing packages                      |
 
 ## Imports

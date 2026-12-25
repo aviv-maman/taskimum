@@ -1,0 +1,69 @@
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { Budget } from "./auth.repository.ts";
+import { insertEvent, type SignInEvent } from "./security-events.repository.ts";
+
+export function deviceLabels(agent: string) {
+  const browserFamily = agent.includes("Edg/")
+    ? "Edge"
+    : agent.includes("Firefox/")
+      ? "Firefox"
+      : agent.includes("Chrome/")
+        ? "Chrome"
+        : agent.includes("Safari/")
+          ? "Safari"
+          : null;
+  const osFamily = agent.includes("Windows NT")
+    ? "Windows"
+    : agent.includes("Android")
+      ? "Android"
+      : agent.includes("iPhone")
+        ? "iOS"
+        : agent.includes("Macintosh")
+          ? "macOS"
+          : agent.includes("Linux")
+            ? "Linux"
+            : null;
+  return { browserFamily, osFamily } as const;
+}
+
+export function blockedCache(clock = () => performance.now()) {
+  const entries = new Map<string, { timer: NodeJS.Timeout; until: number }>();
+  function remove(ip: string) {
+    clearTimeout(entries.get(ip)?.timer);
+    entries.delete(ip);
+  }
+  return {
+    admit(ip: string) {
+      const existing = entries.get(ip);
+      const now = clock();
+      if (existing && existing.until > now) return false;
+      if (existing) remove(ip);
+      const oldest = entries.keys().next().value;
+      if (entries.size >= 1000 && oldest) remove(oldest);
+      entries.set(ip, { timer: setTimeout(remove, 900_000, ip).unref(), until: now + 900_000 });
+      return true;
+    },
+    close() {
+      for (const ip of entries.keys()) remove(ip);
+    },
+  };
+}
+
+export function signInEvents(db: PostgresJsDatabase, warn: () => void) {
+  const cache = blockedCache();
+  return {
+    close: cache.close,
+    async record(event: SignInEvent, budget: Budget) {
+      if (event.outcome === "blocked" && !cache.admit(event.ipAddress)) return;
+      try {
+        await insertEvent(db, event, budget);
+      } catch {
+        try {
+          warn();
+        } catch {
+          // The authentication decision is already final.
+        }
+      }
+    },
+  };
+}

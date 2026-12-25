@@ -7,9 +7,10 @@ const origins = {
 };
 
 test("test origins retain their ports and normalize trailing slashes", () => {
-  expect(readWebEnv({ ...origins, APP_URL: `${origins.APP_URL}/`, NODE_ENV: "test" })).toEqual(
-    origins,
-  );
+  expect(readWebEnv({ ...origins, APP_URL: `${origins.APP_URL}/`, NODE_ENV: "test" })).toEqual({
+    ...origins,
+    NODE_ENV: "test",
+  });
 });
 
 test("production rejects the browser test origin and insecure remote APIs", () => {

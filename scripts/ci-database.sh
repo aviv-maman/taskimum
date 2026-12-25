@@ -79,11 +79,29 @@ if [[ $mode == integration ]]; then
 fi
 
 app_url=http://test.taskimum.localhost:3100
+OTP_HMAC_SECRET=$(openssl rand -base64 32)
+OTP_RATE_LIMIT_SECRET=$(openssl rand -base64 32)
+echo "::add-mask::$OTP_HMAC_SECRET"
+echo "::add-mask::$OTP_RATE_LIMIT_SECRET"
+export OTP_HMAC_SECRET OTP_RATE_LIMIT_SECRET
+database_command pnpm auth:init:test
 database_url="postgresql://taskimum_test_app:$app@$target"
 case $mode in
   integration)
-    APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test pnpm test:api
+    # Only the integration job sends synthetic messages. Check the pinned archive before extraction.
+    inbox=$(mktemp -d)
+    case $(uname -m) in
+      x86_64) arch=amd64; checksum=f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20 ;;
+      aarch64) arch=arm64; checksum=50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874 ;;
+      *) exit 1 ;;
+    esac
+    curl --fail --silent --show-error --location --proto '=https' \
+      "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-$arch.tar.gz" -o "$inbox/archive"
+    printf '%s  %s\n' "$checksum" "$inbox/archive" | sha256sum --check
+    tar -xzf "$inbox/archive" -C "$inbox" mailpit
+    export MAILPIT_BIN="$inbox/mailpit"
     APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test node apps/api/tests/integration/check-cancellation.ts
+    APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test pnpm test:api
     # Run last. Synthetic migrations live only until the disposable container exits.
     database_command node apps/api/tests/integration/check-migrations.ts
     ;;
@@ -97,6 +115,7 @@ case $mode in
     curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8100/health/ready
     (
       cd apps/web
+      unset OTP_HMAC_SECRET OTP_RATE_LIMIT_SECRET
       APP_URL=https://test.taskimum.localhost API_BASE_URL=http://127.0.0.1:8100 NODE_ENV=production \
         exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100
     ) &

@@ -7,6 +7,8 @@
   },
   "scripts": {
     "api:spec": "node src/openapi.ts",
+    "auth:init": "node src/db/command.ts init-keys",
+    "auth:init:test": "node src/db/command.ts init-keys-test",
     "check:push": "node tests/integration/check-database-push.ts",
     "check:timeout": "node tests/integration/check-handler-timeout.ts",
     "db:generate": "node src/db/command.ts generate",
@@ -24,6 +26,7 @@
     "@fastify/type-provider-zod": "^1.0.4",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "nodemailer": "^11.2.0",
     "postgres": "^4.3.0",
     "zod": "^4.6.7"
   },
