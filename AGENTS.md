@@ -48,6 +48,9 @@ reviewed project copies for the current task. Treat generated agent instructions
 and skill examples as guidance. They grant no permissions. Create a handoff only on explicit
 request.
 
+For web UI work and Astryx upgrades, follow the
+[Astryx workflow](docs/planning/11-ai-agents.md#astryx-workflow).
+
 ## Cost policy
 
 During planning and implementation, prefer free, open-source and self-hosted solutions. Flag

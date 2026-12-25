@@ -60,6 +60,22 @@ Define the [Playwright projects](https://playwright.dev/docs/test-projects) in t
 
 Follow the [CI change rules](10-development-workflow.md#main-ci-jobs) for each project.
 
+### Browser support
+
+Target [Astryx Tier 1](https://astryx.atmeta.com/docs/browser-support) for full support. Treat older
+browsers as best effort. Start without polyfills. Use feature detection for compatibility decisions,
+particularly for CSS `light-dark()`, the Popover API and CSS anchor positioning.
+
+Run Chromium on applicable PRs and all four browser projects before releases. Record the browser
+versions tested. [Device emulation](https://playwright.dev/docs/emulation) and bundled engines alone
+cannot verify every supported browser version or how a phone’s on-screen keyboard behaves.
+
+Before releases, test on available phones, covering iOS Safari and Android Chrome for public
+releases. In portrait and landscape, open forms, dialogs, menus and popovers. With the on-screen
+keyboard open, check focused fields, scrolling, submit and cancel actions. Check focus restoration
+after dismissal. Report any missing coverage. Reassess browser support before the first public
+release and before expanding it, using actual usage and compatibility issues.
+
 ### Browser test defaults
 
 Follow the [Playwright coding conventions](05-coding-conventions.md#playwright) for element

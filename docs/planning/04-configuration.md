@@ -255,6 +255,10 @@ components and translated messages. Never expose internal errors or stack traces
 | `global-error.tsx`             | Root layout error handling      |
 | `loading.tsx`                  | Loading state where appropriate |
 
+The [global error boundary](https://nextjs.org/docs/app/api-reference/file-conventions/error)
+replaces the root layout. Give it its own HTML, body, translations, global styles and main landmark.
+Use the [registered theme](07-ui-ux.md#theme-registration) independently of the application shell.
+
 ### Caching
 
 Render authenticated pages dynamically. Send `Cache-Control: no-store` on sensitive authenticated
@@ -278,6 +282,25 @@ Measure image processing and cache usage before Raspberry Pi deployment. Keep ex
 out of `remotePatterns` and CSP `img-src` pending
 [DEF-022](deferred-decisions.md#taskimum-deferred-decisions).
 
+### Shared providers and navigation
+
+Keep `apps/web/src/app/layout.tsx` a Server Component. Inside `NextIntlClientProvider`, render
+`Providers` from `apps/web/src/components/providers.tsx` as a Client Component. Nest the
+[Astryx internationalization provider](#internationalization), `Theme` and `LinkProvider` in that
+order around `AppFrame`. Let `Providers` own the [appearance](07-ui-ux.md#appearance-preferences)
+state and pass the mode and change handler to `AppFrame` as props. Pass server-rendered page content
+through as children.
+
+Use `LinkProvider` from `@astryxdesign/core/Link` with `component={Link}` from
+[`next/link`](https://nextjs.org/docs/app/api-reference/components/link). Keep Next.js prefetch
+defaults. Astryx accepts string destinations. Check internal destinations against
+[`Route` from `next`](https://nextjs.org/docs/app/api-reference/config/typescript#statically-typed-links)
+at their definition, for example `const projectsRoute = "/" satisfies Route;`.
+
+Inspect rendered links for the extra `to` attribute and verify keyboard navigation and external
+links. From the 404 page, change the appearance and follow the link back to Projects. Check that the
+same document and selection survive navigation.
+
 ### Internationalization
 
 Use [next-intl](https://next-intl.dev/docs/getting-started/app-router) with English (`en`) as the
@@ -285,6 +308,19 @@ default and only initial locale. Keep URLs free of locale prefixes.
 
 - Configure requests and augment `AppConfig` in `apps/web/src/i18n/request.ts`. Wrap the Next.js
   configuration with [createNextIntlPlugin](https://next-intl.dev/docs/usage/plugin).
+- In `apps/web/src/app/layout.tsx`, read the active locale once with `getLocale()` from
+  `next-intl/server`. Set `<html lang={locale} dir={getLocaleDirection(locale)}>` so the document
+  and Astryx components share the same text direction.
+- Keep `NextIntlClientProvider` for Taskimum messages. Nest
+  [`InternationalizationProvider`](https://astryx.atmeta.com/docs/internationalization) inside it
+  with `locale={locale}` for Astryx component text and built-in accessibility labels. Import the
+  provider and `getLocaleDirection` from `@astryxdesign/core/i18n`. No extra package is required.
+- Verify the public import in a Turbopack production build. Check server rendering and hydration
+  with English and a simulated right-to-left locale. Before adding a second language, test
+  mixed-direction names and user content, directional icons and logical CSS properties.
+- Use Astryx’s built-in English catalog. When adding a language, load its Astryx catalog through the
+  provider’s `messages` prop separately from Taskimum messages. Use `overrides` only when Taskimum
+  needs different wording.
 - For [typed message arguments](https://next-intl.dev/docs/workflows/typescript#messages-arguments),
   set `experimental.createMessagesDeclaration` to `"./src/messages/en.json"` in the plugin. Keep
   `allowArbitraryExtensions: true` in the web app. Run `pnpm typecheck` to regenerate
