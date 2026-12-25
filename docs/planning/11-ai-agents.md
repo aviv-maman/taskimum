@@ -162,14 +162,16 @@ generators.
 
 ### Security skills
 
-For M0.3, use local security review, dependency audits and browser checks. Keep managed scans
-pending until the account's allowance and absence of additional charges are confirmed.
+Use local security reviews, dependency audits, browser checks and
+[CI security checks](10-development-workflow.md#ci-security). Do not enable or use
+[Codex Security Cloud](https://help.openai.com/en/articles/20001107-codex-security) for Taskimum.
+Its managed scans use token-based billing.
 
 Use `security-best-practices` alongside Codex Security. It is the sole approved exception for skills
 distributed only through the [deprecated OpenAI skills catalog](https://github.com/openai/skills).
 The free-only and security review requirements still apply.
 
-Prefer existing Codex security capabilities when available at no additional cost. Install an
+Use the Codex Security skills below only when they run locally at no additional cost. Install an
 additional free skill only for a gap in coverage after reviewing its source, maintenance,
 permissions and content. Before coding, review all decisions and model threats to authentication,
 authorization, database isolation and MCP access. Report findings and obtain approval before
@@ -179,7 +181,7 @@ material changes.
 | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | OpenAI [`security-best-practices`](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices) | At M0.1, review and pin the exact bundle before project-local installation. Use it for secure coding guidance before and during relevant work, especially React and Next.js. Verify recommendations against current official documentation. Flag outdated or conflicting advice before applying it. |
 | [Codex Security](https://github.com/openai/plugins/tree/main/plugins/codex-security/skills)                            | Use `check-skills` before skill installation or updates. Use `define-security-policy` for project requirements and `threat-model` before coding and major architecture changes.                                                                                                                     |
-| [Security reviews](08-security.md#security-verification)                                                               | Use `propose-security-hardening` for improvements, `security-diff-scan` for changes and `security-scan` at milestone completion. Before major releases, use `deep-security-scan` only after confirming no additional cost. Validate AI findings independently.                                      |
+| [Security reviews](08-security.md#security-verification)                                                               | Use `propose-security-hardening` for improvements. Review changes and milestones locally. Apply `security-diff-scan`, `security-scan` and pre-release `deep-security-scan` only if they meet the local, no-cost rule. Validate AI findings independently.                                           |
 | `better-auth-best-practices`                                                                                           | M1, after [security clearance](deferred-decisions.md#open-planning-questions). Review authentication configuration, Drizzle integration and sessions.                                                                                                                                               |
 | `better-auth-security-best-practices`                                                                                  | M1, after the same clearance. Review sign-in, secrets and session protection.                                                                                                                                                                                                                       |
 

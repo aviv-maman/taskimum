@@ -178,10 +178,21 @@ through `allowExportNames` in `apps/web/src/app/` only. Allow `metadata`, `gener
 
 Set `linter.domains.next`, `linter.domains.react` and `linter.domains.playwright` to `"recommended"`
 in root `biome.json`. Preserve explicitly approved severities. Verify coverage across workspace
-packages during Foundation. Review the [Drizzle domain](https://biomejs.dev/linter/domains/#drizzle)
-and migration metadata handling at M0.5.
+packages. See [Biome domains](https://biomejs.dev/linter/domains/).
 
-[Biome domains reference](https://biomejs.dev/linter/domains/).
+### Drizzle mutation safeguards
+
+In the `apps/api/**` override in root `biome.json`, set both
+[`noDrizzleDeleteWithoutWhere`](https://biomejs.dev/linter/rules/no-drizzle-delete-without-where/)
+and
+[`noDrizzleUpdateWithoutWhere`](https://biomejs.dev/linter/rules/no-drizzle-update-without-where/)
+under `linter.rules.suspicious` with `level: "error"` and `options.drizzleObjectName: ["db", "tx"]`.
+
+Use `db` for the database and `tx` for the active transaction. Call mutations on these variables
+directly. Biome 2.6.12 can miss nested calls such as `context.db.delete(...)` and accepts
+`.where(undefined)`. Reject missing or undefined filters before executing updates or deletes.
+Manually review which rows each filter can affect and retain
+[isolation tests](09-testing.md#drizzle-mutation-tests).
 
 ### Architecture lint rules
 

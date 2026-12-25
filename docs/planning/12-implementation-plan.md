@@ -69,9 +69,15 @@ separately.
 ### Fastify timeout evaluation
 
 Verify [Fastify timeouts](04-configuration.md#fastify-timeouts) against idle sockets and slow but
-valid requests. Check both the response and cancellation of downstream work. At M0.5, test whether
-the database driver cancels an active query and verify the independent PostgreSQL limits. Recheck at
-M0.9 and with long-lived MCP connections at M5.
+valid requests. Check the response, cancellation of active queries and other downstream work, and
+the independent [PostgreSQL limits](04-configuration.md#postgresql-query-and-transaction-timeouts).
+
+- At M1.1, evaluate cancellation and client-side timeouts against the handler deadline. Reassess the
+  query timeout under [DEF-032](deferred-decisions.md#deferred-decisions).
+- At M5, check long-lived MCP connections and streaming requirements.
+- During performance testing, check realistic concurrency and slow clients.
+- Before production deployment, check Raspberry Pi resources and align reverse proxy timeouts with
+  the API deadlines.
 
 ### Declaration checks
 
@@ -88,10 +94,13 @@ checks.
 | M0.6      | Hey API and generated contracts                                                  |
 | M0.7      | Playwright                                                                       |
 | M0.9      | Mandatory compatibility and type-check performance review for both apps          |
+| M1.1      | Authentication and database type compatibility with Drizzle during preparation   |
+
+Repeat full declaration checks with `--skipLibCheck false` for affected applications on dependency
+upgrades and for both applications independently on TypeScript upgrades.
 
 If blocked, investigate immediately. Check duplicate declarations, dependency versions and upstream
 fixes. Measure local and CI costs before proposing a change. Obtain approval before relaxing checks.
-Reassess if upgrades introduce problems.
 
 ## Product milestones
 
@@ -114,6 +123,11 @@ Apply the [M3 first-use criteria](01-product-vision.md#m3-first-usable-version) 
 
 Work through each row in order. Apply the acceptance focus above and the
 [detailed tests](09-testing.md#product-coverage) as each capability becomes available.
+
+At M1.1, enable the
+[Drizzle mutation safeguards](05-coding-conventions.md#drizzle-mutation-safeguards) and add
+[lint regression fixtures](09-testing.md#drizzle-mutation-tests) before implementing any
+authentication-related database mutations.
 
 | Stage | Sequence                                                                                                                                                                                           | Completion check                                                                                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

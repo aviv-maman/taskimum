@@ -328,6 +328,14 @@ instances only.
 - Missing or incorrect test credentials stop execution before any data changes.
 - Running applications have no access to migration credentials.
 
+## Drizzle mutation tests
+
+For both `db` and `tx`, include positive and negative API lint fixtures for
+[Drizzle mutations](05-coding-conventions.md#drizzle-mutation-safeguards). Verify that updates and
+deletes with explicit filters pass and that omitting `.where()` fails with the corresponding rule.
+At the service boundary, test that missing and undefined filters cannot change data. Use the
+isolated test database to verify that other users' and workspaces' rows remain unchanged.
+
 ## Product coverage
 
 - Check [navigation defaults](07-ui-ux.md#navigation-and-discovery), project search by key and name,
@@ -1089,9 +1097,7 @@ for each [activity record](03-architecture.md#task-activity-records) when both f
 
 Verify that creating, editing, archiving and restoring a task each produce one
 [activity record](03-architecture.md#task-activity-records) with the corresponding event type.
-Verify that PostgreSQL rejects omitted, null and unknown event types. At M0.5, confirm Drizzle
-infers exactly the four TypeScript literals for `task_activity_event_type`. Revisit the enum if the
-inferred type widens to `string` or loses any value.
+Verify that PostgreSQL rejects omitted, null and unknown event types.
 
 Verify [activity attribution](03-architecture.md#activity-authorship) for direct actions, AI actions
 and automatic subtask detachment. Reject records missing a responsible user. Revoking a connection

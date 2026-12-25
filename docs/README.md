@@ -2,13 +2,16 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.9 foundation review is in progress.**
+**M0 Foundation is closed. M0.1–M0.9 are complete.** Retain the
+[foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks) for regression
+testing.
 
 ## Current topic
 
-Verify failed migration batches, concurrent runs and recovery in the Integration job. Review the
-[milestone audit](development/skills.md#review-and-debugging) findings and remaining
-[foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks) before M1.
+Prepare for [M1.1](planning/12-implementation-plan.md#product-sub-milestones). Review database and
+authentication compatibility, security requirements and
+[open decisions](planning/deferred-decisions.md) before implementation. Keep the Foundation
+regression checks in place.
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
