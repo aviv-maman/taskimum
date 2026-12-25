@@ -168,7 +168,8 @@ tests strict.
   upgrading next-intl, Hey API or TypeScript and at M0.9.
 - `apps/api/tsconfig.json` —
   [Drizzle ORM declarations](https://github.com/drizzle-team/drizzle-orm/issues/5187) fail full
-  checking, including the PostgreSQL adapter. Require
+  checking, including the PostgreSQL adapter. Playwright's declarations also reference browser
+  globals that the Node.js API intentionally excludes. Require
   [database type regression checks](09-testing.md#foundation-acceptance-checks). Recheck on database
   dependency and TypeScript upgrades and at M0.9.
 

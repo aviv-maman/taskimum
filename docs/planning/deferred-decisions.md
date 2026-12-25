@@ -322,13 +322,13 @@ verification and approval.
   runs before adding cache maintenance. Revisit Next.js and TypeScript caches if measured savings
   justify the setup and isolation requirements.
 
-- **Renovate PR access** — At M0.8, verify that the
+- **Renovate PR access** — On the first update, verify that the
   [Renovate app](https://docs.renovatebot.com/security-and-permissions/) can open an update PR under
   [Collaborators only](10-development-workflow.md#contributor-guidance-and-templates) and that
   required checks run. App permissions alone do not establish compatibility. Keep the restriction in
   place if verification fails.
 
-- **Renovate compatibility** — At M0.8, verify
+- **Renovate compatibility** — As each update type first runs, verify
   [release age handling](https://docs.renovatebot.com/configuration-options/#minimumreleaseagepackagemanagersync)
   alongside pnpm. Confirm monthly lockfile maintenance can run without a release timestamp. Verify
   that [security updates](10-development-workflow.md#security-updates) bypass the weekly schedule
