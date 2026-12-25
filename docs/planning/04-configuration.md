@@ -459,8 +459,10 @@ explicitly to `127.0.0.1` with `--hostname 127.0.0.1`. Bind separate
 [Mailpit instances](https://mailpit.axllent.org/docs/configuration/runtime-options/) explicitly to
 loopback. Use `--listen 127.0.0.1:8025 --smtp 127.0.0.1:1025` in development and
 `--listen 127.0.0.1:8026 --smtp 127.0.0.1:1026` for automated local tests. Use a private instance
-per CI job that tests SMTP. Disable relay and forwarding. Use synthetic recipients and never inherit
-production SMTP configuration or credentials in tests.
+per CI job that tests SMTP. Follow the
+[Mailpit release checks](10-development-workflow.md#local-environment). Set
+`MP_DISABLE_VERSION_CHECK=true` and disable relay and forwarding. Use synthetic recipients and never
+inherit production SMTP configuration or credentials in tests.
 
 Use separate development and [browser test hostnames](09-testing.md#browser-test-servers) for cookie
 isolation without editing the Windows hosts file.
@@ -749,29 +751,34 @@ Use the [conditionally approved SMTP transport](02-technology-stack.md#authentic
 with [Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Review production
 provider selection and costs separately. Administrators choose the provider.
 
-| API variable    | Local development                   | Production                                   |
-| --------------- | ----------------------------------- | -------------------------------------------- |
-| `SMTP_HOST`     | `127.0.0.1`                         | Required                                     |
-| `SMTP_PORT`     | `1025`                              | Default `587`. Allow `465` and custom ports. |
-| `SMTP_SECURE`   | Optional boolean                    | Optional boolean                             |
-| `SMTP_USER`     | Optional                            | Required initially                           |
-| `SMTP_PASSWORD` | Optional                            | Required initially                           |
-| `EMAIL_FROM`    | `Taskimum <noreply@taskimum.local>` | Required                                     |
+| API variable          | Local development                   | Production                                   |
+| --------------------- | ----------------------------------- | -------------------------------------------- |
+| `SMTP_HOST`           | `127.0.0.1`                         | Required                                     |
+| `SMTP_PORT`           | `1025`                              | Default `587`. Allow `465` and custom ports. |
+| `SMTP_SECURE`         | Optional boolean                    | Optional boolean                             |
+| `SMTP_TLS_SERVERNAME` | Omit for unencrypted Mailpit        | Required for TLS with an IP address          |
+| `SMTP_USER`           | Optional                            | Required initially                           |
+| `SMTP_PASSWORD`       | Optional                            | Required initially                           |
+| `EMAIL_FROM`          | `Taskimum <noreply@taskimum.local>` | Required                                     |
 
 Accept integer ports from 1 to 65535. Unless explicitly set, `SMTP_SECURE` defaults to `true` on
 port 465 and `false` on all other ports. With `true`, use TLS immediately. With `false` in
 production, set Nodemailer’s `requireTLS: true` to require STARTTLS, including on custom ports.
 Encryption is optional for isolated Mailpit. Reject incompatible port and TLS settings. Keep
-certificate verification enabled. Prefer hostnames. Require an explicit certificate hostname for
-IP-based TLS connections. Disable `logger`, `debug` and `transactionLog`. Never log credentials,
+certificate verification enabled. For [TLS](https://nodemailer.com/smtp), use the configured SMTP
+hostname automatically. When connecting to an IP address with TLS, including STARTTLS, require
+`SMTP_TLS_SERVERNAME` and pass it as `tls.servername`. Accept only a DNS hostname. Reject URLs,
+ports, paths and IP literals. Disable `logger`, `debug` and `transactionLog`. Never log credentials,
 addresses, codes, SMTP responses, message IDs or message contents.
 
-Set `disableFileAccess: true` and `disableUrlAccess: true`. Use one validated structured recipient
-per message. Match the header and explicit [SMTP envelope](https://nodemailer.com/smtp/envelope)
-recipient. Derive the envelope sender from validated server configuration. Reject ambiguous syntax,
-address lists, control characters and caller-supplied headers or attachments. Omit CC and BCC. Check
-that the result confirms exactly the intended recipient. Use independent messages for notifications
-to two addresses.
+Set `disableFileAccess: true`, `disableUrlAccess: true` and
+[`maxRecipients: 1`](https://nodemailer.com/message) on the transport. The limit counts recipients
+after deduplication. Validate exactly one structured recipient before deduplication. Match the
+header and explicit [SMTP envelope](https://nodemailer.com/smtp/envelope) recipient. Derive the
+envelope sender from validated server configuration. Reject ambiguous syntax, address lists, control
+characters and caller-supplied headers or attachments. Omit CC and BCC. Check that the result
+confirms exactly the intended recipient. Use independent messages for notifications to two
+addresses.
 
 Use these provisional [Nodemailer settings](https://nodemailer.com/smtp) with pooling disabled.
 Reassess against delivery measurements, provider restrictions and deployment capacity.
@@ -785,6 +792,7 @@ Reassess against delivery measurements, provider restrictions and deployment cap
 | Overall message deadline | 20,000 ms                                                |
 | HTTP response margin     | 2,000 ms                                                 |
 | Concurrent sends         | 5 per API process                                        |
+| Browser OTP reservation  | 20,000 ms after confirmed accounting commit              |
 
 Immediately before [delivery](03-architecture.md#authentication-email-delivery), cap the overall
 budget at `45_000 - reply.elapsedTime - 2_000` ms for HTTP requests. Include body receipt in

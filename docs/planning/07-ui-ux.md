@@ -123,6 +123,18 @@ confirmed.”
 Show the remaining [resend cooldown](08-security.md#otp-rate-limits) in seconds. Disable resend
 during the countdown and respect the server’s `Retry-After` response.
 
+At M1.3, translate [sign-in responses](03-architecture.md#sign-in-contracts) with next-intl. Use
+plural forms for the remaining seconds.
+
+| Situation              | English message                                                         |
+| ---------------------- | ----------------------------------------------------------------------- |
+| Accepted or suppressed | If this address is eligible, you’ll receive a sign-in code shortly.     |
+| Invalid email          | Enter a valid email address.                                            |
+| Invalid code format    | Enter the six-digit code.                                               |
+| Verification rejected  | This code is invalid or has expired.                                    |
+| Rate limited           | Too many attempts. Please try again in {seconds} seconds.               |
+| Service unavailable    | We’re unable to process your request right now. Please try again later. |
+
 ### Display name
 
 Create every account, including the application owner, with the temporary display name `User`. Never

@@ -8,28 +8,23 @@ testing.
 
 ## Current topic
 
-**M1.1 — Independent review approved all five database checkpoints.** Keep changes local, unstaged
-and uncommitted. Wait for explicit authorization to open the PR. Retain full cancellation coverage
-pending hosted CI measurements. Close M1.1 only after hosted checks pass and final PR review is
-complete.
+**M1.1 is closed.** All five database checkpoints are complete. Preserve the
+[database safeguards](planning/12-implementation-plan.md#product-sub-milestones) and
+[cancellation tests](planning/09-testing.md#database-cancellation-tests) as regression coverage. The
+[verification deferrals](planning/deferred-decisions.md) remain open through their respective
+milestones.
 
-1. [Drizzle mutation safeguards](planning/05-coding-conventions.md#drizzle-mutation-safeguards) and
-   regression fixtures before mutations.
-2. [Nine tables](planning/03-architecture.md#authentication-tables), constraints, indexes and typed
-   mappings.
-3. [Permission provisioning](planning/04-configuration.md#permission-provisioning) and startup
-   verification.
-4. [Migration compatibility](planning/10-development-workflow.md#migration-execution) and CI
-   corrections.
-5. [Cancellation](planning/09-testing.md#database-cancellation-tests), cumulative request budgets
-   and [interruption recovery](planning/03-architecture.md#interrupted-authentication).
+**M1.2 readiness is approved. Implementation is paused.** Wait for explicit direction to start.
+Follow the [approved scope](planning/12-implementation-plan.md#product-sub-milestones) in order.
 
-Use disposable PostgreSQL instances for destructive and interruption tests. Preserve the shared
-pool, migration runner, release baseline policy and Foundation checks. Leave authentication routes,
-OTP, SMTP, cookies, browser authentication and administration for
-[later milestones](planning/12-implementation-plan.md#product-sub-milestones). No new dependencies
-or infrastructure. Keep the [verification deferrals](planning/deferred-decisions.md) open through
-their respective milestones.
+1. Establish authentication foundations, including key validation and administrative initialization.
+2. Implement [PostgreSQL OTP operations](planning/03-architecture.md#otp-coordination).
+3. Complete the [dependency checks](planning/deferred-decisions.md#open-planning-questions) before
+   installing Nodemailer. Verify Mailpit checksums and implement SMTP delivery and capacity limits.
+4. Test [sign-in contracts](planning/03-architecture.md#sign-in-contracts) in isolation and record
+   applicable security events. Activate authentication routes at M1.3.
+5. Complete [integration and regression checks](planning/09-testing.md#product-coverage) before
+   independent review.
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
@@ -77,8 +72,8 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
   Recheck [Drizzle skill compatibility](planning/11-ai-agents.md#additional-guidance) on upgrades.
 - Follow the [security verification workflow](planning/08-security.md#security-verification) and
   [security skill instructions](planning/11-ai-agents.md#security-skills).
-- At M1, review authentication security and clear the
-  [email skill](planning/11-ai-agents.md#email-skills) before installation.
+- At M1, review authentication security and follow the
+  [email guidance](planning/11-ai-agents.md#email-skills).
 - Resolve the
   [SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)
   before adopting the affected packages.

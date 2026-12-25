@@ -427,6 +427,44 @@ stack traces.
 | 500         | Unexpected application failure                      |
 | 503         | Temporary service or dependency unavailability      |
 
+### Sign-in contracts
+
+At M1.2, exercise these contracts in an isolated Fastify application. Keep both routes out of the
+ordinary application, published OpenAPI document and generated web types until M1.3. Keep Fastify
+private behind Next.js. Expose no standalone registration or verification route.
+
+| Method and path                   | Strict JSON body                                                | Operation                                             |
+| --------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| `POST /api/v1/auth/sign-in-codes` | Required `email` string                                         | Request or deliberately resend a sign-in code         |
+| `POST /api/v1/auth/sessions`      | Required `email` and `code` strings, optional `timeZone` string | Consume the code and complete sign-in or registration |
+
+Require `application/json`, including the UTF-8 charset form, explicitly.
+[Fastify also parses plain text](https://fastify.dev/docs/latest/Reference/ContentTypeParser/).
+Return 415 for an unsupported type or a body without a type. Keep the
+[body limit](04-configuration.md#fastify). Reject query parameters and extra body fields. Apply
+[email normalization](08-security.md#email-normalization), the
+[six-digit code format](08-security.md#email-verification-codes),
+[origin checks](08-security.md#csrf-protection) and
+[trusted IP rules](08-security.md#client-ip-handling). Derive purpose, identity, profile and
+registration eligibility on the server.
+
+At M1.3, pass the browser-detected `timeZone` only to personal workspace creation. Validate the
+[time zone](#workspace-time-zone) independently on the backend and use `UTC` when missing or
+unsupported. Ignore it for existing users and never overwrite saved settings on sign-in.
+
+Return `Cache-Control: no-store` throughout. For accepted or suppressed issuance, return HTTP 202
+with exactly `{"status":"accepted","resendAfterSeconds":60}`. Exclude account status, eligibility,
+delivery outcome, identifiers and attempts remaining. Apply the
+[authentication allowlist](08-security.md#browser-authentication-responses) on session success.
+
+Use [Problem Details](#validation-and-error-handling) for errors. Add only the typed literal
+`INVALID_VERIFICATION_CODE` to the allowed codes and serialize it explicitly with HTTP 400. Use it
+for incorrect codes, absent, expired or exhausted verifications and rejected registration after
+consumption. Keep malformed requests and field errors separate. Preserve 403 for failed origin
+checks, 413 for oversized requests, 429 with [`Retry-After`](08-security.md#otp-rate-limits) for
+throttling, 503 for unavailable capacity or dependencies and 500 for unexpected failures. Translate
+the [browser messages](07-ui-ux.md#otp-resend) by code.
+
 ### Task search
 
 Implement [task search](06-product-requirements.md#task-search) in PostgreSQL without an external
@@ -919,18 +957,47 @@ Replacement resets the record creation time, so it cannot establish the original
 
 ### Authentication email delivery
 
-For browser issuance, acquire [SMTP capacity](04-configuration.md#email-configuration) before any
-account-dependent processing. With no capacity, return the same HTTP 503 for all accounts before
-committing issuance or charging OTP limits. Reserve HTTP 429 for rate limits. Preserve
+For browser OTP issuance, validate the request, origin and trusted IP, then reserve one of the
+[process-local SMTP slots](04-configuration.md#email-configuration) before account-dependent work.
+With no capacity, return the same HTTP 503 for all accounts before issuance or accounting writes.
+Reserve HTTP 429 for rate limits. Preserve
 [consistent public timing](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
 and capacity behavior for suppressed requests, including under sustained load.
 
 Start eligible delivery only after confirmed commit and release of the database connection. Return
 the same generic [HTTP 202](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3) for admitted
 issuance and suppressed delivery without waiting for SMTP. Never promise inbox delivery. Use one
-tracked operation per message. Handle every promise rejection. Retain only the necessary delivery
-data, never the Fastify request, reply or database connection. Release capacity on every exit,
-including suppression, rejection, cancellation and settlement.
+tracked operation per message. Handle every promise rejection.
+
+Apply the same reservation period to eligible and suppressed browser requests. Measure it with a
+monotonic clock, independently of the actual send deadline. Never send artificial messages.
+
+| Outcome                                                           | Slot handling                                                                                                        |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Confirmed accounting commit                                       | Hold for the full period from confirmation, including suppression, early success, rejection, failure or cancellation |
+| Uncertain issuance commit                                         | Start the same full period when uncertainty is established. Suppress delivery                                        |
+| Confirmed rate limit, rollback or exit before any possible commit | Release immediately                                                                                                  |
+| Delivery still active at expiry                                   | Release only after settlement                                                                                        |
+| Shutdown                                                          | Discard inactive holds immediately. Drain or cancel active work                                                      |
+
+Release each slot exactly once. Recheck elapsed time on admission because
+[timer callbacks](https://nodejs.org/api/timers.html) can run late. Inactive timers must not keep
+the process alive. Retain only timing and occupancy for empty holds. Release message data, addresses
+and codes as soon as delivery no longer needs them. Never retain a Fastify request, reply or
+database connection while waiting for expiry.
+
+This provisional policy allows at most 15 sustained admissions per minute per API process before
+processing overhead. Bursts can exhaust capacity even with healthy SMTP. Late settlement can still
+affect subsequent admission. Measure these effects under
+[DEF-027](deferred-decisions.md#deferred-decisions) before changing concurrency or deadlines.
+
+For [identity changes](08-security.md#identity-changes), attempt each notification separately after
+confirmed commit, subject to available send capacity. If capacity is unavailable, record
+`not_attempted` operationally and emit a sanitized warning. Never undo a committed change, report it
+as failed or retry automatically. This applies to regular recovery, email changes and owner
+recovery. The owner CLI runs separately with its own
+[installation accounting](08-security.md#otp-rate-limits) and delivery deadline. The uniform hold
+applies to browser OTP issuance only.
 
 Stop admission on shutdown. Drain active sends within their original deadlines and cancel remaining
 work when necessary, including during emergency maintenance. A process crash can lose a pending
@@ -996,13 +1063,19 @@ Specify the scope and identifier conflict target, require `RETURNING` and check 
 Lock existing verifications with `FOR UPDATE`. Evaluate [limits](08-security.md#otp-rate-limits) and
 deadlines after lock waits.
 
-- **Issuance** — Obtain a fresh PostgreSQL
+- **Issuance** — After [admission](#authentication-email-delivery) and limit checks, determine the
+  current account and [registration eligibility](08-security.md#registration) under the address
+  lock. For an eligible request, obtain a fresh PostgreSQL
   [`uuidv7()`](https://www.postgresql.org/docs/19/functions-uuid.html) before computing the
   [digest](08-security.md#otp-verification-input). For replacement, delete the locked verification
   and insert the fresh row atomically. Insert the exact generated ID. Reject client-supplied IDs.
   Set the deadline from PostgreSQL time and commit both request histories with the replacement.
   Release the connection before SMTP. Delivery failure leaves the committed code and accounting in
   place.
+- **Suppression** — In one transaction charge the same address and IP histories, apply the cooldown,
+  remove superseded registration verification state and clear its registration marker. Preserve
+  address failures. Create no replacement, send no email and retain the same reservation and 202
+  response. Rejected or rolled-back resends preserve the preceding verification.
 - **Verification** — Preserve the original identity and version. Commit chargeable failures as
   ordinary rejection results. [Rolling back](https://orm.drizzle.team/docs/transactions) would
   discard the increments. After a match, require exactly one `DELETE ... RETURNING` by the locked
@@ -1012,6 +1085,15 @@ deadlines after lock waits.
 - **Interruption** — Roll back all changes together on failure. A rollback adds no charge and
   preserves earlier accounting. On uncertain commit, fail closed without sending mail, granting
   access, compensating writes or [automatic replay](#transaction-retries).
+
+After confirmed sign-in code consumption, construct a server-only TypeScript discriminated union.
+Both variants carry the normalized email. The `sign-in` variant carries the original user UUID and
+exact `bigint` authentication version. The `registration` variant carries the consumed verification
+UUID. Keep the result in this invocation only. Never serialize, log, persist or exchange it for a
+temporary browser credential. At M1.3 require the final locked
+[identity and session checks](#session-creation-and-account-wide-revocation) and, for registration,
+the [registration transaction](#public-registration) before granting access. Later failures leave
+the code spent.
 
 ### Security events
 

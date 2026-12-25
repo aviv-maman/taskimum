@@ -81,6 +81,9 @@ runtime dependencies.
 | [`cookie`](https://github.com/jshttp/cookie) `^2.0.2`                       | Declare directly in every app importing it for [session cookies](08-security.md#session-cookies).                                                                                      |
 | [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) `^11.2.0` | Conditional API dependency for [SMTP](04-configuration.md#email-configuration), subject to [adoption checks](deferred-decisions.md#open-planning-questions). Use bundled declarations. |
 
+Keep [Nodemailer's own types](https://nodemailer.com/) without `@types/nodemailer`. Version `11.2.0`
+is MIT-0 licensed, requires Node.js 20 or later and has no runtime or peer dependencies.
+
 Use Node.js `crypto`, existing Zod, Drizzle and Postgres.js, PostgreSQL
 [authentication limits](08-security.md#otp-rate-limits), the existing general API limiter and
 [origin validation](08-security.md#csrf-protection).

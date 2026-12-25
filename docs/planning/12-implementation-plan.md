@@ -72,8 +72,8 @@ Verify [Fastify timeouts](04-configuration.md#fastify-timeouts) against idle soc
 valid requests. Check the response, cancellation of active queries and other downstream work, and
 the independent [PostgreSQL limits](04-configuration.md#postgresql-query-and-transaction-timeouts).
 
-- At M1.1, verify [database cancellation and recovery](09-testing.md#database-cancellation-tests)
-  against the handler deadline. Reassess the query timeout under
+- Repeat [database cancellation and recovery tests](09-testing.md#database-cancellation-tests)
+  against the cumulative handler deadline as each workflow ships. Reassess the query timeout under
   [DEF-032](deferred-decisions.md#deferred-decisions).
 - At M5, check long-lived MCP connections and streaming requirements.
 - During performance testing, check realistic concurrency and slow clients.
@@ -125,16 +125,19 @@ Apply the [M3 first-use criteria](01-product-vision.md#m3-first-usable-version) 
 Work through each row in order. Apply the acceptance focus above and the
 [detailed tests](09-testing.md#product-coverage) as each capability becomes available.
 
-At M1.1, enable the
-[Drizzle mutation safeguards](05-coding-conventions.md#drizzle-mutation-safeguards) and add
-[lint regression fixtures](09-testing.md#drizzle-mutation-tests) before implementing any
-authentication-related database mutations.
+Retain the [Drizzle mutation safeguards](05-coding-conventions.md#drizzle-mutation-safeguards) and
+[lint regression fixtures](09-testing.md#drizzle-mutation-tests). Protect the
+[nine-table schema](03-architecture.md#authentication-tables) with
+[permission and startup checks](04-configuration.md#permission-provisioning), migration regression
+tests and [interruption safeguards](03-architecture.md#interrupted-authentication).
 
-At M1.1 deliver the [nine-table schema](03-architecture.md#authentication-tables) with all database
-safeguards, including permissions, migration regression checks and cancellation tests. Use existing
-dependencies. Provision the [workspace atomically](03-architecture.md#public-registration) with
-registration. Record [security events](03-architecture.md#security-events) with each dependent
-operation as it ships.
+At M1.2, implement internal [OTP issuance and consumption](03-architecture.md#otp-coordination),
+registration eligibility and suppression, shared accounting, trusted IP handling and SMTP delivery
+with capacity limits. Test the [sign-in contracts](03-architecture.md#sign-in-contracts) in
+isolation. At M1.3, activate the routes with browser authentication, registration, sessions,
+recovery and email changes. Provision the
+[workspace atomically](03-architecture.md#public-registration) with registration. Record
+[security events](03-architecture.md#security-events) with each dependent operation as it ships.
 
 | Stage | Sequence                                                                                                                                                                                                                                                                                                                                                                                               | Completion check                                                                                                                                  |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
