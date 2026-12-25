@@ -2,14 +2,19 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { test } from "@playwright/test";
-import { buildApp } from "../../src/app.ts";
+import { buildApi, buildApp } from "../../src/app.ts";
 import { readEnv, testSettings } from "../../src/config/env.ts";
 import { createDatabase } from "../../src/db/client.ts";
-import { canonicalIp, signInRoutes } from "../../src/modules/auth/auth.routes.ts";
+import { requestBudget } from "../../src/db/request.ts";
+import { signInRoutes } from "../../src/modules/auth/auth.routes.ts";
 import { AuthUnavailable, createOtpService } from "../../src/modules/auth/auth.service.ts";
+import { canonicalIp } from "../../src/modules/auth/auth-http.ts";
 import { createDelivery, type Message } from "../../src/modules/auth/delivery.ts";
 import { accountKey } from "../../src/modules/auth/otp.ts";
-import { signInEvents } from "../../src/modules/auth/security-events.ts";
+import { createRegistrationService } from "../../src/modules/auth/registration.service.ts";
+import { authEvents } from "../../src/modules/auth/security-events.ts";
+import { createSessionService } from "../../src/modules/auth/session.service.ts";
+import { readSessionCookie } from "../../src/modules/auth/session-cookie.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
 
 const env = readEnv(testSettings());
@@ -31,7 +36,12 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => database.close());
 
-function isolated(production = false, trusted = true, operations = service) {
+function isolated(
+  production = false,
+  trusted = true,
+  operations = service,
+  sessionService = createSessionService(database.db),
+) {
   const app = buildApp(env);
   const sent: Message[] = [];
   const delivery = createDelivery(
@@ -41,13 +51,15 @@ function isolated(production = false, trusted = true, operations = service) {
     },
     () => {},
   );
-  const events = signInEvents(database.db, () => app.log.warn("Sign-in event unavailable"));
+  const events = authEvents(database.db, () => app.log.warn("Sign-in event unavailable"));
   app.register(signInRoutes, {
     delivery,
     env: production ? { APP_URL: env.APP_URL, NODE_ENV: "production" } : env,
     events,
     fromNext: () => trusted,
+    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET),
     service: operations,
+    sessions: sessionService,
   });
   const post = (
     url: string,
@@ -56,10 +68,77 @@ function isolated(production = false, trusted = true, operations = service) {
   ) => app.inject({ headers: { ...headers, ...override }, method: "POST", payload, url });
   return { app, post, sent };
 }
-test("ordinary builds omit all authentication routes", async () => {
-  const app = buildApp(env);
+test("interruption before cookie delivery discards only the committed session and never restores its predecessor", async () => {
+  const email = address();
+  const [user] = await pool<{ id: string }[]>`insert into users(email,email_verified,name)
+    values(${email},true,'User') returning id`;
+  assert(user);
+  const proof = { authVersion: 0n, email, kind: "sign-in" as const, userId: user.id };
+  const manager = createSessionService(database.db);
+  const create = () => manager.signIn(proof, {}, requestBudget(new AbortController().signal, 0));
+  const other = await create();
+  const old = await create();
+  assert(other && old);
+  let attempts = 0;
+  const { app, post } = isolated(
+    false,
+    true,
+    { ...service, consume: async () => proof },
+    {
+      ...manager,
+      async signIn(...args) {
+        const result = await manager.signIn(...args);
+        assert(result);
+        return {
+          ...result,
+          async discard() {
+            attempts++;
+            if (attempts === 2) throw new Error("Synthetic cleanup failure");
+            await result.discard();
+          },
+        };
+      },
+    },
+  );
+  app.addHook("preSerialization", async (_request, reply, payload) => {
+    if (reply.statusCode === 200) throw new Error("Synthetic serialization failure");
+    return payload;
+  });
+  const remaining = async () =>
+    (await pool`select id from sessions where user_id=${user.id}`).map((row) => row.id);
   try {
-    for (const url of [codes, sessions, "/api/v1/auth/register", "/api/v1/auth/password"]) {
+    const signIn = () => post(sessions, { code: "000000", email, intent: "sign-in" });
+    for (const result of [
+      await signIn(),
+      await post(
+        "/api/v1/auth/reauthentications",
+        { code: "000000", expectedSessionId: old.metadata.sessionId },
+        { cookie: `taskimum.session_token=${old.token}` },
+      ),
+    ]) {
+      assert.equal(result.statusCode, 500);
+      assert(!result.headers["set-cookie"]);
+    }
+    assert.deepEqual(await remaining(), [other.metadata.sessionId]);
+    const failed = await signIn();
+    assert.equal(failed.statusCode, 500);
+    assert(!failed.headers["set-cookie"]);
+    assert.equal(attempts, 2);
+    assert.equal((await remaining()).length, 2);
+  } finally {
+    await app.close();
+  }
+});
+test("the application exposes explicit intent and excludes password and owner recovery routes", async () => {
+  const app = buildApi(env, createDatabase(env));
+  try {
+    await app.ready();
+    for (const url of [codes, sessions]) assert(app.hasRoute({ method: "POST", url }));
+    for (const url of [
+      "/api/v1/auth/register",
+      "/api/v1/auth/owner-recovery",
+      "/api/v1/auth/password",
+    ]) {
       assert.equal((await app.inject({ method: "POST", url })).statusCode, 404);
     }
   } finally {
@@ -81,26 +160,36 @@ test("origin, media type, strict JSON and validation errors precede accounting",
           url: codes,
         }),
       ],
-      [403, await app.inject({ method: "POST", payload: { email }, url: codes })],
-      [403, await post(codes, { email }, { origin: "null" })],
-      [403, await post(codes, { email }, { origin: [env.APP_URL, env.APP_URL] })],
-      [403, await post(codes, { email }, { "sec-fetch-site": "same-site" })],
+      [
+        403,
+        await app.inject({ method: "POST", payload: { email, intent: "sign-in" }, url: codes }),
+      ],
+      [403, await post(codes, { email, intent: "sign-in" }, { origin: "null" })],
+      [
+        403,
+        await post(codes, { email, intent: "sign-in" }, { origin: [env.APP_URL, env.APP_URL] }),
+      ],
+      [403, await post(codes, { email, intent: "sign-in" }, { "sec-fetch-site": "same-site" })],
       [415, await post(codes, "{}", { "content-type": "text/plain" })],
       [415, await post(codes, "{}", { "content-type": "application/x-www-form-urlencoded" })],
       [400, await post(codes, "{")],
+      [400, await post(codes, { email })],
+      [400, await post(codes, { email, intent: "signup" })],
+      [400, await post(sessions, { code: "000000", email })],
       [400, await post(`${codes}?x=1`, { email })],
       [
         400,
         await post(codes, {
           email,
+          intent: "sign-in",
           name: "x",
           purpose: "registration",
           registrationMode: "open",
           userId: "x",
         }),
       ],
-      [400, await post(sessions, { code: 123456, email })],
-      [400, await post(sessions, { code: "123456", email, timeZone: 123 })],
+      [400, await post(sessions, { code: 123456, email, intent: "sign-in" })],
+      [400, await post(sessions, { code: "123456", email, intent: "sign-in", timeZone: 123 })],
       [413, await post(codes, { email: "x".repeat(1_048_576) })],
     ] as const) {
       assert.equal(response.statusCode, status, response.body.slice(0, 120));
@@ -137,14 +226,15 @@ test("trusted hops reject ambiguous IPs and direct access, local requests ignore
       ]) {
         const response = await post(
           codes,
-          { email },
+          { email, intent: "sign-in" },
           { [key]: ip, "x-forwarded-for": "192.0.2.19" },
         );
         assert.equal(response.statusCode, 503);
       }
-      assert.equal((await post(codes, { email })).statusCode, 503);
+      assert.equal((await post(codes, { email, intent: "sign-in" })).statusCode, 503);
       assert.equal(
-        (await post(codes, { email }, { [key]: "::ffff:192.0.2.25" })).statusCode,
+        (await post(codes, { email, intent: "sign-in" }, { [key]: "::ffff:192.0.2.25" }))
+          .statusCode,
         trusted ? 202 : 503,
       );
     } finally {
@@ -159,10 +249,10 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
   const { app, post, sent } = isolated();
   const email = address();
   try {
-    await pool`insert into users(email,name) values(${email},'Synthetic')`;
+    await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
     const response = await post(
       codes,
-      { email: `  ${email.toUpperCase()} ` },
+      { email: `  ${email.toUpperCase()} `, intent: "sign-in" },
       { "content-type": "application/json; charset=utf-8", "x-taskimum-client-ip": "192.0.2.1" },
     );
     assert.equal(response.statusCode, 202);
@@ -173,16 +263,21 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
     assert(message && message.email === email);
     const ids: string[] = [];
     for (let i = 0; i < 2; i++) {
-      const blocked = await post(codes, { email });
+      const blocked = await post(codes, { email, intent: "sign-in" });
       assert.equal(blocked.statusCode, 429);
       assert(Number(blocked.headers["retry-after"]) > 0);
       ids.push(blocked.json().requestId);
     }
     assert.equal(sent.length, 1);
-    const consumed = await post(sessions, { code: message.code, email, timeZone: "UTC" });
-    assert.equal(consumed.statusCode, 503);
-    assert(!consumed.headers["set-cookie"]);
-    const rejected = await post(sessions, { code: message.code, email });
+    const consumed = await post(sessions, {
+      code: message.code,
+      email,
+      intent: "sign-in",
+      timeZone: "UTC",
+    });
+    assert.equal(consumed.statusCode, 200);
+    assert(consumed.headers["set-cookie"]);
+    const rejected = await post(sessions, { code: message.code, email, intent: "sign-in" });
     assert.equal(rejected.statusCode, 400);
     assert.equal(rejected.json().code, "INVALID_VERIFICATION_CODE");
     assert.deepEqual(Object.keys(rejected.json()).sort(), [
@@ -222,18 +317,72 @@ test("mixed capacity is reserved before issuance including uncertain commits", a
       calls++;
       if (calls === 1) throw new AuthUnavailable(true);
       if (calls % 2) return;
-      return { code: "000001", email, validUntil: performance.now() + 300_000 };
+      return { code: "000001", email, kind: "sign-in", validUntil: performance.now() + 300_000 };
     },
   });
   try {
     const results = await Promise.all(
-      Array.from({ length: 7 }, () => post(codes, { email: address() })),
+      Array.from({ length: 7 }, () => post(codes, { email: address(), intent: "sign-in" })),
     );
     assert.deepEqual(results.map((r) => r.statusCode).sort(), [202, 202, 202, 202, 503, 503, 503]);
     assert.equal(calls, 5);
     await setImmediate();
     assert.equal(sent.length, 2);
     assert.equal(new Set(results.filter((r) => r.statusCode === 202).map((r) => r.body)).size, 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a session appearing during entry prevents switching before OTP consumption", async () => {
+  const { app, post, sent } = isolated(true);
+  const header = { "x-taskimum-client-ip": "192.0.2.188" };
+  const emails = [address(), address()];
+  try {
+    for (const email of emails) {
+      await pool`insert into users(email,name,email_verified) values(${email},'User',true)`;
+      assert.equal((await post(codes, { email, intent: "sign-in" }, header)).statusCode, 202);
+    }
+    await setImmediate();
+    const [first, second] = sent;
+    assert(first && second);
+    const submit = (message: Message, cookie?: string) =>
+      post(
+        sessions,
+        { code: message.code, email: message.email, intent: "sign-in" },
+        cookie ? { ...header, cookie } : header,
+      );
+    const signedIn = await submit(first);
+    assert.equal(signedIn.statusCode, 200);
+    const issued = signedIn.headers["set-cookie"];
+    assert(typeof issued === "string");
+    const cookie = issued.split(";")[0];
+    assert(cookie);
+    const stale = await submit(second, cookie);
+    assert.equal(stale.statusCode, 409);
+    assert(!stale.headers["set-cookie"]);
+    const blocked = await post(
+      codes,
+      { email: address(), intent: "register" },
+      { ...header, cookie },
+    );
+    assert.equal(blocked.statusCode, 409);
+    assert.equal((await submit(second)).statusCode, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+test("registration availability is a no-store boolean without account input", async () => {
+  const { app } = isolated();
+  const url = "/api/v1/auth/registration-availability";
+  try {
+    const response = await app.inject({ url });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers["cache-control"], "no-store");
+    assert.deepEqual(Object.keys(response.json()), ["registrationAvailable"]);
+    assert.equal(typeof response.json().registrationAvailable, "boolean");
+    assert.equal((await app.inject({ url: `${url}?email=ignored` })).statusCode, 400);
   } finally {
     await app.close();
   }
@@ -254,9 +403,11 @@ test("eligible and suppressed bursts share availability and public responses", a
   app.register(signInRoutes, {
     delivery,
     env: { APP_URL: env.APP_URL, NODE_ENV: "production" },
-    events: signInEvents(database.db, () => {}),
+    events: authEvents(database.db, () => {}),
     fromNext: () => true,
+    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET),
     service,
+    sessions: createSessionService(database.db),
   });
   const samples: Record<"eligible" | "suppressed", number[]> = { eligible: [], suppressed: [] };
   const [previous] =
@@ -268,12 +419,13 @@ test("eligible and suppressed bursts share availability and public responses", a
       for (let n = 0; n < 6; n++) {
         const email = address();
         const eligible = (burst + n) % 2 === 0;
-        if (eligible) await pool`insert into users(email,name) values(${email},'Synthetic')`;
+        if (eligible)
+          await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
         const start = performance.now();
         const result = await app.inject({
           headers: { ...headers, "x-taskimum-client-ip": `192.0.2.${100 + burst}` },
           method: "POST",
-          payload: { email },
+          payload: { email, intent: "sign-in" },
           url: codes,
         });
         const elapsed = performance.now() - start;
@@ -306,6 +458,73 @@ test("eligible and suppressed bursts share availability and public responses", a
   } finally {
     if (previous)
       await pool`update application_settings set registration_mode=${previous.mode} where id=1`;
+    await app.close();
+  }
+});
+
+// cspell:words reauthentications
+test("reauthentication checks session continuity before accounting and replaces only the initiating session", async () => {
+  const { app, post, sent } = isolated(true);
+  const email = address();
+  const budget = () => requestBudget(new AbortController().signal, 0);
+  const service = createSessionService(database.db);
+  const [user] = await pool<
+    { id: string }[]
+  >`insert into users(email,email_verified,name) values(${email},true,'User') returning id`;
+  assert(user);
+  const identity = { authVersion: 0n, email, kind: "sign-in" as const, userId: user.id };
+  const first = await service.signIn(identity, {}, budget());
+  const second = await service.signIn(identity, {}, budget());
+  assert(first && second);
+  const snapshot = async () =>
+    pool`select last_login_at::text,updated_at::text from users where id=${user.id}`;
+  const before = await snapshot();
+  const token = readSessionCookie(env.APP_URL, `taskimum.session_token=${first.token}`);
+  assert(token);
+  const header = {
+    cookie: `taskimum.session_token=${first.token}`,
+    "x-taskimum-client-ip": "192.0.2.191",
+  };
+  const request = "/api/v1/auth/reauthentication-codes";
+  const confirm = "/api/v1/auth/reauthentications";
+  const expected = { expectedSessionId: first.metadata.sessionId };
+  const stale = { expectedSessionId: second.metadata.sessionId };
+  try {
+    const bad = await post(request, stale, header);
+    assert.equal(bad.statusCode, 409);
+    assert.equal(bad.json().code, "SESSION_CHANGED");
+    assert.equal((await post(request, { ...expected, email }, header)).statusCode, 400);
+    const issued = await post(request, expected, header);
+    assert.equal(issued.statusCode, 202);
+    await setImmediate();
+    const message = sent[0];
+    assert(message?.kind === "sign-in" && message.email === email);
+    assert.equal((await post(confirm, { ...stale, code: message.code }, header)).statusCode, 409);
+    const wrong = message.code === "000000" ? "000001" : "000000";
+    assert.equal((await post(confirm, { ...expected, code: wrong }, header)).statusCode, 400);
+    assert(await service.current(token.digest, budget()));
+    const result = await post(confirm, { ...expected, code: message.code }, header);
+    assert.equal(result.statusCode, 200);
+    const cookie = result.headers["set-cookie"];
+    assert(
+      typeof cookie === "string" &&
+        !cookie.includes(first.token) &&
+        !result.body.includes(first.token),
+    );
+    const next = readSessionCookie(env.APP_URL, cookie.split(";")[0]);
+    assert(next && next.value !== first.token);
+    assert(!(await service.current(token.digest, budget())));
+    const current = await service.current(next.digest, budget());
+    assert(
+      current &&
+        current.sessionId !== expected.expectedSessionId &&
+        current.sessionId === result.json().sessionId,
+    );
+    assert.equal((await post(request, stale, header)).statusCode, 401);
+    assert.deepEqual(await snapshot(), before);
+    const rows = await pool`select id from sessions where user_id=${user.id}`;
+    assert(rows.length === 2 && rows.some((row) => row.id === second.metadata.sessionId));
+  } finally {
     await app.close();
   }
 });

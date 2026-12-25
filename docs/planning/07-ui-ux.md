@@ -122,6 +122,9 @@ confirmed.”
 
 ### Authentication entry
 
+Use the centered [Login Card] for email and OTP entry. Add [Form Wizard] progress for recovery and
+onboarding. Show only the current step's inputs. Keep completed credentials out of summaries.
+
 Default `/sign-in` to existing-account **Sign in**. Offer **Send sign-in code** and **Recover your
 account**. Only explicit selection of **Create an account** enters registration on the same page.
 Explain personal workspace creation. Offer **Send verification code** and a return to sign-in. Use

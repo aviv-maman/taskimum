@@ -5,6 +5,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
+    "admin:recover": "pnpm --filter @taskimum/api admin:recover",
     "api:spec": "pnpm --filter @taskimum/api api:spec",
     "api:types": "pnpm --filter @taskimum/web api:types",
     "auth:init": "pnpm --filter @taskimum/api auth:init",
@@ -27,7 +28,6 @@
     "hooks:install": "node scripts/install-hooks.mts",
     "lint": "biome check .",
     "quality": "pnpm lint && markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/*.md\" && cspell --no-progress && pnpm env:check",
-    "test": "playwright test && pnpm test:e2e",
     "test:api": "playwright test --project=api",
     "test:e2e": "playwright test --config=playwright.e2e.config.ts",
     "test:unit": "playwright test --project=unit",

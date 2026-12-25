@@ -12,15 +12,28 @@ const apiPort = port(process.env.E2E_API_PORT, 8100);
 if (webPort === apiPort) throw new Error("E2E ports must be different");
 const baseURL = `http://test.taskimum.localhost:${webPort}`;
 const apiURL = `http://127.0.0.1:${apiPort}`;
+const sharedInboxTests = [
+  "**/owner.spec.ts",
+  "**/email.spec.ts",
+  "**/recovery.spec.ts",
+  "**/renewal.spec.ts",
+  "**/sign-out.spec.ts",
+  "**/entry.spec.ts",
+];
 const server = { reuseExistingServer: false, timeout: 120_000 };
 
 export default defineConfig({
   ...sharedConfig("e2e"),
+  globalSetup: "./apps/api/tests/integration/mailpit.ts",
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "firefox", use: { browserName: "firefox" } },
-    { name: "webkit", use: { browserName: "webkit" } },
-    { name: "mobile-chrome", use: { ...devices["Pixel 7"], browserName: "chromium" } },
+    { name: "firefox", testIgnore: sharedInboxTests, use: { browserName: "firefox" } },
+    { name: "webkit", testIgnore: sharedInboxTests, use: { browserName: "webkit" } },
+    {
+      name: "mobile-chrome",
+      testIgnore: sharedInboxTests,
+      use: { ...devices["Pixel 7"], browserName: "chromium" },
+    },
   ],
   retries: ci ? 1 : 0,
   testDir: "./apps/web/tests/e2e",
@@ -45,7 +58,7 @@ export default defineConfig({
   webServer: [
     {
       ...server,
-      command: "node src/server.ts",
+      command: "node tests/integration/prepare-browser.ts && node src/server.ts",
       cwd: "./apps/api",
       env: { APP_URL: baseURL, NODE_ENV: "test", PORT: String(apiPort) },
       url: `${apiURL}/health/ready`,
@@ -58,6 +71,8 @@ export default defineConfig({
         API_BASE_URL: apiURL,
         APP_URL: baseURL,
         DATABASE_URL: "",
+        INITIAL_OWNER_EMAIL: "",
+        INITIAL_REGISTRATION_MODE: "",
         MIGRATION_DATABASE_URL: "",
         NODE_ENV: "test",
         OTP_HMAC_SECRET: "",

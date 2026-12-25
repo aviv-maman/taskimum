@@ -94,6 +94,9 @@ const environment = z
       .string()
       .refine((value) => isIP(value) !== 0, "expected an IP address")
       .default("127.0.0.1"),
+    // Owner validation depends on the stored owner, checked under the setup lock.
+    INITIAL_OWNER_EMAIL: z.string().optional(),
+    INITIAL_REGISTRATION_MODE: z.enum(["open", "disabled"]).optional(),
     LOG_LEVEL: logLevel.optional(),
     NODE_ENV: mode.default("development"),
     PORT: port.default(8000),
@@ -124,6 +127,8 @@ const expectations: Record<keyof typeof environment.shape, string> = {
   EMAIL_FROM: "single sender mailbox",
   GIT_COMMIT_SHA: "40 hexadecimal digits",
   HOST: "IP address",
+  INITIAL_OWNER_EMAIL: "initial owner mailbox",
+  INITIAL_REGISTRATION_MODE: "open or disabled",
   LOG_LEVEL: logLevel.options.join(", "),
   NODE_ENV: "development, test or production",
   OTP_HMAC_SECRET: "canonical Base64 of 32 bytes",
@@ -229,6 +234,8 @@ export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
   return {
     ...settings,
     connection: parseConnection(env, DATABASE_URL, "app"),
+    INITIAL_REGISTRATION_MODE:
+      env.INITIAL_REGISTRATION_MODE ?? (env.NODE_ENV === "production" ? "disabled" : "open"),
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : "info"),
     smtp: emailSettings(env),
   };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 // cspell:words EMAXRECIPIENTS addext keyout
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -8,33 +8,25 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
 import { test } from "@playwright/test";
 import { z } from "zod";
 import { buildApp } from "../../src/app.ts";
 import { readEnv, testSettings } from "../../src/config/env.ts";
 import { createDatabase } from "../../src/db/client.ts";
-import { registerSignIn } from "../../src/modules/auth/index.ts";
+import { registerAuthentication } from "../../src/modules/auth/index.ts";
 import { smtpSender, transport } from "../../src/modules/auth/smtp.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
+import { list, startMailpit } from "./mailpit.ts";
 
 const env = readEnv(testSettings());
 const config = env.smtp;
 const message = {
   code: "004209",
   email: "test@example.invalid",
+  kind: "sign-in" as const,
   validUntil: performance.now() + 300_000,
 };
 const signal = new AbortController().signal;
-const inbox = "http://127.0.0.1:8026/api/v1/messages";
-const messages = z.object({
-  messages: z.array(z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })) })),
-});
-async function list() {
-  return messages.parse(await (await fetch(inbox, { signal: AbortSignal.timeout(1000) })).json())
-    .messages;
-}
-
 async function deliveredCode() {
   const database = createDatabase({ ...env, DATABASE_POOL_MAX: 1 });
   const pool = database.db.$client;
@@ -43,14 +35,14 @@ async function deliveredCode() {
     await database.initialize();
     if (!(await hasDisposableDatabase(pool))) return;
     const email = `${randomUUID()}@example.invalid`;
-    await pool`insert into users(email,name) values(${email},'Synthetic')`;
-    registerSignIn(app, database.db, env, () => false);
+    await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
+    registerAuthentication(app, database.db, env, () => false);
     const headers = { origin: env.APP_URL };
     const start = performance.now();
     const issued = await app.inject({
       headers,
       method: "POST",
-      payload: { email },
+      payload: { email, intent: "sign-in" },
       url: "/api/v1/auth/sign-in-codes",
     });
     assert.equal(issued.statusCode, 202);
@@ -67,15 +59,17 @@ async function deliveredCode() {
     const body = await (await fetch(`http://127.0.0.1:8026/api/v1/message/${entry.ID}`)).json();
     const code = /\b[0-9]{6}\b/.exec(z.object({ Text: z.string() }).parse(body).Text)?.[0];
     assert(code);
-    for (const status of [503, 400]) {
+    for (const status of [200, 400]) {
       const response: typeof issued = await app.inject({
         headers,
         method: "POST",
-        payload: { code, email },
+        payload: { code, email, intent: "sign-in" },
         url: "/api/v1/auth/sessions",
       });
       assert.equal(response.statusCode, status);
-      assert(!response.body.includes(email) && !response.headers["set-cookie"]);
+      assert.equal(Boolean(response.headers["set-cookie"]), status === 200);
+      assert(!response.body.includes(code));
+      if (status !== 200) assert(!response.body.includes(email));
     }
     process.stdout.write(
       `Isolated HTTP acceptance ${accepted.toFixed(1)} ms, observed inbox ${observed.toFixed(1)} ms.\n`,
@@ -86,39 +80,11 @@ async function deliveredCode() {
   }
 }
 async function withMailpit(args: string[], check: () => Promise<void>) {
-  const exe =
-    process.env.MAILPIT_BIN ??
-    fileURLToPath(new URL("../../.tmp-review/mailpit-1.35.1/mailpit.exe", import.meta.url));
-  const child = spawn(exe, ["--listen", "127.0.0.1:8026", "--smtp", "127.0.0.1:1026", ...args], {
-    env: {
-      ...(process.platform === "win32"
-        ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP }
-        : {}),
-      MP_DISABLE_VERSION_CHECK: "true",
-    },
-    stdio: "ignore",
-    windowsHide: true,
-  });
-  const exited = new Promise<void>((resolve) => {
-    child.on("exit", () => resolve());
-    child.on("error", () => resolve());
-  });
+  const close = await startMailpit(args);
   try {
-    for (let i = 0; i < 50; i++) {
-      if (child.exitCode !== null || !child.pid) assert.fail("Could not start private Mailpit");
-      try {
-        await list();
-        break;
-      } catch {
-        await delay(100);
-      }
-    }
-    await delay(100);
-    assert(child.pid && child.exitCode === null && (await list()).length === 0);
     await check();
   } finally {
-    child.kill();
-    await exited;
+    await close();
   }
 }
 

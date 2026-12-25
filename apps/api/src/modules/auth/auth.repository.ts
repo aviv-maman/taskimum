@@ -2,7 +2,7 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { type requestBudget, statementFailure } from "../../db/request.ts";
 import { applicationSettings } from "../../db/schema/application-settings.ts";
 import { users, verifications } from "../../db/schema/auth.ts";
-import type { StoredProof } from "./otp.ts";
+import type { accountKey, StoredProof } from "./otp.ts";
 
 export type Budget = ReturnType<typeof requestBudget>;
 // cspell:words savepoint
@@ -110,7 +110,7 @@ export function repository(tx: Transaction, budget: Budget) {
         where ${proof !== undefined}::boolean returning id`);
       if (rows.length !== (proof ? 1 : 0)) throw new Error("Unexpected verification count");
     },
-    async lock(scope: "email" | "ip", key: Buffer) {
+    async lock(scope: Parameters<typeof accountKey>[1], key: Buffer) {
       await before();
       return one(
         await tx.execute<{
@@ -158,7 +158,7 @@ export function repository(tx: Transaction, budget: Budget) {
           .returning({ id: verifications.id }),
       );
     },
-    async window(addressId: string, ipId?: string) {
+    async window(addressId: string, ipId?: string, failurePeer?: string) {
       // Issuance checks IP and email limits. Consumption checks only failed attempts by email.
       const issuing = ipId !== undefined;
       const history = issuing ? sql`request_times` : sql`failure_times`;
@@ -167,11 +167,11 @@ export function repository(tx: Transaction, budget: Budget) {
         await tx.execute<{ stamp: string; wait: number; id: string }>(sql`
           with sample as materialized (select clock_timestamp() as t),
           histories as (
-            select scope, t, case when scope='ip' then 20 else ${issuing ? 5 : 10}::int end as maximum,
+            select scope, t, case when scope in ('ip','recovery_ip') then 20 when scope='recovery_email' then 10 else ${issuing ? 5 : 10}::int end as maximum,
               array(select x from unnest(${history}) x
                     where x > t - interval '15 minutes' order by x) as times
             from otp_limits cross join sample
-            where id in (${addressId}::uuid, ${ipId ?? null}::uuid)
+            where id in (${addressId}::uuid, ${ipId ?? failurePeer ?? null}::uuid)
           )
           select t::text as stamp, uuidv7() as id,
             ceil(extract(epoch from greatest(interval '0',

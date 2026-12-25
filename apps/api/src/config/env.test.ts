@@ -35,19 +35,39 @@ test("test settings select a loopback database and a limited application role", 
   expect(env.LOG_LEVEL).toBe("silent");
 });
 
+const production = {
+  ...settings,
+  APP_URL: "https://example.org",
+  DATABASE_URL: "postgresql://taskimum_app:placeholder@127.0.0.1/taskimum",
+  EMAIL_FROM: "Taskimum <noreply@example.org>",
+  NODE_ENV: "production",
+  SMTP_HOST: "smtp.example.org",
+  SMTP_PASSWORD: "placeholder",
+  SMTP_USER: "fixture",
+};
+
+test("initial registration accepts only supported modes and owner validation waits for setup", () => {
+  expect(readEnv(settings).INITIAL_REGISTRATION_MODE).toBe("open");
+  expect(readEnv(production).INITIAL_REGISTRATION_MODE).toBe("disabled");
+  expect(readEnv(production).INITIAL_OWNER_EMAIL).toBeUndefined();
+  expect(readEnv({ ...settings, INITIAL_OWNER_EMAIL: "invalid" }).INITIAL_OWNER_EMAIL).toBe(
+    "invalid",
+  );
+  for (const mode of ["open", "disabled"]) {
+    expect(
+      readEnv({ ...production, INITIAL_REGISTRATION_MODE: mode }).INITIAL_REGISTRATION_MODE,
+    ).toBe(mode);
+  }
+  for (const mode of ["invitation-only", "true", "OPEN", " open "]) {
+    expect(() => readEnv({ ...settings, INITIAL_REGISTRATION_MODE: mode })).toThrow(
+      /INITIAL_REGISTRATION_MODE \(expected open or disabled\)/,
+    );
+  }
+});
+
 test("SMTP configuration isolates tests and requires verified production TLS", () => {
   const local = readEnv(settings).smtp;
   expect(local).toMatchObject({ host: "127.0.0.1", port: 1026, requireTLS: false, secure: false });
-  const production = {
-    ...settings,
-    APP_URL: "https://example.org",
-    DATABASE_URL: "postgresql://taskimum_app:placeholder@127.0.0.1/taskimum",
-    EMAIL_FROM: "Taskimum <noreply@example.org>",
-    NODE_ENV: "production",
-    SMTP_HOST: "smtp.example.org",
-    SMTP_PASSWORD: "placeholder",
-    SMTP_USER: "fixture",
-  };
   expect(readEnv(production).smtp).toMatchObject({ port: 587, requireTLS: true, secure: false });
   for (const config of [
     { SMTP_PORT: "465", SMTP_SECURE: "false" },

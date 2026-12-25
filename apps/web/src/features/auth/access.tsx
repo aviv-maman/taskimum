@@ -1,0 +1,28 @@
+import "server-only";
+import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { currentSession } from "@/lib/api/client";
+import { Boundary, Unavailable } from "./browser";
+import { withDestination } from "./destination";
+
+export async function Protected({
+  children,
+  path,
+}: {
+  children: ReactNode;
+  path: "/" | "/onboarding" | "/settings/profile" | "/settings/security";
+}) {
+  const session = await currentSession();
+  if (!session.ok) {
+    if (session.status === 401) redirect(withDestination("/sign-in", path));
+    return <Unavailable />;
+  }
+  if (path !== "/onboarding" && !session.data.user.onboardingComplete)
+    redirect(withDestination("/onboarding", path));
+  if (path === "/onboarding" && session.data.user.onboardingComplete) redirect("/");
+  return (
+    <Boundary key={session.data.user.id} serverTime={Date.now()} session={session.data}>
+      {children}
+    </Boundary>
+  );
+}

@@ -60,6 +60,32 @@ Define the [Playwright projects](https://playwright.dev/docs/test-projects) in t
 
 Follow the [CI change rules](10-development-workflow.md#main-ci-jobs) for each project.
 
+### Local test runs
+
+Run the three suites separately from the repository root. Only the API and browser suites need
+PostgreSQL. Before each of those runs, provision a fresh disposable PostgreSQL 19 instance in an
+isolated checkout. Keep temporary checkouts outside `apps/` so Playwright does not discover a second
+copy of the unit tests.
+
+- Point `apps/api/.env.test` and `apps/api/.env.test.migration` at that instance using the
+  [separate test roles](04-configuration.md#test-database-configuration) and synthetic credentials.
+- Create the `public.migration_probe` fixture from the [CI setup](../../scripts/ci-database.sh).
+  Never add the marker to an existing database or clear its contents to pass setup.
+- Apply the [test migrations and grants](../development/postgresql.md#local-files-and-commands),
+  then run `pnpm auth:init:test` with that instance's synthetic keys.
+
+Run the suites one at a time because the API and browser tests share the same
+[Mailpit ports](10-development-workflow.md#local-environment). Check that no tests were skipped.
+
+1. Run `pnpm test:unit` without a database or servers.
+2. Run `pnpm test:api` on the first instance. The integration tests create users and application
+   settings.
+3. Run `pnpm test:e2e` on a **different fresh instance**.
+   [Browser setup](../../apps/api/tests/integration/prepare-browser.ts) requires empty `users` and
+   `application_settings` tables. It creates the synthetic owner before Fastify starts. Set
+   `INITIAL_OWNER_EMAIL=owner@example.test` and `INITIAL_REGISTRATION_MODE=open` in
+   `apps/api/.env.test`.
+
 ### Browser support
 
 Target [Astryx Tier 1](https://astryx.atmeta.com/docs/browser-support) for full support. Treat older
@@ -111,8 +137,8 @@ Share a top-level server pair across all projects in `playwright.e2e.config.ts`.
 [Project-level servers](https://playwright.dev/docs/api/class-testproject#test-project-web-server)
 compete for the same ports when multiple projects run. In UI mode and VS Code, select only the
 configuration needed for the run. VS Code can keep the browser test servers running between runs.
-Use **Run global teardown** in the Playwright sidebar to free the ports before running `pnpm test`
-or `pnpm test:e2e`.
+Use **Run global teardown** in the Playwright sidebar to free the ports before another
+[local test run](#local-test-runs).
 
 Use Playwright’s [`webServer`](https://playwright.dev/docs/test-webserver) to start and stop both
 application servers automatically for browser tests only. Use `reuseExistingServer: false` for both
@@ -172,6 +198,11 @@ Prevent sensitive capture by automatic accessibility snapshots and `error-contex
 Sanitize assertions, reporter output and logs. Keep reports and any uploaded artifacts free of
 credentials. Preserve the defaults below for unaffected suites.
 
+Use [`authTest`](../../apps/web/tests/e2e/auth-test.ts) for these browser tests. Enter secrets with
+`fillPrivate` and compare them inside `checkPrivate` using boolean results. Playwright records
+ordinary fill and keyboard arguments in HTML step titles. Keep secrets out of locators, assertions,
+test names, source excerpts and attachments. Recheck snapshot suppression on Playwright upgrades.
+
 Before accepting this exception, deliberately fail an isolated synthetic test with recognizable
 dummy credentials. Verify the intended failure occurred. Inspect console and CI output, reports,
 attachments and artifact contents for those values, including on retry. Check that sensitive
@@ -186,7 +217,7 @@ snapshots were never captured and that unaffected tests retain normal diagnostic
 
 Playwright
 [cleans its output directory](https://playwright.dev/docs/api/class-testconfig#test-config-output-dir)
-on each invocation. Keep both stages of `pnpm test` separate under the ignored roots.
+on each invocation. Keep the browser outputs separate from the unit and API outputs.
 
 | Configuration              | `outputDir`              | CI HTML `outputFolder`        |
 | -------------------------- | ------------------------ | ----------------------------- |

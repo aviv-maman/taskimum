@@ -21,10 +21,10 @@ Use [Mailpit 1.35.1](https://github.com/axllent/mailpit/releases/tag/v1.35.1) wi
 [local and CI settings](04-configuration.md#local-defaults). Verify the release archive's SHA-256
 before extraction. Pin the version and checksum in CI. Reassess both on upgrades.
 
-Set `MAILPIT_BIN` to the verified executable for integration tests. On Windows the default is
-`apps/api/.tmp-review/mailpit-1.35.1/mailpit.exe`. Leave the test ports free. The SMTP test starts a
-private instance and stops it after checking the synthetic inbox. The TLS test uses OpenSSL from Git
-for Windows or the Linux runner to generate a temporary certificate.
+Set `MAILPIT_BIN` to the verified executable for API and browser tests. On Windows the default is
+`apps/api/.tmp-review/mailpit-1.35.1/mailpit.exe`. Leave the test ports free. Each suite starts and
+stops its own private instance. The TLS test uses OpenSSL from Git for Windows or the Linux runner
+to generate a temporary certificate.
 
 | Archive                      | SHA-256                                                            |
 | ---------------------------- | ------------------------------------------------------------------ |
@@ -56,10 +56,9 @@ Introduce each script only at the milestone that needs it.
 | `pnpm format`              | Format files with Biome                                                                                                    |
 | `pnpm typecheck`           | Check root tooling, web and API separately using their [TypeScript configs](04-configuration.md#configuration-layout)      |
 | `pnpm env:check`           | Run read-only [environment checks](#environment-checks)                                                                    |
-| `pnpm test`                | Run all tests                                                                                                              |
 | `pnpm test:unit`           | Run only the [Playwright `unit` project](09-testing.md#playwright-projects), without a database or application servers     |
-| `pnpm test:api`            | Run backend tests                                                                                                          |
-| `pnpm test:e2e`            | Run browser E2E tests                                                                                                      |
+| `pnpm test:api`            | Run API integration tests on a [disposable database](09-testing.md#local-test-runs)                                        |
+| `pnpm test:e2e`            | Run browser tests on a [separate fresh database](09-testing.md#local-test-runs)                                            |
 | `pnpm db:migrate`          | Run database migrations with [isolated credentials](04-configuration.md#migration-credentials)                             |
 | `pnpm db:migrate:test`     | Migrate only the test database with [test migration credentials](04-configuration.md#test-database-configuration)          |
 | `pnpm db:permissions`      | [Prepare defaults or apply grants](04-configuration.md#permission-provisioning) with the migration role                    |

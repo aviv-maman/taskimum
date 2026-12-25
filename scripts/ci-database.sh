@@ -36,10 +36,15 @@ done
 container=$(POSTGRES_PASSWORD="$admin" docker run --detach --rm --env POSTGRES_PASSWORD \
   --publish 127.0.0.1::5432 \
   "$image")
+inbox=
 cleanup() {
   if [[ -n ${web_pid:-} ]]; then kill "$web_pid" || true; fi
   if [[ -n ${api_pid:-} ]]; then kill "$api_pid" || true; fi
   docker rm -f "$container" >/dev/null
+  if [[ -n $inbox ]]; then
+    rm -f -- "$inbox/archive" "$inbox/mailpit"
+    rmdir -- "$inbox"
+  fi
 }
 trap cleanup EXIT
 port=$(docker port "$container" 5432/tcp)
@@ -86,20 +91,21 @@ echo "::add-mask::$OTP_RATE_LIMIT_SECRET"
 export OTP_HMAC_SECRET OTP_RATE_LIMIT_SECRET
 database_command pnpm auth:init:test
 database_url="postgresql://taskimum_test_app:$app@$target"
+if [[ $mode == integration || $mode == e2e ]]; then
+  inbox=$(mktemp -d)
+  case $(uname -m) in
+    x86_64) arch=amd64; checksum=f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20 ;;
+    aarch64) arch=arm64; checksum=50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874 ;;
+    *) exit 1 ;;
+  esac
+  curl --fail --silent --show-error --location --proto '=https' \
+    "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-$arch.tar.gz" -o "$inbox/archive"
+  printf '%s  %s\n' "$checksum" "$inbox/archive" | sha256sum --check
+  tar -xzf "$inbox/archive" -C "$inbox" mailpit
+  export MAILPIT_BIN="$inbox/mailpit"
+fi
 case $mode in
   integration)
-    # Only the integration job sends synthetic messages. Check the pinned archive before extraction.
-    inbox=$(mktemp -d)
-    case $(uname -m) in
-      x86_64) arch=amd64; checksum=f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20 ;;
-      aarch64) arch=arm64; checksum=50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874 ;;
-      *) exit 1 ;;
-    esac
-    curl --fail --silent --show-error --location --proto '=https' \
-      "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-$arch.tar.gz" -o "$inbox/archive"
-    printf '%s  %s\n' "$checksum" "$inbox/archive" | sha256sum --check
-    tar -xzf "$inbox/archive" -C "$inbox" mailpit
-    export MAILPIT_BIN="$inbox/mailpit"
     APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test node apps/api/tests/integration/check-cancellation.ts
     APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test pnpm test:api
     # Run last. Synthetic migrations live only until the disposable container exits.
@@ -107,10 +113,13 @@ case $mode in
     ;;
   e2e)
     pnpm --filter @taskimum/api exec tsc --incremental false
-    DATABASE_URL=$database_url pnpm test:e2e --project=chromium
+    INITIAL_OWNER_EMAIL=owner@example.test INITIAL_REGISTRATION_MODE=open \
+      DATABASE_URL=$database_url pnpm test:e2e --project=chromium
     ;;
   startup)
-    APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test PORT=8100 node apps/api/src/server.ts &
+    APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test node apps/api/tests/integration/check-owner.ts
+    INITIAL_OWNER_EMAIL=owner@example.test INITIAL_REGISTRATION_MODE=disabled \
+      APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test PORT=8100 node apps/api/src/server.ts &
     api_pid=$!
     curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8100/health/ready
     (

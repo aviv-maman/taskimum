@@ -1,12 +1,12 @@
-import { buildApp, buildInfo } from "./app.ts";
+import { buildApi, buildInfo } from "./app.ts";
 import { EnvironmentError, readEnv } from "./config/env.ts";
 import { createDatabase } from "./db/client.ts";
+import { initializeOwner } from "./modules/auth/index.ts";
 
 async function start() {
   const env = readEnv();
   const database = createDatabase(env);
-  const app = buildApp(env, database.check);
-  app.addHook("onClose", database.close);
+  const app = buildApi(env, database);
   let closing = false;
   async function shutdown() {
     if (closing) return;
@@ -23,6 +23,10 @@ async function start() {
   process.on("SIGTERM", shutdown);
   try {
     await database.initialize();
+    if (closing) return;
+    if (env.NODE_ENV !== "test") {
+      await initializeOwner(database.db, env, () => app.log.warn("Initial owner setting ignored"));
+    }
     if (closing) return;
     await app.listen({ host: env.HOST, listenTextResolver: () => "API listening", port: env.PORT });
     app.log.info(buildInfo(env), "API started");

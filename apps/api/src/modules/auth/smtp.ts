@@ -5,14 +5,28 @@ import type { EmailSettings } from "../../config/env.ts";
 import { emailAddress, otp } from "./auth.schemas.ts";
 import type { Outcome } from "./delivery.ts";
 
-const messageSchema = z.strictObject({
-  code: otp,
+const recipient = z.strictObject({
   email: z.string().refine((value) => {
     const result = emailAddress.safeParse(value);
     return result.success && result.data === value;
   }),
   validUntil: z.number(),
 });
+
+const messageSchema = z.union([
+  recipient.extend({
+    code: otp,
+    kind: z.enum([
+      "sign-in",
+      "registration",
+      "owner-recovery",
+      "account-recovery",
+      "email-change-current",
+      "email-change-new",
+    ]),
+  }),
+  recipient.extend({ kind: z.enum(["codes-replaced", "email-changed"]) }),
+]);
 
 export function transport({ from, ...settings }: EmailSettings) {
   return nodemailer.createTransport({
@@ -78,6 +92,16 @@ function failure(error: unknown): Outcome {
   return "unconfirmed";
 }
 
+const subjects = {
+  "account-recovery": "Your Taskimum account recovery code",
+  "codes-replaced": "Your Taskimum recovery codes changed",
+  "email-change-current": "Confirm your Taskimum email change",
+  "email-change-new": "Verify your new Taskimum address",
+  "email-changed": "Your Taskimum email address changed",
+  "owner-recovery": "Your Taskimum owner recovery code",
+  registration: "Your Taskimum registration code",
+  "sign-in": "Your Taskimum sign-in code",
+};
 export function smtpSender(settings: EmailSettings) {
   const client = transport(settings);
   const { from } = settings;
@@ -85,14 +109,19 @@ export function smtpSender(settings: EmailSettings) {
     const parsed = messageSchema.safeParse(message);
     if (!parsed.success || signal.aborted || performance.now() >= parsed.data.validUntil)
       return "not_attempted";
-    const { email, code } = parsed.data;
+    const { email, kind } = parsed.data;
+    const subject = subjects[kind];
     try {
       const result = await client.sendMail({
         envelope: { from: from.address, to: [email] },
         from,
         signal,
-        subject: "Your Taskimum sign-in code",
-        text: `Your Taskimum sign-in code is ${code}. It expires five minutes after you request it. If you did not request it, ignore this email.`,
+        subject,
+        text: !("code" in parsed.data)
+          ? kind === "codes-replaced"
+            ? "Your previous Taskimum recovery codes no longer work. If you did not request this change, secure your email account and sign out of all Taskimum sessions."
+            : "The email address for your Taskimum account was changed and all sessions ended. If you did not request this, secure your email account immediately."
+          : `${subject} is ${parsed.data.code}. It expires within five minutes. If you did not request it, ignore this email.`,
         to: { address: email, name: "" },
       });
       return result.accepted.length === 1 &&

@@ -57,6 +57,7 @@ export function requestBudget(signal: AbortSignal, elapsedTime: number) {
     pool: Sql,
     originalPid: number,
     lookup: Fragment,
+    mode: "exists" | "nullable-boolean" = "exists",
   ): Promise<boolean | undefined> {
     const available = remaining() - pool.options.cancel_timeout * 1000;
     if (
@@ -72,8 +73,9 @@ export function requestBudget(signal: AbortSignal, elapsedTime: number) {
     try {
       using connection = await pool.reserve().signal(stop);
       stop.throwIfAborted();
+      const result = mode === "exists" ? pool`exists (${lookup})` : pool`(${lookup})`;
       const [row] = await connection`select case when not pg_is_in_recovery()
-        and pg_backend_pid() <> ${originalPid} then exists (${lookup}) end as present`.signal(stop);
+        and pg_backend_pid() <> ${originalPid} then ${result} end as present`.signal(stop);
       stop.throwIfAborted();
       check();
       return typeof row?.present === "boolean" ? row.present : undefined;

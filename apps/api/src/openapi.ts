@@ -3,10 +3,20 @@ import { STATUS_CODES } from "node:http";
 import swagger from "@fastify/swagger";
 import { jsonSchemaTransform, jsonSchemaTransformObject } from "@fastify/type-provider-zod";
 import manifest from "../../../package.json" with { type: "json" };
-import { buildApp } from "./app.ts";
+import { buildApi } from "./app.ts";
+import { readEnv } from "./config/env.ts";
+import { createDatabase } from "./db/client.ts";
 
+// The schema is generated offline. Neither initialize the pool nor read local secrets.
+const env = readEnv({
+  APP_URL: "http://test.taskimum.localhost:3100",
+  DATABASE_URL: "postgresql://taskimum_test_app:synthetic@127.0.0.1:1/taskimum_test",
+  NODE_ENV: "test",
+  OTP_HMAC_SECRET: Buffer.alloc(32, 1).toString("base64"),
+  OTP_RATE_LIMIT_SECRET: Buffer.alloc(32, 2).toString("base64"),
+});
 // Register Swagger only during offline generation, before Fastify discovers routes.
-const app = buildApp({ LOG_LEVEL: "silent" }, undefined, (server) => {
+const app = buildApi(env, createDatabase(env), (server) => {
   server.register(swagger, {
     openapi: {
       info: { title: "Taskimum internal API", version: manifest.version },
