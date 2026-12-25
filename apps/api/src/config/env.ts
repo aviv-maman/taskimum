@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { parseEnv } from "node:util";
@@ -10,10 +11,68 @@ const database = {
   DATABASE_SSL_CA_FILE: z.string().optional(),
 };
 const databaseUrl = z.string().min(1);
+const port = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(65535));
+const hostname = z
+  .hostname()
+  .refine((value) => !isIP(value) && !/^[.\d]+$/.test(value), "expected a DNS hostname");
+const sender = z.string().transform((value, ctx) => {
+  const match = /^(?:([A-Za-z0-9]+(?:[ -][A-Za-z0-9]+)*) <([^<>]+)>|([^<>]+))$/.exec(value);
+  const address = match?.[2] ?? match?.[3] ?? "";
+  if (!z.email().safeParse(address).success || address.length > 254 || address.indexOf("@") > 64) {
+    ctx.addIssue({ code: "custom", message: "expected a single sender mailbox" });
+    return z.NEVER;
+  }
+  return { address, name: match?.[1] ?? "" };
+});
+const secret = z
+  .string()
+  .length(44)
+  .transform((value, ctx) => {
+    const bytes = Buffer.from(value, "base64");
+    if (bytes.length !== 32 || bytes.toString("base64") !== value) {
+      ctx.addIssue({ code: "custom", message: "expected canonical Base64 of 32 bytes" });
+      return z.NEVER;
+    }
+    return bytes;
+  });
+const keys = z.object({ OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: secret });
+export type AuthKeys = z.infer<typeof keys>;
+
+export function keyFingerprint(keys: AuthKeys) {
+  return createHash("sha256")
+    .update("taskimum.auth-keys.v1\0")
+    .update(keys.OTP_HMAC_SECRET)
+    .update(keys.OTP_RATE_LIMIT_SECRET)
+    .digest();
+}
+
+function requireIndependentKeys(keys: AuthKeys) {
+  if (keys.OTP_HMAC_SECRET.equals(keys.OTP_RATE_LIMIT_SECRET))
+    throw new EnvironmentError("OTP_HMAC_SECRET and OTP_RATE_LIMIT_SECRET must differ");
+}
+
+export function initializationKeys(mode: "development" | "test" | "production") {
+  const source =
+    mode === "production" || process.env.CI === "true"
+      ? process.env
+      : parseEnv(
+          readFileSync(
+            new URL(mode === "test" ? "../../.env.test" : "../../.env", import.meta.url),
+            "utf8",
+          ),
+        );
+  if (source.NODE_ENV !== mode) throw new EnvironmentError("Incorrect key environment");
+  const result = keys.safeParse(source);
+  if (!result.success)
+    throw new EnvironmentError("Missing or invalid OTP_HMAC_SECRET or OTP_RATE_LIMIT_SECRET");
+  requireIndependentKeys(result.data);
+  return result.data;
+}
 
 const environment = z
   .object({
     ...database,
+    ...keys.shape,
     APP_URL: z
       .string()
       .regex(/^https?:\/\/[^/?#@\\\s]+\/?$/)
@@ -26,6 +85,7 @@ const environment = z
       .pipe(z.int().positive())
       .default(10),
     DATABASE_URL: databaseUrl,
+    EMAIL_FROM: sender.optional(),
     GIT_COMMIT_SHA: z
       .string()
       .regex(/^[a-f\d]{40}$/i)
@@ -36,7 +96,13 @@ const environment = z
       .default("127.0.0.1"),
     LOG_LEVEL: logLevel.optional(),
     NODE_ENV: mode.default("development"),
-    PORT: z.string().regex(/^\d+$/).transform(Number).pipe(z.int().min(1).max(65535)).default(8000),
+    PORT: port.default(8000),
+    SMTP_HOST: z.union([z.ipv4(), z.ipv6(), hostname]).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    SMTP_PORT: port.optional(),
+    SMTP_SECURE: z.enum(["true", "false"]).optional(),
+    SMTP_TLS_SERVERNAME: hostname.optional(),
+    SMTP_USER: z.string().trim().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.APP_URL.startsWith("https://")) {
@@ -55,12 +121,63 @@ const expectations: Record<keyof typeof environment.shape, string> = {
   DATABASE_SSL: "true or false",
   DATABASE_SSL_CA_FILE: "CA file path",
   DATABASE_URL: "PostgreSQL connection URL",
+  EMAIL_FROM: "single sender mailbox",
   GIT_COMMIT_SHA: "40 hexadecimal digits",
   HOST: "IP address",
   LOG_LEVEL: logLevel.options.join(", "),
   NODE_ENV: "development, test or production",
+  OTP_HMAC_SECRET: "canonical Base64 of 32 bytes",
+  OTP_RATE_LIMIT_SECRET: "canonical Base64 of 32 bytes",
   PORT: "integer from 1 to 65535",
+  SMTP_HOST: "DNS hostname or IP address",
+  SMTP_PASSWORD: "SMTP password",
+  SMTP_PORT: "integer from 1 to 65535",
+  SMTP_SECURE: "true or false",
+  SMTP_TLS_SERVERNAME: "DNS hostname",
+  SMTP_USER: "SMTP username",
 };
+
+function emailSettings(env: z.infer<typeof environment>) {
+  const production = env.NODE_ENV === "production";
+  const localPort = env.NODE_ENV === "test" ? 1026 : 1025;
+  const host = env.SMTP_HOST ?? (production ? undefined : "127.0.0.1");
+  const port = env.SMTP_PORT ?? (production ? 587 : localPort);
+  const secure = env.SMTP_SECURE === undefined ? port === 465 : env.SMTP_SECURE === "true";
+  const from =
+    env.EMAIL_FROM ??
+    (production ? undefined : { address: "noreply@taskimum.local", name: "Taskimum" });
+  if (!host || !from) throw new EnvironmentError("SMTP_HOST and EMAIL_FROM required in production");
+  if (
+    !production &&
+    (host !== "127.0.0.1" ||
+      (env.NODE_ENV === "test" && port !== 1026) ||
+      (env.NODE_ENV === "test" && (env.SMTP_PASSWORD || env.SMTP_USER)))
+  )
+    throw new EnvironmentError("Use loopback Mailpit and omit credentials in tests");
+  if (
+    (production && (!env.SMTP_PASSWORD || !env.SMTP_USER)) ||
+    Boolean(env.SMTP_PASSWORD) !== Boolean(env.SMTP_USER)
+  )
+    throw new EnvironmentError("SMTP_USER and SMTP_PASSWORD required together");
+  if ((port === 465 && !secure) || (port === 587 && secure))
+    throw new EnvironmentError("SMTP_SECURE conflicts with SMTP_PORT");
+  if ((production || secure) && isIP(host) && !env.SMTP_TLS_SERVERNAME)
+    throw new EnvironmentError("SMTP_TLS_SERVERNAME required for TLS with an IP address");
+  if (env.SMTP_TLS_SERVERNAME && (!isIP(host) || !(production || secure)))
+    throw new EnvironmentError("SMTP_TLS_SERVERNAME requires TLS with an IP address");
+  return {
+    from,
+    host,
+    port,
+    requireTLS: production && !secure,
+    secure,
+    ...(env.SMTP_USER && env.SMTP_PASSWORD
+      ? { auth: { pass: env.SMTP_PASSWORD, user: env.SMTP_USER } }
+      : {}),
+    ...(env.SMTP_TLS_SERVERNAME ? { tls: { servername: env.SMTP_TLS_SERVERNAME } } : {}),
+  };
+}
+export type EmailSettings = ReturnType<typeof emailSettings>;
 
 export function testSettings() {
   const source = process.env.CI === "true" ? process.env : localDatabaseEnv(".env.test");
@@ -97,11 +214,23 @@ export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
     throw new EnvironmentError(`Invalid API environment: ${[...issues].join(", ")}`);
   }
   const env = result.data;
-  const { DATABASE_URL, ...settings } = env;
+  requireIndependentKeys(env);
+  const {
+    DATABASE_URL,
+    SMTP_PASSWORD,
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_SECURE,
+    SMTP_TLS_SERVERNAME,
+    SMTP_USER,
+    EMAIL_FROM,
+    ...settings
+  } = env;
   return {
     ...settings,
     connection: parseConnection(env, DATABASE_URL, "app"),
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : "info"),
+    smtp: emailSettings(env),
   };
 }
 

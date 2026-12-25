@@ -228,6 +228,9 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10(patch_hash=ef594d9208a1b931ead9a112d18f237cab869d9cfab2a013cdd7a871c4921256)
+      nodemailer:
+        specifier: ^11.2.0
+        version: 11.2.0
       postgres:
         specifier: ^4.3.0
         version: 4.3.0
@@ -2819,6 +2822,10 @@ packages:
   node-releases@2.0.70:
     resolution: {integrity: sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA==}
     engines: {node: '>=18'}
+
+  nodemailer@11.2.0:
+    resolution: {integrity: sha512-JZ4P/tTPelOob20ST41L/4VxkE8PST2lAgTSPsWds0mzy0tT/k3gT7tQiAYrhT72YHIY5wgx4qGGNM/pQgT6Tg==}
+    engines: {node: '>=20.0.0'}
 
   nth-check@3.0.1:
     resolution: {integrity: sha512-GX0gsdbGVCgnRgbeGaubfjpBXyYRWOOCVeYh08bSQvDZqxz5ndXs1OTfAt/h36G1xvI94YIspsI0sVFqAV9+RQ==}
@@ -5531,6 +5538,8 @@ snapshots:
   node-diff3@3.2.1: {}
 
   node-releases@2.0.70: {}
+
+  nodemailer@11.2.0: {}
 
   nth-check@3.0.1:
     dependencies:

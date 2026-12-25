@@ -60,6 +60,8 @@ export default defineConfig({
         DATABASE_URL: "",
         MIGRATION_DATABASE_URL: "",
         NODE_ENV: "test",
+        OTP_HMAC_SECRET: "",
+        OTP_RATE_LIMIT_SECRET: "",
       },
       url: `http://127.0.0.1:${webPort}`,
     },

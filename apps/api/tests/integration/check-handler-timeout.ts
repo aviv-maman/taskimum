@@ -2,16 +2,9 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 import { buildApp } from "../../src/app.ts";
-import { readEnv } from "../../src/config/env.ts";
 
 // Injection misses the IncomingMessage close event after a real HTTP upload.
-const app = buildApp(
-  readEnv({
-    APP_URL: "http://test.taskimum.localhost:3100",
-    DATABASE_URL: "postgresql://taskimum_test_app:placeholder@127.0.0.1/taskimum_test",
-    NODE_ENV: "test",
-  }),
-);
+const app = buildApp({ LOG_LEVEL: "silent" });
 assert("handlerTimeout" in app.initialConfig);
 assert.equal(app.initialConfig.handlerTimeout, 45_000);
 const guard = AbortSignal.timeout(5_000);

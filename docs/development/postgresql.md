@@ -92,7 +92,10 @@ Review the destination and SQL before accepting an interactive
 [push](../planning/04-configuration.md#development-database-push). For
 [migrations](../planning/10-development-workflow.md#migration-execution), generate a temporary batch
 with `pnpm db:generate --name=m1-database` and inspect it first. Start with an empty database. Never
-replay the same changes over a pushed schema. Keep development migrations out of Git.
+replay the same changes over a pushed schema. Keep development migrations out of Git. On a new
+installation,
+[initialize authentication keys](../planning/04-configuration.md#authentication-configuration) after
+applying the grants.
 
 Repeat [provisioning](../planning/04-configuration.md#permission-provisioning) around rollback and
 restore. If verification fails, check ownership, inherited access and database grants with the

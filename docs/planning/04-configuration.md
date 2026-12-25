@@ -747,9 +747,9 @@ SQL, parameters or authentication data.
 
 ### Email configuration
 
-Use the [conditionally approved SMTP transport](02-technology-stack.md#authentication-dependencies)
-with [Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Review production
-provider selection and costs separately. Administrators choose the provider.
+Use the [Nodemailer SMTP transport](02-technology-stack.md#authentication-dependencies) with
+[Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Review production provider
+selection and costs separately. Administrators choose the provider.
 
 | API variable          | Local development                   | Production                                   |
 | --------------------- | ----------------------------------- | -------------------------------------------- |
@@ -817,6 +817,13 @@ per environment. Require canonical Base64 that decodes to exactly 32 bytes and r
 identically. Use the decoded bytes. Keep secrets stable across restarts, consistent across API
 processes and separate from the database and backups. Reject missing, malformed or identical decoded
 keys at startup. Keep one active key per purpose. Never log, reuse or substitute keys.
+
+For each new installation, replace both placeholders in the private API environment file. Generate
+each value separately with Node.js `randomBytes(32).toString("base64")`. After migrations and
+permissions, run `pnpm auth:init` once with migration privileges. Use `pnpm auth:init:test` for the
+separate test installation. The commands read the matching API key pair and migration configuration
+and insert only the [fingerprint](03-architecture.md#authentication-key-state) and singleton fields.
+Never rerun initialization to resolve an uncertain result, a restore or a mismatch.
 
 ### OTP secret rotation
 

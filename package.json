@@ -7,6 +7,8 @@
   "scripts": {
     "api:spec": "pnpm --filter @taskimum/api api:spec",
     "api:types": "pnpm --filter @taskimum/web api:types",
+    "auth:init": "pnpm --filter @taskimum/api auth:init",
+    "auth:init:test": "pnpm --filter @taskimum/api auth:init:test",
     "build": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web build",
     "build:ci": "pnpm --filter @taskimum/api exec tsc --noEmit --incremental false && pnpm --filter @taskimum/web build",
     "check": "pnpm quality && pnpm check:types && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",

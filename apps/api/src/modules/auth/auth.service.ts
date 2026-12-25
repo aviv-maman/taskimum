@@ -1,0 +1,119 @@
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { AuthKeys } from "../../config/env.ts";
+import { statementFailure } from "../../db/request.ts";
+import { type Budget, repository } from "./auth.repository.ts";
+import type { Message } from "./delivery.ts";
+import {
+  accountKey,
+  digest,
+  identifier,
+  matches,
+  newCode,
+  type Proof,
+  type StoredProof,
+} from "./otp.ts";
+
+export class Throttled extends Error {
+  readonly seconds: number;
+  constructor(seconds: number) {
+    super("OTP limit exceeded");
+    this.seconds = seconds;
+  }
+}
+export class AuthUnavailable extends Error {
+  readonly uncertain: boolean;
+  constructor(uncertain: boolean) {
+    super("Authentication unavailable");
+    this.uncertain = uncertain;
+  }
+}
+type Consumed = { email: string } & (
+  | { kind: "registration"; verificationId: string }
+  | { kind: "sign-in"; userId: string; authVersion: bigint }
+);
+
+export function createOtpService(
+  db: PostgresJsDatabase,
+  { OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: limits }: AuthKeys,
+) {
+  async function issue(email: string, ip: string, budget: Budget) {
+    let committing = false;
+    try {
+      budget.check();
+      return await db.transaction(
+        async (tx) => {
+          const store = repository(tx, budget);
+          const address = await store.lock("email", accountKey(limits, "email", email));
+          const client = await store.lock("ip", accountKey(limits, "ip", ip));
+          const target = identifier(email);
+          const previous = await store.current(target);
+          const validUntil = performance.now() + 300_000;
+          const { stamp, wait, id } = await store.window(address.id, client.id);
+          if (wait) throw new Throttled(wait);
+          const open = await store.registrationOpen();
+          const account = await store.account(email);
+          if (previous) await store.remove(previous.id);
+          let message: Message | undefined;
+          let record: StoredProof | undefined;
+          if (account || open) {
+            const proof: Proof = account
+              ? { id, identifier: target, kind: "sign-in", ...account }
+              : { authVersion: null, id, identifier: target, kind: "registration", userId: null };
+            const code = newCode(secret, previous);
+            record = { ...proof, codeDigest: digest(secret, proof, code) };
+            message = { code, email, validUntil };
+          }
+          await store.insertEligible(record, stamp);
+          await store.chargeRequests(
+            address.id,
+            client.id,
+            stamp,
+            record?.kind === "registration" ? id : null,
+          );
+          budget.check();
+          committing = true;
+          return message;
+        },
+        { isolationLevel: "read committed" },
+      );
+    } catch (error) {
+      if (error instanceof Throttled) throw error;
+      throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
+    }
+  }
+  async function consume(email: string, code: string, budget: Budget): Promise<Consumed | null> {
+    let committing = false;
+    try {
+      budget.check();
+      const result = await db.transaction(
+        async (tx) => {
+          const store = repository(tx, budget);
+          const address = await store.lock("email", accountKey(limits, "email", email));
+          const current = await store.current(identifier(email));
+          const { stamp, wait } = await store.window(address.id);
+          if (wait) throw new Throttled(wait);
+          const open = await store.registrationOpen();
+          let accepted = false;
+          if (current && matches(secret, current, code)) accepted = await store.consume(current.id);
+          if (!accepted) await store.chargeFailure(address.id, stamp, current?.id);
+          budget.check();
+          committing = true;
+          return accepted &&
+            current &&
+            (current.kind === "sign-in" || (open && address.marker === current.id))
+            ? current
+            : null;
+        },
+        { isolationLevel: "read committed" },
+      );
+      if (!result) return null;
+      return result.kind === "registration"
+        ? { email, kind: "registration", verificationId: result.id }
+        : { authVersion: result.authVersion, email, kind: "sign-in", userId: result.userId };
+    } catch (error) {
+      if (error instanceof Throttled) throw error;
+      throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
+    }
+  }
+  return { consume, issue };
+}

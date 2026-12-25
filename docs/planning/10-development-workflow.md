@@ -21,6 +21,11 @@ Use [Mailpit 1.35.1](https://github.com/axllent/mailpit/releases/tag/v1.35.1) wi
 [local and CI settings](04-configuration.md#local-defaults). Verify the release archive's SHA-256
 before extraction. Pin the version and checksum in CI. Reassess both on upgrades.
 
+Set `MAILPIT_BIN` to the verified executable for integration tests. On Windows the default is
+`apps/api/.tmp-review/mailpit-1.35.1/mailpit.exe`. Leave the test ports free. The SMTP test starts a
+private instance and stops it after checking the synthetic inbox. The TLS test uses OpenSSL from Git
+for Windows or the Linux runner to generate a temporary certificate.
+
 | Archive                      | SHA-256                                                            |
 | ---------------------------- | ------------------------------------------------------------------ |
 | `mailpit-windows-amd64.zip`  | `9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27` |
@@ -62,6 +67,8 @@ Introduce each script only at the milestone that needs it.
 | `pnpm db:seed`             | Load [development sample data](#development-sample-data) manually                                                          |
 | `pnpm db:push`             | Apply [guarded schema changes](04-configuration.md#development-database-push) to the disposable local development database |
 | `pnpm db:generate`         | Generate SQL and metadata for migration tests or release preparation                                                       |
+| `pnpm auth:init`           | Initialize [authentication key state](04-configuration.md#authentication-configuration) on a new installation              |
+| `pnpm auth:init:test`      | Initialize the separate test installation                                                                                  |
 | `pnpm api:spec`            | Generate the OpenAPI specification                                                                                         |
 | `pnpm api:types`           | Generate frontend API types                                                                                                |
 | `pnpm check`               | Run applicable local verification checks                                                                                   |

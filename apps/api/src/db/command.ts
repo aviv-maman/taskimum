@@ -1,7 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { devNull } from "node:os";
 import { fileURLToPath } from "node:url";
-import { EnvironmentError, migrationSettings } from "../config/env.ts";
+import {
+  EnvironmentError,
+  initializationKeys,
+  keyFingerprint,
+  migrationSettings,
+} from "../config/env.ts";
 import { connectDatabase, verifyIdentity } from "./client.ts";
 import { MigrationError, migrate } from "./migrate.ts";
 import { provision, verifyDefaults } from "./permissions.ts";
@@ -18,6 +23,27 @@ function runKit(args: string[], settings: NodeJS.ProcessEnv = {}) {
 
 async function run() {
   const [command, ...args] = process.argv.slice(2);
+  if ((command === "init-keys" || command === "init-keys-test") && !args.length) {
+    const { connection, variables } = migrationSettings(
+      command === "init-keys-test" ? "migrate-test" : "migrate",
+    );
+    const fingerprint = keyFingerprint(initializationKeys(variables.NODE_ENV));
+    const client = connectDatabase(connection, "taskimum-migrations");
+    try {
+      await client.begin(async (tx) => {
+        await verifyIdentity(tx, connection);
+        const rows = await tx`insert into authentication_key_state(id,key_fingerprint,updated_at)
+          select 1,${fingerprint},clock_timestamp() where not pg_is_in_recovery()
+          and not exists (select 1 from application_settings)
+          and not exists (select 1 from users) returning id`;
+        if (rows.length !== 1)
+          throw new EnvironmentError("Expected a new installation on the primary");
+      });
+    } finally {
+      await client.end();
+    }
+    return;
+  }
   if (command === "generate") {
     if (args.length !== 1 || !/^--name=[a-z0-9]+(?:-[a-z0-9]+)*$/.test(args[0] ?? "")) {
       throw new EnvironmentError(

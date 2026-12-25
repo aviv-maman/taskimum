@@ -26,8 +26,9 @@ async function start() {
     if (closing) return;
     await app.listen({ host: env.HOST, listenTextResolver: () => "API listening", port: env.PORT });
     app.log.info(buildInfo(env), "API started");
-  } catch {
+  } catch (error) {
     await shutdown();
+    if (error instanceof EnvironmentError) throw error;
     throw new Error("API startup failed");
   }
 }

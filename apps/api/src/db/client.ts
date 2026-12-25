@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { checkServerIdentity } from "node:tls";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import type { ApiEnv } from "../config/env.ts";
+import { type ApiEnv, EnvironmentError, keyFingerprint } from "../config/env.ts";
 import { verifyPermissions } from "./permissions.ts";
 import { statementTimeout } from "./request.ts";
 
@@ -85,6 +85,19 @@ export function createDatabase(env: ApiEnv) {
       await sql.begin("read only", async (tx) => {
         await verifyIdentity(tx, env.connection);
         await verifyPermissions(tx, env.connection.database);
+        const state = await tx`select id, key_fingerprint, maintenance_started_at,
+          not pg_is_in_recovery() as primary_server from authentication_key_state`;
+        const row = state[0];
+        if (
+          state.length !== 1 ||
+          row?.id !== 1 ||
+          row.primary_server !== true ||
+          row.maintenance_started_at !== null ||
+          !Buffer.isBuffer(row.key_fingerprint) ||
+          !row.key_fingerprint.equals(keyFingerprint(env))
+        ) {
+          throw new EnvironmentError("Authentication key state unavailable or inconsistent");
+        }
       });
     },
   };
