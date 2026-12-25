@@ -2,16 +2,14 @@
 
 Taskimum is an open-source project management application for individuals and small teams.
 
-**M0.8 development workflow and CI is in final verification.**
+**M0.9 foundation review is in progress.**
 
 ## Current topic
 
-[Branch protection](planning/10-development-workflow.md#version-control) requires three PR checks.
-[CI](planning/10-development-workflow.md#ci) and manual
-[compatibility](planning/10-development-workflow.md#compatibility-workflow) pass without dependency
-caching. Verify the first [Renovate PR](planning/deferred-decisions.md#open-planning-questions) and
-its required checks. Measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) on
-representative PRs.
+Review the [foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks)
+before starting M1. Verify the web server can reach Fastify and PostgreSQL, including during outage
+recovery. Reassess [declaration checks](planning/12-implementation-plan.md#declaration-checks) and
+[database limits](planning/04-configuration.md#postgresql-pool).
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
@@ -87,9 +85,9 @@ See the [policy guide](planning/decisions.md), [open decisions](planning/deferre
 
 ## Review checkpoints
 
-- **M0.8** — Verify [Renovate PR access](planning/deferred-decisions.md#open-planning-questions).
-  Run both platforms and reassess [CI timeouts](planning/10-development-workflow.md#ci-job-timeouts)
-  using actual runtimes.
+- **CI** — Check the first [Renovate PR](planning/deferred-decisions.md#open-planning-questions) and
+  its required checks. Measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) across
+  representative PRs.
 - **Production routing** — Include scaling in the
   [deployment review](planning/deferred-decisions.md#open-planning-questions).
 

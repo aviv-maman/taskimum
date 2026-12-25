@@ -216,6 +216,8 @@ before allowing parallel database tests.
   and during an outage after startup. Expect liveness to stay at 200 and readiness to return 503
   during the outage. Verify recovery, public route isolation, cache controls, safe responses and
   logging.
+- In the web unit suite, exercise `checkApiReadiness` with simulated responses for success, HTTP 503
+  and recovery. Reject invalid responses without including their contents in errors.
 
 - Test [backend startup and shutdown](03-architecture.md#backend-startup-and-shutdown)
   independently. Confirm invalid configuration and unavailable required dependencies prevent
