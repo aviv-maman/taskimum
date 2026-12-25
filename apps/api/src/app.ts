@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import rateLimit from "@fastify/rate-limit";
 import {
   serializerCompiler,
@@ -29,9 +30,10 @@ export function buildApp(
     // Router errors bypass Fastify's usual error and response hooks.
     async frameworkErrors(error, request, reply) {
       const start = performance.now();
-      reply.raw.once("finish", () =>
-        logCompletion(request, "unmatched", reply.statusCode, performance.now() - start),
-      );
+      reply.raw.once("finish", () => {
+        drainAfterResponse(request.raw);
+        logCompletion(request, "unmatched", reply.statusCode, performance.now() - start);
+      });
       try {
         await request.server.rateLimit().call(request.server, request, reply);
       } catch (limitError) {
@@ -52,12 +54,23 @@ export function buildApp(
     trustProxy: false,
   });
 
+  function closeIdleOnShutdown() {
+    if (!app.server.listening) app.server.closeIdleConnections();
+  }
+
+  function drainAfterResponse(request: IncomingMessage) {
+    // Shutdown can begin between an early response and the last request body chunk.
+    if (request.complete) closeIdleOnShutdown();
+    else request.once("end", closeIdleOnShutdown);
+  }
+
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler((error, _request, reply) => {
     sendProblem(reply, errorStatus(error), error);
   });
   app.addHook("onResponse", async (request, reply) => {
+    drainAfterResponse(request.raw);
     logCompletion(
       request,
       request.routeOptions.url ?? "unmatched",

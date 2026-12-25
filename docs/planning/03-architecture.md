@@ -163,7 +163,10 @@ If a required dependency fails, stop startup with a clear, sanitized error. Neve
 automatically at startup.
 
 In `server.ts`, handle `SIGINT` and `SIGTERM` with one shutdown routine. Call `fastify.close()` only
-once, even after repeated signals. Reject new requests and let active requests finish. Use Fastify’s
+once, even after repeated signals. Reject new requests and let active requests finish. During
+shutdown, [close idle connections](https://nodejs.org/api/http.html#servercloseidleconnections) once
+both the request body and response have finished, in either order. If the response finishes first,
+check for shutdown when the request ends. Use Fastify’s
 [onClose hook](https://fastify.dev/docs/latest/Reference/Hooks/#onclose) to close the
 [database pool](04-configuration.md#postgresql-pool). Release remaining resources before exiting.
 
