@@ -185,10 +185,12 @@ material changes.
 
 ### Email skills
 
-Retain the [reviewed project skills](../development/skills.md). Before using
-[`email-best-practices`](https://github.com/resend/email-best-practices) from Resend at M1, complete
-the separate security review of the exact bundle. Use it only for sign-in codes, accessibility,
-deliverability and reliable sending. Keep skill adoption independent of
+Use the [reviewed project skills](../development/skills.md), official SMTP documentation and
+controlled local tests for authentication email. Defer Resend's
+[`email-best-practices`](https://github.com/resend/email-best-practices). Its retry, logging and
+external testing guidance conflicts with Taskimum's delivery and privacy rules. Reconsider if
+templates, accessibility requirements or production deliverability become substantially more
+complex. Review the exact bundle before adoption, independently of
 [SMTP provider selection](04-configuration.md#email-configuration).
 
 ### Additional guidance

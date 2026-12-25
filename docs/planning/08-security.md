@@ -384,8 +384,8 @@ is exceeded.
   share the corresponding IPv4 counter.
 - Count unmatched requests and malformed URLs against the same limit. Exempt only the two
   [internal health probes](03-architecture.md#health-and-readiness).
-- Reassess this provisional limit against measured traffic. Until the proxy chain is verified,
-  requests from Next.js can share a single counter.
+- Requests from Next.js can share one general API counter. The internal authentication header does
+  not change this key. Reassess general API key selection and limits before deployment.
 - Start with in-memory counters for the general API on a single Fastify instance. Revisit shared
   storage before scaling out. Use [PostgreSQL coordination](03-architecture.md#otp-coordination) for
   OTP limits from the start.
@@ -435,18 +435,27 @@ Restrict [health checks](03-architecture.md#health-and-readiness) and
 
 ## Client IP handling
 
-Keep Fastify `trustProxy: false` initially. Accept forwarded IPs only from verified infrastructure
-that replaces or sanitizes client-supplied headers. Avoid logging IP addresses unless required for
-security.
+Keep [Fastify `trustProxy: false`](https://fastify.dev/docs/latest/Reference/Server/#trustproxy).
+Use `X-Taskimum-Client-IP` for PostgreSQL-backed browser authentication accounting.
+
+- In production, the reverse proxy strips all client-supplied copies and sets one independently
+  verified address. Next.js validates it and explicitly builds the outgoing header. Fastify
+  revalidates it and accepts it only on the approved Next.js path. Require network isolation that
+  restricts both hops to their intended senders. A private port alone cannot identify the sender.
+- Reject duplicates, lists, ports, IPv6 zone identifiers and malformed or ambiguous values. Never
+  fall back to
+  [`X-Forwarded-For`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For),
+  `X-Real-IP` or the Next.js socket address. Without a verified address, return HTTP 503 for
+  IP-dependent operations before issuance or accounting writes.
+- Select local behavior through validated environment configuration only, including Playwright
+  production builds. In local development and tests, ignore incoming forwarding headers and use
+  `127.0.0.1`. Never select this mode from request headers or hostnames. Keep owner CLI accounting
+  independent of browser IPs.
 
 Use trusted client addresses for abuse protection. Store the full sign-in IP when available in the
 [session](03-architecture.md#sessions) for its lifetime. Remove it with the session on sign-out,
-revocation or expired-session cleanup. Keep IPs out of routine request logs. Do not use external IP
-geolocation services.
-
-At M1, verify that forged headers cannot bypass limits and that Next.js does not collapse distinct
-clients into one rate-limit bucket. Repeat these checks with the actual proxy chain before
-deployment.
+revocation or expired-session cleanup. Keep addresses and forwarding headers out of routine logs and
+diagnostics. Do not use external IP geolocation services.
 
 ## User-agent privacy
 
@@ -732,8 +741,10 @@ installation scope in place of an IP across all CLI invocations. Keep destinatio
 per-code limits in every flow.
 
 Enforce these rolling 15-minute maxima in the service and as
-[database array limits](03-architecture.md#otp-coordination). Zero requires an empty history.
-Normalize equivalent trusted IP representations consistently, including IPv4-mapped IPv6.
+[database array limits](03-architecture.md#otp-coordination). Zero requires an empty history. Count
+individual canonical IPv4 and IPv6 addresses. Normalize IPv4-mapped IPv6 to IPv4. IPv6 privacy
+addresses can rotate within a prefix. Retain independent email address limits and reassess IPv6
+`/64` grouping under [DEF-027](deferred-decisions.md#deferred-decisions).
 
 | Scope            | Identifier subject                                     | Requests | Failures |
 | ---------------- | ------------------------------------------------------ | -------: | -------: |
@@ -771,8 +782,9 @@ to whole seconds. Never permanently lock an account.
 For registration, sign-in, recovery, email changes and initial owner setup, trim surrounding
 whitespace and lowercase the entire address before validation and lookup. Limit the normalized
 address to [254 bytes](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1.3) and the part
-before `@` to [64 bytes](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1). Require valid
-syntax without a separate minimum length. Store the normalized address and enforce
+before `@` to [64 bytes](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1). Count UTF-8
+bytes. Use the narrower default [Zod `z.email()` syntax](https://zod.dev/api#emails) for the MVP
+without a separate minimum length. Store the normalized address and enforce
 [uniqueness and lowercase storage](03-architecture.md#users) in PostgreSQL. Preserve dots and plus
 tags. Do not apply provider-specific rules.
 
@@ -933,10 +945,17 @@ each sign-in code request, resend and submission. Never accept a mode from the c
 | `disabled`, missing or unavailable | Reject                                  |
 | `invitation-only` from M8          | Require a separate valid invitation     |
 
-Keep remote registration closed by default. Allow existing users to sign in under every mode,
-including when the settings lookup fails and authentication is otherwise available. When closed,
-suppress code delivery to unknown addresses. Never reveal account existence through code requests or
-registration rejections.
+Keep remote registration closed by default. For each request and resend, issue an existing-user code
+to an eligible account regardless of mode. Issue a registration code to an unknown address only when
+open. Otherwise apply [suppressed issuance](03-architecture.md#otp-coordination). Never reveal
+account existence through code requests or registration rejections.
+
+Treat missing settings as disabled. If a settings lookup fails in isolation, keep existing-user
+sign-in available and suppress registration only while identity and accounting remain reliable.
+Never continue in an aborted transaction. If the lookup fails inside a transaction, require
+[confirmed rollback of the isolated lookup](https://www.postgresql.org/docs/19/sql-rollback-to.html)
+before continuing. Return 503 on transaction abort, lost connectivity or unreliable identity or
+accounting. Never grant registration without a confirmed final eligibility check.
 
 For [public registration](03-architecture.md#public-registration), read the singleton
 [application settings](03-architecture.md#application-settings) row with

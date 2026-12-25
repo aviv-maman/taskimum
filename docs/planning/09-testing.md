@@ -365,8 +365,8 @@ isolated test database to verify that other users' and workspaces' rows remain u
 ## Database cancellation tests
 
 Use [disposable PostgreSQL](#test-database-safeguards) and controlled interruptions to verify
-[cancellation](04-configuration.md#database-cancellation). Use database fixtures at M1.1 and repeat
-with each real workflow as it becomes available.
+[cancellation](04-configuration.md#database-cancellation). Retain the database fixtures and repeat
+the applicable checks with each real workflow as it becomes available.
 
 - Check the
   [timeout settings and units](04-configuration.md#postgresql-query-and-transaction-timeouts) on
@@ -630,6 +630,21 @@ shared workspaces are introduced.
   Recreate the pair in a later transaction and verify that `created_at` reflects the new transaction
   start time. Require one project per idea and enforce current project permissions. Reject
   cross-project links even when the user can access both projects.
+- At M1.2, exercise [sign-in contracts](03-architecture.md#sign-in-contracts) in isolation. Verify
+  ordinary route inventory, published OpenAPI and generated web types omit inactive routes. Accept
+  `application/json` and `application/json; charset=utf-8`. Reject missing content types with
+  bodies, plain text, forms, malformed or oversized bodies, query parameters, extra properties and
+  client-controlled identity, purpose, profile or registration fields. Check normalization, byte
+  limits, leading zeros, no-store headers, exact 202 payloads, typed generic failures and absence of
+  private verification results in responses, logs and storage.
+- Test missing registration settings, an isolated failed lookup inside an active transaction, failed
+  recovery and connection loss. Verify existing accounts can continue only with reliable identity
+  and accounting. Suppress a registration resend, reopen registration and reject the old code.
+  Preserve the previous code on rejected or rolled-back resends. Fail authentication immediately
+  after successful consumption and verify the code stays spent.
+- At M1.3, verify browser detection and backend validation of registration time zones, fallback to
+  UTC for missing or unsupported values, unchanged existing workspace settings, translated errors
+  and activation of the intended routes and generated contracts only.
 - Test each [OTP rate limit](08-security.md#otp-rate-limits) at and beyond its threshold, including
   direct requests, concurrent resends, normalized address variants, shared IPs and attempts across
   replacement codes. Verify the countdown, HTTP 429 with `Retry-After`, no email on blocked sends
@@ -717,13 +732,20 @@ shared workspaces are introduced.
   replacement.
 - Before adopting [Nodemailer](02-technology-stack.md#authentication-dependencies), verify bundled
   declarations with strict TypeScript and test real SMTP delivery and per-message cancellation.
-  Reject malformed recipient input and caller-controlled headers and attachments. Verify the actual
-  envelope targets exactly the intended mailbox. Interrupt delivery and check uncertain acceptance
-  never causes a resend.
-- Exercise [delivery admission](03-architecture.md#authentication-email-delivery) under sustained
-  known and unknown account traffic. Compare public responses, timing and subsequent slot
-  availability after suppression. Exhaust all five slots and verify uniform 503 responses with no
-  committed issuance or OTP charge. Distinguish 429 and check complete capacity recovery.
+  Reject malformed input, repeated recipients even when identical, caller-controlled headers and
+  attachments. Test the transport limit independently with two distinct recipients. Verify the
+  actual envelope and header target exactly the intended mailbox. Interrupt delivery and check
+  uncertain acceptance never causes a resend.
+- Exercise [delivery admission](03-architecture.md#authentication-email-delivery) with eligible,
+  suppressed and mixed bursts and sustained traffic. Compare public responses, timing distributions
+  and subsequent availability. Exhaust all five slots and verify uniform 503 responses without
+  issuance or OTP charges. Distinguish 429. Test every release path, including uncertain commits,
+  late settlement, delayed timers and disconnects before and after response completion. Verify
+  exactly one release per slot, no negative counts, no overbooking and no retained private data.
+- Measure capacity 503 counts, peak reservations and active sends separately, occupancy after
+  failure, shutdown time with inactive holds, legitimate availability during SMTP degradation and
+  recovery after repeated saturation. Aggregate without identifiers. Verify unavailable notification
+  capacity preserves committed changes and produces sanitized warnings without replay.
 - Exercise each [SMTP timeout](04-configuration.md#email-configuration), the remaining HTTP budget,
   CLI deadline and OTP expiry before sending. Cancel during DNS, TLS, authentication and
   transmission. Keep sends active after successful HTTP completion and accept a later SMTP
@@ -731,8 +753,10 @@ shared workspaces are introduced.
   skipped sends. Check all outcomes without replay.
 - Test process loss, graceful shutdown and emergency maintenance. Check for unhandled rejections,
   retained requests and lingering resources. Verify missing STARTTLS and invalid certificates
-  prevent production delivery. Test two separate notifications, isolated Mailpit instances and
-  synthetic recipients. Verify diagnostics and artifacts contain no sensitive data.
+  prevent production delivery. Test automatic certificate hostnames, IP connections with implicit
+  TLS and STARTTLS, missing and invalid `SMTP_TLS_SERVERNAME` values and unencrypted local Mailpit.
+  Test two separate notifications, isolated Mailpit instances and synthetic recipients. Verify
+  diagnostics and artifacts contain no sensitive data.
 - Measure request-to-issuance and SMTP acceptance separately from observed inbox arrival in
   controlled tests. Compare median, 90th and 95th percentiles with sufficient samples. Aggregate
   rejection, timeout, uncertain acceptance, concurrent send and resend counts without identifiers.
@@ -979,9 +1003,17 @@ shared workspaces are introduced.
 - At M1, verify [both IP columns](03-architecture.md#ip-address-columns) round-trip IPv4 and IPv6
   through Drizzle. Test empty-string normalization, missing values and rejection of client writes.
   Verify direct database writes reject malformed addresses and ranges such as IPv4 /24 and IPv6 /64.
-- At M1, test [client IP handling](08-security.md#client-ip-handling) with verified IPv4 and IPv6
-  addresses. Verify the full sign-in IP survives renewal, unavailable addresses remain null, rate
-  limits work and spoofed headers cannot change stored addresses or bypass limits.
+- At M1.2, test [client IP handling](08-security.md#client-ip-handling) through Next.js and Fastify.
+  Verify fixed loopback behavior in development and Playwright production builds. Use controlled
+  fixtures for distinct client addresses. Across independent API processes, verify separate clients
+  have independent budgets, compressed and expanded IPv6 share one budget and IPv4-mapped IPv6
+  shares its IPv4 budget. Separate ordinary OTP, recovery and owner CLI accounting.
+- Verify the proxy replaces forged values. Reject identical and conflicting duplicates on trusted
+  hops and every invalid format. Test unexpected direct access. Missing or invalid trusted IPs must
+  give 503 before dependent issuance or accounting writes, without fallback or sensitive
+  diagnostics. Repeat with the deployed proxy chain before public access.
+- Verify the full sign-in IP survives renewal, unavailable optional addresses remain null and
+  spoofed headers cannot change stored addresses.
 - Verify database-generated event IDs and timestamps, server-generated request IDs when available
   and nulls for unavailable optional fields. Test backend validation and database constraints. Cover
   all [security event types and outcomes](08-security.md#security-event-types-and-outcomes). Reject

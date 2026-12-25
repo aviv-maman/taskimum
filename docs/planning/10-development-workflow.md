@@ -17,6 +17,16 @@ Use native Windows PostgreSQL and Mailpit. No Windows Docker requirement. Keep P
 from daily development. Isolate each project's services, credentials, databases and backups. No
 public exposure by default.
 
+Use [Mailpit 1.35.1](https://github.com/axllent/mailpit/releases/tag/v1.35.1) with the
+[local and CI settings](04-configuration.md#local-defaults). Verify the release archive's SHA-256
+before extraction. Pin the version and checksum in CI. Reassess both on upgrades.
+
+| Archive                      | SHA-256                                                            |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `mailpit-windows-amd64.zip`  | `9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27` |
+| `mailpit-linux-amd64.tar.gz` | `f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20` |
+| `mailpit-linux-arm64.tar.gz` | `50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874` |
+
 Install [PostgreSQL 19 for Windows](https://www.postgresql.org/download/windows/) manually with the
 server and command-line tools. In Windows Services (`services.msc`), set the PostgreSQL service
 startup type to **Manual**. Stop it after installation if it is running. Start it explicitly before
@@ -512,7 +522,8 @@ deployment separate.
 - `verify` runs Biome, markdownlint, CSpell, environment checks, peer checks, audits, generated
   contract and boundary checks, TypeScript and unit tests. Run hook regressions, workflow checks and
   Renovate validation for changes to the respective tools, their inputs or CI itself.
-- `integration` checks Fastify timeouts, database migrations and API integration.
+- `integration` checks Fastify timeouts, database migrations, permissions, API integration and
+  [database cancellation](09-testing.md#database-cancellation-tests).
 - `e2e` checks production builds and Chromium. Use
   [headless shell](https://playwright.dev/docs/browsers#chromium-headless-shell) with
   `pnpm exec playwright install --only-shell chromium`. Verify system libraries and fonts on fresh
@@ -534,9 +545,10 @@ and skip irrelevant steps before downloads.
 Measure setup, queue and execution separately. Aim for initial feedback in 10–20 seconds,
 documentation PRs in 10–25 seconds and ordinary application PRs in 35–60 seconds. Investigate
 repeated runs over 90 seconds. Compare median and 90th percentile over ten representative runs.
-Collect timings during ordinary development. Measure the silent connection tests on the first hosted
-M1.1 Integration run before changing their duration. At M1, monitor authentication tests and
-expanded browser coverage. During performance testing, reassess how jobs are split if runs
+Collect timings during ordinary development. Compare runs with the same test coverage. Track the
+[silent connection tests](../../apps/api/tests/integration/check-cancellation.ts) separately within
+`integration`. Keep all three scenarios running concurrently at full duration. Monitor
+authentication tests and expanded browser coverage at M1. Reassess how jobs are split if runs
 repeatedly exceed these targets.
 
 ### CI job timeouts
