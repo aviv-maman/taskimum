@@ -125,6 +125,31 @@ browser screenshots, and test
 | `typescript-strict`        | Microsoft      | Adopt       |
 | `typescript-update`        | Microsoft      | When needed |
 
+### Astryx workflow
+
+Follow [Working with AI](https://astryx.atmeta.com/docs/working-with-ai) using the installed CLI
+from `apps/web`.
+
+1. Before creating a page, run `pnpm exec astryx build "<idea>"`. Preview candidate templates with
+   `pnpm exec astryx template <name>`. Adapt suitable examples to Taskimum’s architecture and
+   approved dependencies. For existing pages, preserve functionality and improve them in place.
+2. Read `pnpm exec astryx component <Name>` before using a component. Run
+   `pnpm exec astryx docs layout` before layout changes and `pnpm exec astryx docs theme` before
+   theme changes. Prefer Astryx components, props and tokens. Use [plain CSS](07-ui-ux.md#styles)
+   for application-specific details and accessibility needs.
+3. After building, run `pnpm exec astryx doctor --built .` locally. Target the project directory
+   because `.next` alone skips source inspection. Keep Doctor out of CI. Use `pnpm typecheck` for
+   component props because Doctor cannot inspect them with TypeScript 7.
+4. Resolve failures and review every finding, including those omitted from the warning summary.
+   Replace unnecessary custom UI with Astryx components and tokens. Warnings may remain for
+   branding, decorative art, accessibility or framework requirements. Summarize the reasons in the
+   implementation PR.
+
+After an Astryx upgrade, preview `pnpm exec astryx upgrade --from <previous-version>`, then run
+`pnpm exec astryx upgrade --from <previous-version> --apply`. Review the diff and rerun the preview
+to confirm the guidance is current. Leave generated sections in `apps/web/AGENTS.md` to their
+generators.
+
 ### Security skills
 
 For M0.3, use local security review, dependency audits and browser checks. Keep managed scans

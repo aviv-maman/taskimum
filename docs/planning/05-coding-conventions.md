@@ -66,7 +66,9 @@ files, including build output, reports and downloaded skills.
 Start [`files.includes`](https://biomejs.dev/reference/configuration/#filesincludes) with `**` to
 check maintained source, tests, configuration, CSS, translations and handwritten migrations.
 
-- Use `!apps/web/src/lib/api/generated` so Biome can still analyze imported generated types.
+- Use `!apps/web/src/lib/api/generated` and `!apps/web/src/astryx-themes.ts` to skip formatting,
+  linting and assists while letting Biome analyze imports. Astryx recognizes the
+  [generated theme module](07-ui-ux.md#theme-registration) by its exact contents.
 - Prevent indexing with `!!apps/api/openapi.json`, `!!skills-lock.json`, `!!pnpm-lock.yaml` and
   `!!apps/web/AGENTS.md` while these files are generator-managed.
 

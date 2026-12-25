@@ -173,7 +173,7 @@ language selector with the second supported language.
 | Component states   | Native selectors and data attributes             |
 | Design tokens      | Astryx first, application-specific extensions    |
 | Themes             | System by default, with Light and Dark overrides |
-| Theme management   | Astryx/native functionality first                |
+| Theme management   | [Astryx Neutral](#theme-registration)            |
 | Responsive layouts | Media and container queries                      |
 | Component library  | Astryx UI                                        |
 | CSS preprocessing  | None initially                                   |
@@ -188,6 +188,56 @@ language selector with the second supported language.
 | `base.css`      | Global element styles and defaults               |
 | `utilities.css` | Small collection of genuinely reusable utilities |
 | Component CSS   | Component-specific styling                       |
+
+### Theme registration
+
+From `apps/web`, run `pnpm exec astryx theme add neutral` to register the installed
+[Neutral theme](https://astryx.atmeta.com/docs/theme). Use the generated
+`apps/web/src/astryx-themes.ts` for the built theme, stylesheet and fonts. Remove duplicate Neutral
+imports. Keep `@astryxdesign/core/reset.css`, `@astryxdesign/core/astryx.css`, cascade layer order
+and application styles in `globals.css`. Verify
+[production CSS order](https://nextjs.org/docs/app/getting-started/css#ordering-and-merging), fonts
+and branding in both light and dark modes, including the standalone global error screen.
+
+Commit the module exactly as generated and regenerate it through the Astryx CLI. Apply the
+[Biome exclusions](05-coding-conventions.md#biome-file-scope) and add
+`apps/web/src/astryx-themes.ts` to `ignorePaths` in `cspell.config.jsonc` under the
+[generated-file policy](10-development-workflow.md#spell-checking). Keep TypeScript checks enabled.
+Verify that saving and running checks leave the file unchanged and Astryx recognizes both CSS
+imports.
+
+Keep the indigo accent, default typography and comfortable density. Prefer Astryx tokens that match
+the design and preserve Taskimum-specific branding. If built-in tokens cannot express the design,
+extend Neutral with `defineTheme` and build the extension with `pnpm exec astryx theme build <file>`
+after each edit. Register the built theme with `pnpm exec astryx theme add <slug>` and select it
+with `pnpm exec astryx theme use <slug>`. The initial setup needs no extra dependency or custom
+theme build.
+
+### Appearance preferences
+
+At M1, remember Light and Dark in a
+[cookie](https://nextjs.org/docs/app/api-reference/functions/cookies) without adding a dependency.
+Selecting System clears the override. Use System when the cookie is missing or invalid. Apply the
+choice in the server-rendered HTML and initialize Astryx with the same mode so a refresh shows the
+correct colors from the first paint.
+
+Keep the selection in React state until M1. Reading cookies in the root layout makes routes dynamic
+with the current [caching settings](04-configuration.md#caching). Once account preferences exist,
+synchronize the choice across signed-in devices. At M1, define cookie lifetime, scope and
+validation. Decide how account and device choices interact before enabling synchronization.
+
+### Layout and typography
+
+Use [Astryx layout components](https://astryx.atmeta.com/docs/layout) inside `AppFrame`. Let
+`AppShell` provide the main landmark and skip link. Keep the Taskimum brand and appearance selector
+in the header. Add the [sidebar and mobile navigation](#navigation-and-discovery) at M2.
+
+Prefer `HStack` and `VStack` for rows and columns, `Grid` for responsive grids and `Section` for
+content groups. Use `Heading` with the correct level and `Text` with `as="p"` for paragraphs. Keep
+custom CSS for the project illustration. Preserve the current design and responsive behavior. Verify
+heading order, a single main landmark and keyboard focus after using the skip link. Keep the
+appearance selector labelled, preserve error alerts and hide decorative art from assistive
+technologies. Retain native elements where needed for semantics.
 
 ### Icons
 
@@ -421,8 +471,8 @@ after a conflict at save time. Keep the selection in the browser without
 
 ## Navigation and discovery
 
-Use Astryx, indigo accent, default typography, comfortable density and English initially. Draw on
-Linear, Notion and GitHub. Design desktop-first with functional smaller layouts.
+Use [English initially](04-configuration.md#internationalization). Draw on Linear, Notion and
+GitHub. Design desktop-first with functional smaller layouts.
 
 Default to All projects on entry and Overview when opening a project. Support project search by name
 and key. For task views, use an explicit URL choice first, then the

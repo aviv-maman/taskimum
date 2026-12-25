@@ -6,6 +6,14 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
+Complete the Astryx integration review before continuing the foundation checks. Follow the
+[Astryx workflow](planning/11-ai-agents.md#astryx-workflow),
+[shared provider settings](planning/04-configuration.md#shared-providers-and-navigation),
+[layout and typography guidance](planning/07-ui-ux.md#layout-and-typography),
+[theme registration](planning/07-ui-ux.md#theme-registration) and
+[browser support policy](planning/09-testing.md#browser-support). Implement
+[appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.
+
 Review the [foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks)
 before starting M1. Verify the web server can reach Fastify and PostgreSQL, including during outage
 recovery. Reassess [declaration checks](planning/12-implementation-plan.md#declaration-checks) and
