@@ -253,11 +253,15 @@ before allowing parallel database tests.
   tests. Apply migrations against disposable PostgreSQL. In CI, roll back and reapply each
   [safely reversible migration](05-coding-conventions.md#database-migrations). Verify that existing
   data survives the round trip.
-- At M0.5, verify [migration execution](10-development-workflow.md#migration-execution) with the
-  selected Drizzle version. Fail the second of two pending migrations. Neither change nor its
-  migration record may persist. Previously committed migrations must remain intact. Verify that a
-  competing run fails immediately, the lock releases after success and failure, and a corrected
-  batch can run once.
+- In the Integration job, run
+  [migration regression tests](../../apps/api/tests/integration/check-migrations.ts) with the real
+  test migration command, temporary fixtures and the existing disposable PostgreSQL instance. Fail
+  the second of two pending migrations. Neither schema change nor history entry may persist.
+  Preserve existing data and committed history. Correct the batch and use a PostgreSQL lock to pause
+  it while a competing command runs. Require prompt rejection of the competitor, successful
+  completion of the first command and no changes on replay. Verify that the
+  [migration lock](10-development-workflow.md#migration-execution) releases after failure and
+  success.
 - Check that regenerating migrations from the unchanged Drizzle schema produces no new changes. In
   the API type check, compile valid selections and inserts. Require compile-time rejection of
   invalid enum values, wrong scalar types, missing required fields, writes to generated and

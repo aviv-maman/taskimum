@@ -59,8 +59,8 @@ At the skills installation stage, complete the
 | M0.8      | Development workflow and CI                | Git hooks, GitHub Actions, dependency boundaries, automated checks. Activate and test [Protect main](10-development-workflow.md#version-control). Evaluate automated [action advisory monitoring](10-development-workflow.md#ci-security). Run [compatibility checks](10-development-workflow.md#compatibility-workflow) with `Both`. Verify dependency installation and production builds on Windows and ARM64. Review [job timeouts](10-development-workflow.md#ci-job-timeouts) against measured runtimes, including both platforms. |
 | M0.9      | Foundation review                          | Clean installation, production builds, code review, security review and documentation verification                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Check the existing Git directory before any initialization decision. Creating a GitHub remote is
-separate and remains unauthorized.
+Use the existing Git repository and its GitHub remote. Creating another remote requires separate
+approval.
 
 Foundation ends with a working web → API → PostgreSQL path, generated contracts, tests, CI and
 [verification checks](09-testing.md). Authentication, product features, MCP and Pi hosting follow

@@ -6,16 +6,14 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-Verify [API shutdown](planning/03-architecture.md#backend-startup-and-shutdown) with active
-keep-alive requests. For new pages and significant UI changes, follow the
+Verify failed migration batches, concurrent runs and recovery in the Integration job. Review the
+[milestone audit](development/skills.md#review-and-debugging) findings and remaining
+[foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks) before M1.
+
+For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
 [template references by milestone](planning/07-ui-ux.md#astryx-template-references). Implement
 [appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.
-
-Review the [foundation acceptance checks](planning/09-testing.md#foundation-acceptance-checks)
-before starting M1. Verify the web server can reach Fastify and PostgreSQL, including during outage
-recovery. Reassess [declaration checks](planning/12-implementation-plan.md#declaration-checks) and
-[database limits](planning/04-configuration.md#postgresql-pool).
 
 Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
 `pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.

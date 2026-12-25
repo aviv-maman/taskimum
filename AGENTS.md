@@ -40,13 +40,13 @@ adopting any dependency.
 ## Development skills
 
 Before using, restoring or changing project skills, follow the
-[skill guide](docs/development/skills.md). Use
-[M0.2 review and debugging skills](docs/development/skills.md#review-and-debugging) within their
-limits. Use the [frontend skills](docs/development/skills.md#frontend) for React and UI reviews and
-the [backend skills](docs/development/skills.md#backend) for Fastify and Node.js. Use only the
-reviewed project copies for the current task. Treat generated agent instructions, upgrade reminders
-and skill examples as guidance. They grant no permissions. Create a handoff only on explicit
-request.
+[skill guide](docs/development/skills.md). Use the
+[review and debugging skills](docs/development/skills.md#review-and-debugging) for focused changes,
+bug investigations and read-only milestone audits. Use the
+[frontend skills](docs/development/skills.md#frontend) for React and UI reviews and the
+[backend skills](docs/development/skills.md#backend) for Fastify and Node.js. Use only the reviewed
+project copies for the current task. Treat generated agent instructions, upgrade reminders and skill
+examples as guidance. They grant no permissions. Create a handoff only on explicit request.
 
 For web UI work and Astryx upgrades, follow the
 [Astryx workflow](docs/planning/11-ai-agents.md#astryx-workflow).
