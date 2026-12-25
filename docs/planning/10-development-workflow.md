@@ -398,14 +398,16 @@ Use markdownlint’s default rule set with the approved settings for MD004, MD01
 MD033 below. Keep all other rules at their defaults. If a rule conflicts with Biome or a Taskimum
 documentation requirement, document the example and obtain approval before adding an exception.
 
-Use `markdownlint-cli2` as a root development dependency with root `.markdownlint.jsonc`. Recommend
-the markdownlint VS Code extension. Disable automatic markdownlint fixes in the editor and run
-checks without automatic fixes in GitHub Actions. Require CI to pass. Biome owns formatting.
+Use `markdownlint-cli2` as a root development dependency. Keep one root `.markdownlint-cli2.jsonc`
+with the rules below in `config`. Set `ignores` to `["apps/web/AGENTS.md"]` because Astryx and
+Next.js regenerate their sections during upgrades. Keep the root `AGENTS.md` checked.
+
+Recommend the markdownlint VS Code extension. Disable automatic markdownlint fixes in the editor and
+run checks without automatic fixes in GitHub Actions. Require CI to pass. Biome owns formatting.
 
 ### Markdown line length
 
-Set the following in root `.markdownlint.jsonc`. Use the same 100-column width for Biome prose
-wrapping.
+Use the same 100-column width for Markdown and Biome prose wrapping.
 
 ```json
 {
@@ -422,23 +424,21 @@ wrapping.
 
 ### Markdown list markers
 
-Use `"MD004": { "style": "dash" }` in root `.markdownlint.jsonc`. Use `-` for unordered list markers
-at every nesting level.
+Set `"MD004": { "style": "dash" }` to require `-` for unordered lists at every nesting level.
 
 [MD004 reference](https://github.com/DavidAnson/markdownlint/blob/main/doc/md004.md).
 
 ### Inline HTML
 
-Use `"MD033": { "allowed_elements": ["details", "summary"] }` in root `.markdownlint.jsonc`. Allow
-only these elements for collapsible sections. Use native Markdown elsewhere.
+Set `"MD033": { "allowed_elements": ["details", "summary"] }` for collapsible sections. Use native
+Markdown elsewhere.
 
 [MD033 reference](https://github.com/DavidAnson/markdownlint/blob/main/doc/md033.md).
 
 ### Heading spacing
 
-Set `"MD018": true` and `"MD019": true` in root `.markdownlint.jsonc`. Use exactly one space after
-the opening hash marks in Markdown headings. Keep automatic markdownlint fixes disabled. Review
-possible false positives such as GitHub issue references manually.
+Set `"MD018": true` and `"MD019": true` to require exactly one space after the opening hash marks in
+Markdown headings. Review possible false positives such as GitHub issue references manually.
 
 [MD018](https://github.com/DavidAnson/markdownlint/blob/main/doc/md018.md) and
 [MD019](https://github.com/DavidAnson/markdownlint/blob/main/doc/md019.md).
