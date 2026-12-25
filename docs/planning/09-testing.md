@@ -252,7 +252,11 @@ before allowing parallel database tests.
 - During development, generate temporary migration files from the current schema for migration
   tests. Apply migrations against disposable PostgreSQL. In CI, roll back and reapply each
   [safely reversible migration](05-coding-conventions.md#database-migrations). Verify that existing
-  data survives the round trip.
+  data survives the round trip. In the [disposable CI setup](../../scripts/ci-database.sh), reverse
+  dependencies in order, removing dependent tables before the
+  [registration mode type](https://www.postgresql.org/docs/current/sql-droptype.html). Avoid blanket
+  `CASCADE`. Compare the ordered migration history with the expected journal entries and SQL hashes
+  after application, reversal, reapplication and replay. Never assume a fixed migration count.
 - In the Integration job, run
   [migration regression tests](../../apps/api/tests/integration/check-migrations.ts) with the real
   test migration command, temporary fixtures and the existing disposable PostgreSQL instance. Fail
@@ -328,6 +332,28 @@ instances only.
 - Missing or incorrect test credentials stop execution before any data changes.
 - Running applications have no access to migration credentials.
 
+Use [explicit permissions](04-configuration.md#postgresql-roles) in CI. Check all nine tables after
+initial and repeated setup, including existing objects, defaults, ownership, inherited and public
+access. Exercise allowed and denied operations as the actual runtime role. Verify the restricted
+settings insert and rejection of explicitly listed protected columns even with `DEFAULT`. Exercise
+[provisioning](04-configuration.md#permission-provisioning) on fresh installation, migration,
+rollback and isolated restoration. Include excessive global and schema defaults before table
+creation, existing grants and denied history access. Force verification failure and check permission
+rollback and startup refusal. Verify settings, accounting and recovery row locks. Deny all recovery
+updates except `slot`, check the application never updates slots and verify retention deletion
+without granting event updates.
+
+Test each schema defect independently. Change the authentication version default and remove
+workspace slug uniqueness. Require both permission application and API initialization to fail until
+repaired. Also test missing keys, changed foreign key actions, weakened checks, checks awaiting
+validation, an index on the wrong column and changed registration modes. Repeat verification with
+`IntervalStyle = 'iso_8601'` and with identifier quoting enabled. Confirm the original settings
+survive both successful verification and rollback.
+
+For [authentication key state](03-architecture.md#authentication-key-state), confirm runtime reads
+succeed and every write and schema change is denied. Verify explicit administrative initialization
+before owner setup and database rejection of duplicate rows, invalid IDs and malformed fingerprints.
+
 ## Drizzle mutation tests
 
 For both `db` and `tx`, include positive and negative API lint fixtures for
@@ -336,12 +362,61 @@ deletes with explicit filters pass and that omitting `.where()` fails with the c
 At the service boundary, test that missing and undefined filters cannot change data. Use the
 isolated test database to verify that other users' and workspaces' rows remain unchanged.
 
+## Database cancellation tests
+
+Use [disposable PostgreSQL](#test-database-safeguards) and controlled interruptions to verify
+[cancellation](04-configuration.md#database-cancellation). Use database fixtures at M1.1 and repeat
+with each real workflow as it becomes available.
+
+- Check the
+  [timeout settings and units](04-configuration.md#postgresql-query-and-transaction-timeouts) on
+  application and integration-test connections. Confirm migrations and maintenance remain outside
+  the application query deadline.
+- Cancel during connection acquisition, an active query and immediately before transaction
+  completion. Check the remaining cumulative handler budget across multiple sequential statements.
+  Cancel an active Drizzle statement within the remaining time. Check rollback, absence of later
+  work and reuse of the same backend with its original timeout.
+- Simulate silence after submission, after a committed write and while awaiting commit confirmation.
+  Test confirmed and unanswered cancellation. Verify silent connections release pool capacity,
+  unusable connections are replaced and subsequent healthy requests succeed.
+- Run concurrent authentication requests with pipelined queries on one connection. Verify the
+  initiating timeout and other affected queries, including `CONNECTION_DESTROYED`. Distinguish
+  unsent queries, confirmed cancellation and uncertain writes through nested driver errors. Check
+  that diagnostics expose no SQL, parameters or sensitive data.
+- Interrupt registration during locking and insertion. Confirm failed transactions release row
+  locks. Verify a lost commit acknowledgement never causes automatic replay and a fresh sign-in can
+  recover access to an already-created account.
+- Exercise slow request bodies, sequential queries, handler deadlines and client disconnects. Once
+  cancellation is observable, start no further application work. Verify interrupted requests never
+  automatically repeat OTP consumption, user creation, session creation or email delivery.
+- Exercise [interrupted transactions](03-architecture.md#interrupted-authentication) before
+  submission, after SQL success and during commit with both eventual rollback and commit. Force
+  `40001` and `40P01`. Verify one authentication attempt and retain eligible non-authentication
+  retries.
+- Saturate the pool, exhaust the remaining budget and cancel during reconciliation. Verify at most
+  one bounded primary read on a different healthy connection. Include acquisition and processing.
+  Commit after an unchanged read and simulate a concurrent change with the same version increment.
+  Neither observation proves the original result. Never release withheld secrets from a lookup.
+- As each flow ships, check browser, CLI, application and driver for independent replay. Preserve
+  committed OTP charges after later failures. Distinguish definitely unsent credentials from
+  uncertain delivery. Restrict cleanup to the exact committed session within budget. Lose SMTP
+  acknowledgements and security events. Check sanitized warnings, unchanged established results, no
+  speculative notifications and no invented event outcomes.
+
 ## Product coverage
+
+As each product table is implemented, verify that Drizzle infers the exact allowed values of
+`project_status`, `task_type`, `task_status`, `task_priority`, `task_activity_event_type`,
+`idea_status` and `milestone_status` on reads and inserts. Account for column defaults. Reject
+unknown values in type tests and in PostgreSQL. Revisit any enum that widens to `string` or loses a
+value.
 
 - Check [navigation defaults](07-ui-ux.md#navigation-and-discovery), project search by key and name,
   grid and list switching, and task view precedence across URLs, users and projects. Verify
-  generated workspace slugs are unique, contain no personal names or email addresses and remain
-  stable on rename.
+  [workspace slugs](03-architecture.md#workspace-slugs) have the exact format, are unique, contain
+  no personal data and survive renames. Reject malformed slugs and runtime slug or owner updates.
+  Force collisions at registration and initial owner setup. Verify full rollback, sanitized
+  warnings, preserved OTP consumption and no automatic replay.
 - Cover [shared interface states](07-ui-ux.md#shared-interface-states) and
   [milestone UI checks](12-implementation-plan.md#ui-checks-before-each-milestone), including
   clearing empty searches, archive visibility, focus, reduced motion and System theme overrides.
@@ -388,8 +463,7 @@ shared workspaces are introduced.
   deletion exception.
 - Test [idea status](03-architecture.md#idea-storage) with an omitted value (defaults to `new`),
   null and unknown values (rejected), and every transition. Verify that archive and restore preserve
-  status and that changing either an idea or a linked task leaves the other status unchanged. At
-  M0.5, verify that inferred TypeScript types preserve exactly the four `idea_status` literals.
+  status and that changing either an idea or a linked task leaves the other status unchanged.
 - Test [idea versions](03-architecture.md#idea-version) starting at zero and reject negative values.
   Check one increment per modifying operation, including multi-field saves and automatic task
   removal. Verify unchanged saves and rollbacks preserve the version. A title edit must not block a
@@ -486,8 +560,7 @@ shared workspaces are introduced.
   [status timestamps](03-architecture.md#milestone-status-timestamps) on creation and reopening
   (both null), completion and cancellation (only the matching time set), and unrelated edits
   (unchanged). Repeat each final status after reopening in a later transaction and verify a new
-  time. Neither completion nor cancellation changes task statuses. At M0.5, verify inferred
-  TypeScript types preserve exactly the three `milestone_status` literals.
+  time. Neither completion nor cancellation changes task statuses.
 - Verify [milestone creation](03-architecture.md#milestone-storage) records the original user and
   rejects a missing creator at the database level. Edits, status changes, archive and restore must
   preserve the creator. Verify another account cannot access the milestone.
@@ -565,20 +638,107 @@ shared workspaces are introduced.
   whitespace-only data, invalid expiration times and supported stored formats. Verify immutable
   creation times, update timestamps, request size limits and rejection of unauthorized reads and
   writes. Test concurrent use of one code and check logs for identifiers, values and codes.
-- Verify both [verification indexes](03-architecture.md#verifications) and their column order.
-  Insert matching identifiers with distinct creation times and confirm lookup returns the newest
-  row.
+- Verify unique [verification identifiers](03-architecture.md#verifications), the expiration index
+  and the attempt constraint. Reject duplicate identifiers and out-of-range attempts.
+- Verify generated migrations, the 14 columns and exactly three indexes on disposable PostgreSQL.
+  Exercise all six kinds and every prohibited nullable-field combination in the database and
+  service, including SQL checks that could pass on null. Reject unknown kinds, negative or
+  overflowing versions, invalid digest lengths, malformed identifiers, infinite timestamps, updates
+  before creation and invalid OTP or authorization deadline relationships.
+- Test both canonical identifier formats, address order, mixed identity snapshots and exact HMAC
+  bytes across restarts, application and database time zones. Preserve microseconds through both
+  Drizzle and Postgres.js. Inspect diagnostics, security metadata and browser responses for
+  identifiers and digests.
+- Race cleanup with resend and consumption. Retain expired identity OTP rows only for authorized
+  resends until the sequence deadline. Reject consumption after OTP expiry. Verify fresh
+  verification UUIDs, unchanged authorization deadlines and rejection after elapsed authorization.
+  Replace the session between steps, regenerate recovery codes before resend and remove or recreate
+  referenced records. Reject missing or stale live references at each step and under final locks.
 - At M1, verify [identifier hashing](08-security.md#verification-identifiers) across enabled
   verification flows. Check that stored identifiers omit the original email or token, different
-  purposes for one address remain distinct, and lookup, resend, consumption and cleanup work.
-  Exercise a missed hash lookup and check application and database logs for exposed fallback
-  identifiers. Repeat when adding providers.
-- At M1, verify [email OTP storage and rotation](08-security.md#email-verification-codes) with test
-  codes. Check that stored values are encrypted, resending invalidates the previous code even when
-  emails arrive out of order, and the latest code works only once. Include concurrent resend
-  attempts. Test six digits including a leading zero, expiry just before and at five minutes,
-  success after two incorrect attempts and rejection after three failures even with the correct
-  code.
+  purposes for one address remain distinct, and lookup, resend, consumption and cleanup work. Check
+  application and database logs for exposed identifiers, including on failed lookups. Repeat when
+  adding providers.
+- Test [OTP generation and storage](08-security.md#email-verification-codes) on disposable
+  PostgreSQL with controlled clocks and synthetic codes. Check secure generation, leading zeros and
+  rejection of non-string input, whitespace, signs, non-ASCII digits and incorrect lengths. Verify
+  binary round trips, no plaintext storage, no sensitive diagnostics and safe rejection of malformed
+  digests. Confirm no email is sent before commit or on uncertain issuance.
+- Keep [RFC 4231 vectors](https://www.rfc-editor.org/rfc/rfc4231) alongside application fixtures for
+  [canonical OTP input](08-security.md#otp-verification-input). Compare exact bytes and digests
+  across processes and restarts. Include null fields, zero and versions beyond JavaScript's safe
+  integer range. Reject changes to the format, UUID, purpose, destination, registration context,
+  user ID, version or code. Verify shared sign-in and reauthentication compatibility.
+- Force consecutive numeric collisions during resend. Verify regeneration using the previous
+  context, rollback preserving the previous valid verification and no extra digest history.
+- Exercise [planned and emergency rotation](04-configuration.md#otp-secret-rotation) for each key
+  and both together. Verify exact fingerprint bytes and ordering. Reject missing, malformed, equal
+  or stale keys and missing singleton state without automatic repair. Test API and CLI startup
+  during maintenance, including before isolation. Reject concurrent rotations.
+- Interrupt maintenance before and after isolation. Confirm the initial timestamp cannot start the
+  wait. Test the reset, uncertain isolation, unexpected restarts, partial deployment and exact 300-
+  and 900-second boundaries. Combined rotation waits only 900 seconds. Verify immediate emergency
+  retirement and no early reopening with a changed accounting key.
+- Exercise all accounting scopes, active signup identifiers, in-flight delivery and recovery
+  authorizations. Verify no early counter reset, invalidation of outstanding proofs, fresh issuance
+  and routine preservation of sessions and saved codes. Lose acknowledgement of the atomic
+  fingerprint update and maintenance release. Reconcile on the primary. Restore an old fingerprint
+  and verify access stays closed pending reconciliation. Check diagnostics for leaks.
+- Race issuance and resends across API processes, including ordinary sign-in against
+  reauthentication. Accept at most one issuance per cooldown. Rejected resends preserve the code and
+  expiration. Accepted resends invalidate the old code without resetting address-level failures.
+  Deliver emails out of order and test lost issuance acknowledgements without automatic replay. Keep
+  sign-in, email change and recovery purposes separate as enabled.
+- Race correct submissions with one another and with the third incorrect attempt. Race failed
+  attempts with resends. Allow one consumption at most. Verify committed wrong attempts update both
+  counters together. Test success after two errors and rejection after three even with the correct
+  code. Test immediately before, at and after expiry, including expiry between a valid comparison
+  and deletion. Change the user authentication version during issuance and verification. Never
+  replace the captured version.
+- Test [OTP coordination](03-architecture.md#otp-coordination) across restarts and separate API
+  processes. Verify the runtime role has the required insert, select, update and returning-column
+  privileges. Race first requests creating the same accounting row. Test the last shared IP slot
+  across addresses and independent progress for unrelated clients. Race cleanup with requests and
+  preserve active accounting. Verify all six columns, exactly two indexes, deterministic lock order
+  across scopes, canonical IP equivalence, stable protected identifiers and scope separation. Remove
+  inactive empty rows only after registration context expires or is invalidated.
+- Reject unknown scopes, malformed digests, null histories, null or infinite elements, nonstandard
+  lower bounds, multidimensional arrays before one-dimensional operations, excess entries and
+  prohibited failure histories. Exercise shuffled and repeated timestamps without losing charges.
+  Test exact rolling boundaries at microsecond precision, simultaneous limits with different
+  deadlines and rounding the longest wait up. Reach ten failures across replacement codes. Check
+  charges for missing, expired and exhausted codes and no OTP charge for malformed or blocked
+  requests. Compare known and unknown accounts including suppressed sends and throttling. Rotate the
+  rate-limit key with active counters across instances and verify no early reset.
+- Terminate processes before and after commit, lose acknowledgements, time out locks and fail
+  counter updates. Check atomic rollback, durable committed charges, no automatic replay and no
+  authentication without confirmed consumption. Distinguish database failures from wrong codes.
+  Verify SMTP holds no connection or transaction and failed delivery preserves the charge and
+  replacement.
+- Before adopting [Nodemailer](02-technology-stack.md#authentication-dependencies), verify bundled
+  declarations with strict TypeScript and test real SMTP delivery and per-message cancellation.
+  Reject malformed recipient input and caller-controlled headers and attachments. Verify the actual
+  envelope targets exactly the intended mailbox. Interrupt delivery and check uncertain acceptance
+  never causes a resend.
+- Exercise [delivery admission](03-architecture.md#authentication-email-delivery) under sustained
+  known and unknown account traffic. Compare public responses, timing and subsequent slot
+  availability after suppression. Exhaust all five slots and verify uniform 503 responses with no
+  committed issuance or OTP charge. Distinguish 429 and check complete capacity recovery.
+- Exercise each [SMTP timeout](04-configuration.md#email-configuration), the remaining HTTP budget,
+  CLI deadline and OTP expiry before sending. Cancel during DNS, TLS, authentication and
+  transmission. Keep sends active after successful HTTP completion and accept a later SMTP
+  acknowledgement. Cover explicit rejection, confirmed failure, lost final acknowledgement and
+  skipped sends. Check all outcomes without replay.
+- Test process loss, graceful shutdown and emergency maintenance. Check for unhandled rejections,
+  retained requests and lingering resources. Verify missing STARTTLS and invalid certificates
+  prevent production delivery. Test two separate notifications, isolated Mailpit instances and
+  synthetic recipients. Verify diagnostics and artifacts contain no sensitive data.
+- Measure request-to-issuance and SMTP acceptance separately from observed inbox arrival in
+  controlled tests. Compare median, 90th and 95th percentiles with sufficient samples. Aggregate
+  rejection, timeout, uncertain acceptance, concurrent send and resend counts without identifiers.
+- Run API clocks ahead of and behind PostgreSQL. Verify the persisted issuance deadline, unchanged
+  deadline after incorrect attempts and rejection on expiry during a lock wait. Verify cleanup and
+  API clock differences cannot cause early rejection or late acceptance.
 
 - Review every field against its
   [validation rules](03-architecture.md#validation-and-error-handling). Cover valid and invalid
@@ -589,6 +749,23 @@ shared workspaces are introduced.
   codes, copying, downloading, hash-only storage and no administrator retrieval. Reject codes from a
   replaced set, reuse (including concurrent attempts) and unverified replacement addresses. Check
   isolation from owner recovery.
+- Verify [recovery code storage](03-architecture.md#recovery-codes) with deterministic digest
+  fixtures and binary round trips. Check independent 128-bit generation, purpose and user binding,
+  both accepted input formats, leading zeros, case and strict rejection before decoding. Verify all
+  ten slots, digest length, uniqueness, fresh UUIDs on replacement and deletion with the user.
+- Repeat onboarding and race initial requests without overwriting an existing set. Race manual
+  regenerations and verify only one complete set remains valid. Simulate partial insertion failure,
+  missing or inconsistent sets and uncertain commits. Reject invalid sets and withhold unconfirmed
+  codes. Check role exclusion, generic errors and timing for unknown accounts, owners and invalid
+  codes. Verify manual regeneration preserves the session and authentication version.
+- Test [recovery limits](08-security.md#otp-rate-limits) across processes and CLI invocations.
+  Charge initial and final submissions independently. Check each threshold, database constraints,
+  isolation from sign-in, destination limits, no fabricated CLI IP and safe rate-limit key rotation.
+  Verify the sequence deadline survives OTP replacement and consumption. Exercise final lock waits,
+  equality, CLI confirmation, earlier session freshness expiry and failed revival by resend.
+- Verify explicit copy, manual selection after clipboard denial, plain-text filename and contents,
+  no browser persistence or redisplay via back navigation and no disclosure on interrupted
+  responses. Verify the owner CLI never issues regular codes.
 - Verify setup issues codes without automatic expiration. Test failed-attempt limits and confirm
   security logs contain events without codes. Manual regeneration requires recent authentication and
   notifies the current address. Successful recovery revokes all sessions and notifies both
@@ -600,6 +777,24 @@ shared workspaces are introduced.
   notifications contain no codes, confirmation precedes the redirect and reloading cannot reveal the
   codes again. Close the page before confirmation and verify sign-in with the new address and manual
   regeneration still work.
+- Test [identity changes](08-security.md#identity-changes) with altered destinations, substituted
+  users, purposes, sessions, versions and saved code records. Reject skipped steps, missing proof,
+  changed confirmation data and expired overall authorization despite repeated resends. Interrupt
+  the handoff between OTP steps. Revoke or replace the session or expire freshness just before the
+  final update. Verify the initiating session is locked and checked.
+- Race recovery with ordinary changes, another recovery using the same code and manual regeneration.
+  Race two accounts claiming one address, opposing changes and registration on each address. Confirm
+  one valid outcome, preserved rate histories and correct invalidation of registration identifiers.
+- Fail the [account update](03-architecture.md#account-email-update) after version increment and
+  session deletion. Verify rollback preserves old recovery codes and sessions while consumed OTPs
+  stay spent. Lose commit acknowledgements and verify no replay or code release. Confirm success
+  invalidates stale attempts and every session, preserving identity, ownership and data.
+- Verify the pre-confirmation warning and rejection of all previous codes after regular email
+  changes. Check sign-out everywhere and ordinary reauthentication preserve the set. Exclude the
+  owner from regular recovery and code issuance even after an email change. Interrupt completion
+  before display. Verify allowlisted, non-cacheable responses, no redisplay and recovery through
+  fresh sign-in and regeneration. Fail notifications and check committed results, security events
+  and sanitized diagnostics for leaks. Exclude codes from URLs, logs and notifications.
 - Check [email normalization](08-security.md#email-normalization) across all account flows. Confirm
   case and surrounding whitespace variants identify one account, dots and plus tags remain distinct,
   and PostgreSQL rejects uppercase or duplicate inserts. Compare application and database
@@ -616,14 +811,57 @@ shared workspaces are introduced.
   direct attempts to set an avatar URL fail without changing the null value.
 - Check [user timestamps](03-architecture.md#users) before and after successful and failed sign-ins,
   profile edits, email changes, ordinary requests and session refreshes. Verify `last_login_at`
-  starts null and clients cannot set it.
-- Test [session lifetime](08-security.md#session-lifetime-and-renewal) before and at each deadline.
-  Verify no early or background timer renewal, renewal on eligible use after 24 hours and rejection
-  after seven days without renewal. Renew near day 30 and verify that `sessions.created_at` stays
-  unchanged. Check the stored expiry and cookie lifetime against the remaining time. Test repeated
-  requests near the deadline for unnecessary renewal writes. Check that both Fastify and Better Auth
-  reject the session at the absolute limit even before cleanup. Verify cleanup removes it even if
-  `expires_at` is later.
+  starts null and clients cannot set it. Reauthentication must preserve it. Fail session insertion
+  and timestamp updates independently and verify both roll back while consumption stays committed.
+- Test [authentication versions](03-architecture.md#session-creation-and-account-wide-revocation)
+  with independently controlled PostgreSQL connections. Complete recovery between issuance and
+  consumption. Change the version between consumption and insertion or replacement. Reject stale
+  attempts even when the email still matches. Delete and recreate the account with the same email
+  and initial version. Never transfer an old attempt to the new account or registration.
+- Race sign-in with sign-out everywhere in both commit orders. A session created first must be
+  revoked. Revocation first must prevent stale insertion. Verify all three account-wide triggers and
+  rollback of the version increment and account changes on failed revocation. Test exact values
+  beyond JavaScript's safe integer range, rejection of negative values and client writes, and no
+  reset, decrement or increment during unrelated operations.
+- Test [session lifetime](08-security.md#session-lifetime-and-renewal) with controlled clocks and
+  synthetic timestamps. Check immediately before and exactly at 24 hours, seven days without renewal
+  and 30 days from creation. Include activity just before renewal becomes due followed by
+  inactivity. Verify all API processes reject stale cookies at either deadline before cleanup.
+  Verify cleanup removes sessions even when `expires_at` exceeds the absolute limit.
+- Exercise renewal through the filtered browser API. GET requests and Server Component rendering
+  must never renew sessions. Check no background timer renewal, authenticated POST revalidation,
+  origin and CSRF rejection, non-cacheable responses and cookie forwarding through Next.js. Verify
+  no automatic replay after failed or interrupted renewal.
+- Test [browser renewal](03-architecture.md#browser-session-renewal) with controlled clocks and
+  synthetic sessions. Cover keyboard-only, touch, navigation, form and task interactions. Cross the
+  threshold in a long-lived tab without a timer. Check substantial clock skew in both directions and
+  clock changes while open. Verify `renewAfter` before eligibility, when due and once capped.
+  Mounting, focus, visibility changes, hover, mouse movement, prefetching, background fetches and
+  automatic revalidation must never trigger renewal.
+- Verify one in-flight POST per tab and bounded attempts during rapid input and outages. Lose the
+  cookie response after a committed renewal. Check read-only reconciliation before another attempt
+  and recovery without a duplicate extension. Exercise a stale tab after another tab renews. Start
+  sign-out during renewal and deliver the response late. Check scheduling state stays cleared across
+  tabs and no revoked session regains access.
+- Race [renewals](03-architecture.md#sessions) across tabs and API processes. Verify PostgreSQL time
+  is read after locking, including expiration during the wait. Check no duplicate extension,
+  shortening or change to token, creation time or freshness. Change unrelated metadata and confirm
+  eligibility is unaffected. Only actual renewal updates `updated_at`. Lose commit acknowledgement
+  and verify no assumed cookie or write replay.
+- Renew with fewer than seven days remaining. Once capped, verify no further extension requests or
+  writes. Repeat [cookie-only recovery](08-security.md#session-cookie-recovery) before and after
+  capping. Assert zero session writes, unchanged deadlines and rejection after expiry or revocation.
+  Test both modes for strict inputs, origin, CSRF, rate limits, ownership and absence of credentials
+  from JSON, logs and diagnostics.
+- Check serialized `Expires` against the confirmed effective deadline rounded down to seconds,
+  absence of `Max-Age` and preservation of cookie attributes. Test browser storage and delayed
+  delivery across supported engines with clock skew. Verify independent server enforcement.
+- Deliver responses out of order across tabs, after fresh sign-in and after confirmed, failed and
+  unconfirmed sign-out. Include in-flight cookie recovery. Check actual browser cookies and server
+  authorization as well as application state. Verify reconciliation when a live session remains.
+- Verify renewal preserves the credential, freshness, revocation and security event behavior across
+  API processes. Check strict TypeScript compatibility and repeat on relevant dependency upgrades.
+  Reopen the design if race handling cannot be demonstrated.
 - Test [session navigation and privacy](08-security.md#session-navigation-and-privacy) after expiry
   and sign-out. Accept a valid internal destination. Reject external, scheme-relative and disguised
   external destinations and fall back to All projects. Compare missing and unauthorized private
@@ -637,20 +875,110 @@ shared workspaces are introduced.
   15-minute boundary, including direct requests. Verify ordinary activity and renewal cannot extend
   freshness, OTP reauthentication restores access and normal work remains available. Check every
   protected action and preserve separate authorization and email verification rules.
+- Test [OTP reauthentication](08-security.md#otp-reauthentication) with registration disabled. Use a
+  valid ordinary sign-in code for the same account and test the reverse direction. Verify shared
+  limits, attempt counts, the resend cooldown and resend rotation. Reject identity overrides,
+  account switching and a verified email change between issuance and submission. An incorrect code
+  must leave the valid initiating session and its original freshness intact.
+- Verify [session replacement](03-architecture.md#session-replacement) issues a new UUID, token and
+  creation time with new rolling, absolute, renewal and freshness deadlines. All API processes must
+  reject the old session. Preserve unrelated device sessions and their freshness. Race multiple
+  tabs, renewal, sign-out and account recovery. Accept at most one replacement per initiating
+  session and never restore revoked access.
+- Fail replacement after OTP consumption, including failed invalidation. Verify the code stays
+  spent, no replacement cookie is released on failure and unwanted sessions are resolved safely.
+  Lose commit acknowledgement or the browser response and verify reconciliation or fresh sign-in
+  without automatic replay.
+- Exercise [guarded account lookup](03-architecture.md#guarded-account-lookup) through Fastify,
+  Drizzle and Postgres.js. Test missing, unknown or lost operation context after consumption before
+  lookup and after lookup before insertion. Reject without ordinary sign-in fallback, account
+  disclosure, a replacement cookie or reuse of the consumed code.
+- Reject deleted, unverified, ambiguous, mismatched and incomplete identities. Change email
+  ownership or verification status between lookup and locked replacement. Verify no unintended
+  promotion, linked-account removal or unrelated session revocation.
+- Test issuance, resend, session reads and other supported operations with registration disabled.
+  With registration closed, verify initial owner first sign-in and ordinary existing-user sign-in.
+  Race ordinary sign-in and reauthentication for the same account. Verify isolated contexts,
+  unchanged attempt limits and the shared resend cooldown.
+- Verify replacement insertion and conditional deletion share one transaction and connection. Reject
+  duplicate session creation. Require independent proof of exactly one guarded commit. Test expiry
+  while waiting for locks.
+- Interrupt the response after commit and verify cookie suppression. Exercise targeted cleanup and
+  cleanup failure. Verify undelivered sessions appear in session management, support individual and
+  global revocation and are invalidated by account recovery. Test expiry and scheduled cleanup.
+  Verify the old credential cannot retrieve or revoke the new session and diagnostics contain no
+  credentials.
+- Commit replacement before sign-out with the old cookie. Test delayed responses after another
+  account signs in and repeat races without browser coordination. Check database enforcement and
+  actual browser state. Repeat affected tests after Drizzle ORM, Postgres.js and Node.js upgrades.
+- Remove permissions or modify the resource while the prompt is open. Verify no protected action
+  runs automatically. Recheck permissions, resource state, freshness and confirmations on explicit
+  resubmission.
+- Test [browser authentication responses](08-security.md#browser-authentication-responses) through
+  separate API processes. Check OTP sign-in, current session, session lists and errors against the
+  field allowlists. Verify multiple cookie updates survive filtering. Confirm no unfiltered route is
+  exposed and no raw token appears in JSON or JavaScript-managed storage. Repeat for new flows.
 - Test [session revocation](08-security.md#session-cookies) with two signed-in browser contexts.
   Revoke the second session from the first. With its original cookie still present, the second
   context must lose access on its next protected request. Confirm the first session still works.
+  Reject another user's session UUID and verify that user's session remains active.
+- Test [session credential generation and validation](08-security.md#session-token-storage) with
+  synthetic values. Verify 32 random bytes, 43 Base64url characters without padding and SHA-256 over
+  the original bytes. Reject incorrect lengths, padding, whitespace, ordinary Base64 symbols,
+  nonzero unused trailing bits and UUIDs before any session query. Verify that even a correctly
+  encoded digest cannot authenticate as the corresponding token.
+- Verify the generated migration and strict Drizzle types for
+  [`token_digest`](03-architecture.md#sessions). Round-trip binary values including zero and high
+  bytes through Postgres.js on disposable PostgreSQL. Reject null, duplicate, 31-byte and 33-byte
+  digests. Check the unique lookup index and absence of a duplicate index. Verify no raw token is
+  stored and general queries and response schemas omit the digest.
+- Withhold credentials on rollback or uncertain commit. Verify renewal and cookie-only recovery
+  preserve the browser-supplied token and cannot reconstruct it without the original cookie. Verify
+  replacement generates a new token and digest and invalidates the original across API processes.
 - Test [session token safeguards](08-security.md#session-token-storage) over HTTPS. Inspect
   [session cookies](08-security.md#session-cookies) on sign-in and renewal in local HTTP development
   and HTTPS production. Verify the exact cookie name in each environment, including lookup and
   removal on sign-out. Verify the environment-specific Secure flag, HttpOnly, SameSite=Lax, Path=/
-  and no Domain attribute. Verify the browser withholds them from sibling and child subdomains.
-  Check logs and non-authentication responses for token or cookie leaks. Verify sign-out invalidates
-  the current session and recovery invalidates every session.
+  and absence of Domain, Partitioned and signatures. Verify host isolation across sibling and child
+  subdomains. Reject duplicate session cookie names in either order before a parser selects a value.
+  Cover Server Actions including internal forwarding, Route Handlers and Fastify. Verify rejection
+  before header reconstruction or decoding. Check invalid cookies cannot authorize mutations and
+  multiple upstream `Set-Cookie` headers stay separate. Reject the development cookie in production.
+  Check application and database logs and diagnostics for tokens, digests, cookies, SQL and
+  sensitive parameters. Check every browser response for digests and credentials outside the
+  designated cookie. Verify account recovery invalidates every session.
+- Exercise cookie issuance, lookup, renewal, recovery and deletion in Chromium, Firefox and WebKit.
+  Verify isolation between `taskimum.localhost`, `test.taskimum.localhost` and Mailpit. Keep
+  [Playwright's production build](#browser-test-servers) working over test HTTP. Verify HTTPS behind
+  the intended reverse proxy and reject deployed production configurations using HTTP.
+- Test [CSRF checks](08-security.md#csrf-protection) through the full browser, Next.js and Fastify
+  path, including legitimate Server Actions and both renewal modes. Reject missing, null, malformed,
+  duplicate, ambiguous or mismatched origins. Vary scheme, host and port. Verify forwarding
+  preserves the validated origin, ignores client overrides and Fastify independently rejects invalid
+  origins. Cover absent and valid Fetch Metadata, and reject all present values except `same-origin`
+  for mutations. Reject renewal without JSON or the required custom header.
+- Verify rejected requests and safe methods cannot send codes, mutate application or authentication
+  state or change cookies, including through fallback cleanup.
+- Test [sign-out](08-security.md#sign-out) with
+  [controlled interruptions](#database-cancellation-tests). Confirm preliminary lookup skips renewal
+  even when due. Cover expired sessions, missing or invalid cookies, already absent sessions and
+  repeated requests. A matching committed deletion must skip the confirmation query. Verify
+  reconciliation uses both original IDs on the primary. After confirmed revocation, every API
+  process must reject the session even after concurrent renewal or a delayed renewal response.
+- Fail the preliminary lookup, deletion and confirmation independently. Test unavailable PostgreSQL
+  and a lost acknowledgement with and without subsequent proof of absence. Read from a separate
+  connection while deletion remains uncommitted. A visible active row must yield `unconfirmed` until
+  the transaction resolves. Require definitive deletion failure and confirmed activity for
+  `failure`. Check event recording, no automatic deletion retry, appropriate Problem Details status
+  and [sanitized logging](08-security.md#authentication-logging) across API processes.
+- Check separate removal headers and non-cacheable sign-out and error responses. Test Next.js
+  fallback with Fastify unavailable or removal headers missing, including production prefixes,
+  cookie scope and preservation of unrelated cookies. Invalid origins, failed CSRF checks and GET
+  requests must never trigger cleanup. Verify [warnings](07-ui-ux.md#session-expiry-and-sign-out),
+  private state removal across tabs and browser history, and no local success on a lost response.
 - At M1, verify [both IP columns](03-architecture.md#ip-address-columns) round-trip IPv4 and IPv6
-  through the selected adapter. Test Better Auth empty-string normalization, missing values and
-  rejection of client writes. Verify direct database writes reject malformed addresses and ranges
-  such as IPv4 /24 and IPv6 /64.
+  through Drizzle. Test empty-string normalization, missing values and rejection of client writes.
+  Verify direct database writes reject malformed addresses and ranges such as IPv4 /24 and IPv6 /64.
 - At M1, test [client IP handling](08-security.md#client-ip-handling) with verified IPv4 and IPv6
   addresses. Verify the full sign-in IP survives renewal, unavailable addresses remain null, rate
   limits work and spoofed headers cannot change stored addresses or bypass limits.
@@ -659,6 +987,16 @@ shared workspaces are introduced.
   all [security event types and outcomes](08-security.md#security-event-types-and-outcomes). Reject
   unknown values, distinguish incorrect sign-in codes from rate limits and verify translated
   descriptions.
+- Verify all four [sign-out outcomes](08-security.md#sign-out) with SQL `NULL` metadata. Reject
+  `unconfirmed` for every other event type in both backend validation and PostgreSQL. Verify missing
+  or invalid cookies never produce a successful revocation event. Check the original verified user
+  ID and translated [personal activity](07-ui-ux.md#personal-security-activity). When identity is
+  unverified, assert a null user ID and exclusion from personal activity.
+- Exercise [sign-out event persistence](08-security.md#sign-out-event-persistence) with insertion
+  failure after both confirmed revocation and confirmed failure. Test unconfirmed revocation with
+  storage available and unavailable, a lost insert acknowledgement and insufficient remaining time.
+  Verify the established outcome and cookie cleanup are unaffected, no uncertain insert is replayed
+  and every failed or skipped attempt emits only the approved warning fields.
 - Test [security events](08-security.md#security-events) for coverage, secret exclusion, user
   isolation and repeated failures. Verify that each success and permitted incorrect code is
   recorded. Test independent IP windows, suppression without extending the window, logging at the
@@ -686,44 +1024,45 @@ shared workspaces are introduced.
   only. Missing, malformed or unrecognized headers must not block sign-in or change permissions.
   Check the fallback label in both lists and test
   [both family columns](03-architecture.md#device-labels) in both tables for nulls, trimming, empty
-  values, lengths 1, 64 and 65 and rejected client writes. Verify `sessions.user_agent` remains
-  null.
+  values, lengths 1, 64 and 65 and rejected client writes.
 - Test [scheduled cleanup](08-security.md#scheduled-cleanup) after successful startup, after
   downtime and at the 24-hour interval. Verify concurrent startup and scheduled runs cannot overlap
   across instances. Expired sessions and codes must already fail even if cleanup is overdue. Verify
   cutoff boundaries, preservation of active records, failure logging without secrets and successful
   retry on the next run.
+- Force lock waits on
+  [session creation and replacement](03-architecture.md#session-creation-and-account-wide-revocation).
+  Verify both initial timestamps match the same post-lock instant and that all three deadlines use
+  it.
 - Verify [session mappings](03-architecture.md#sessions) with multiple sessions for one user, null
-  metadata, duplicate token rejection, required fields, user references, expiration and timestamps.
-  Permanently delete a test user and verify all their sessions disappear while sessions belonging to
-  other users remain intact.
-- Verify the [user field mappings](03-architecture.md#users) through Better Auth and PostgreSQL.
-  Check required fields, email uniqueness, verification and avatar defaults, and timestamp behavior
-  on profile changes.
+  metadata, required fields, user references, expiration and timestamps. Permanently delete a test
+  user and verify all their sessions disappear while sessions belonging to other users remain
+  intact.
+- Verify [user fields](03-architecture.md#users) through Fastify, Drizzle and PostgreSQL. Check
+  required fields, email uniqueness, verification and avatar defaults, and timestamp behavior on
+  profile changes.
 - Before M8 GitHub sign-in, test [OAuth token handling](08-security.md#oauth-token-storage) for
   first sign-in, linking and repeat sign-in. Verify requested and granted scopes, persistent
   identity, absence of unnecessary tokens and encryption of each required token at rest. Test null
   and empty values, exact token round trips, documented length boundaries, missing and invalid
   expirations, rejection of expired credentials and client writes, and token exclusion from
   responses, logs and frontend configuration.
-- Test [provider identifiers](03-architecture.md#accounts) for missing, empty and whitespace-only
-  values, including direct database writes. Reject client overrides and unconfigured providers.
-  Verify exact casing, provider-specific format and length boundaries, and stable GitHub identity
-  after a username change.
-- Test [provider account uniqueness](03-architecture.md#accounts) with concurrent link attempts.
-  Reject one provider identity linked to different users and two identities from the same provider
-  linked to one user. Allow the same external ID across distinct providers. Permanently delete a
-  test user and verify all their local provider links are removed while other users retain theirs.
-- At M1, test the [account schema](03-architecture.md#accounts) without `password` before finalizing
-  migrations. Cover first owner sign-in with an unverified email, OTP signup and repeat sign-in,
-  recovery and provider account reads and writes. Verify password sign-in, creation and reset cannot
-  succeed. If the column is required, repeat with the null-only fallback and verify PostgreSQL
-  rejects non-null writes.
-- At M1, exercise the selected Better Auth adapter against PostgreSQL for all four
-  [authentication tables](03-architecture.md#authentication-tables). Verify inserts use the database
-  default, stored IDs are UUIDv7 and Better Auth receives the same IDs. Exercise OTP verification,
-  sign-in, session lookup and sign-out. Test provider account creation with a fixture if the OTP
-  flow creates no account row.
+- At M8, test [provider identifiers](03-architecture.md#accounts) for missing, empty and
+  whitespace-only values, including direct database writes. Reject client overrides and unconfigured
+  providers. Verify exact casing, provider-specific format and length boundaries, and stable GitHub
+  identity after a username change.
+- At M8, verify PostgreSQL UUIDv7 generation and test
+  [provider account uniqueness](03-architecture.md#accounts) with concurrent link attempts. Reject
+  one provider identity linked to different users and two identities from the same provider linked
+  to one user. Allow the same external ID across distinct providers. Permanently delete a test user
+  and verify all their local provider links are removed while other users retain theirs.
+- Verify the passwordless flows for initial owner sign-in with an unverified email, OTP signup,
+  repeat sign-in and recovery. Confirm there is no password storage or route to create, reset or
+  sign in with a password.
+- Exercise the [authentication tables](03-architecture.md#authentication-tables) against disposable
+  PostgreSQL. Check UUIDv7 generation on all seven non-singleton M1.1 tables and fixed keys on both
+  singletons. Exercise OTP verification, sign-in, session lookup and sign-out as implemented. Reject
+  client-supplied verification IDs and check that logs and public responses omit stored IDs.
 - Test [email changes](08-security.md#email-changes) for regular users and the owner. Reject
   skipped, invalid or reused codes without changing the address. After success, verify all sessions
   are invalid, including the initiating session, fresh sign-in works with the new address, the
@@ -750,6 +1089,11 @@ shared workspaces are introduced.
   promotion and all six startup cases in development and production. Check that failures prevent
   listening, removal is silent and a changed value warns without logging either email or changing
   ownership.
+- Race matching and different owner addresses. Verify the first committed owner wins, with a
+  separate initialization read after the advisory lock. Test lock timeout, inconsistent state, setup
+  rollback and successful restart. Verify exactly one unverified owner, one UTC workspace and one
+  settings row without a session. Fail first session creation and check verification and login time
+  roll back. Complete a fresh sign-in and verify both updates commit with the session.
 - At M0.5, verify inferred TypeScript types for the
   [registration mode enum](03-architecture.md#application-settings) accept only supported values.
   Reconsider the enum if inference produces unrestricted `string`. Test database rejection of null,
@@ -758,11 +1102,41 @@ shared workspaces are introduced.
 - Test [registration](08-security.md#registration) defaults, explicit initial values and rejection
   of unsupported modes. Verify that owner changes survive restarts and redeployments with the
   variable removed or set to a different supported value.
-- Race signup against disabling registration across two API instances using PostgreSQL. Force each
-  [commit order](08-security.md#registration) and verify the result in the database.
+- Verify each API process can validate sessions and OTP digests created by another process. Check
+  that changing modes preserves shared rate limits. For unknown addresses, confirm code delivery
+  when open and no delivery when disabled. Check that responses and registration rejections hide
+  account existence.
+- Exercise all public user creation paths with
+  [registration transactions](03-architecture.md#authentication-transactions). Verify schema
+  compatibility, reuse of the same connection and rollback on failure.
+- Race signup against disabling registration across two API instances with independently controlled
+  connections to disposable PostgreSQL. Force both [commit orders](08-security.md#registration).
+  Verify the lock and `users` insert share a connection and transaction, and the lock lasts until
+  commit or rollback. Confirm different users can register concurrently and simultaneous attempts
+  for one identity create at most one user.
+- Test the [registration identifier](03-architecture.md#otp-coordination) before and after
+  independent consumption. Reject IP-row values and missing or mismatched identifiers. Reject
+  identifier-only requests. Verify a consumed verification can be deleted without losing the
+  identifier. Race cleanup, key rotation and accepted resends between consumption and registration.
+  Preserve valid attempts or require a fresh code after invalidation.
+- Claim, release, delete and recreate accounts between issuance, consumption and registration.
+  Reject stale attempts even if the address becomes available again. Race opposing email changes and
+  verify both addresses lock in the [same order](03-architecture.md#identity-lock-order). Verify
+  atomic identifier invalidation and rollback with unchanged accounting.
+- Revoke all sessions or recover the account between registration and first session insertion.
+  Verify comparison with the original returned UUID and version blocks stale session creation. Fail
+  registration after OTP consumption and lose commit acknowledgements. Verify no automatic replay,
+  code reuse or premature credential release.
+- Change mode between selection and insertion. Test missing settings, lookup failure, lock timeout
+  and failed insertion. Verify rejected registrations create no user or session. Confirm existing
+  users can still sign in when only the mode lookup fails. Fail session creation after user creation
+  and verify the committed user remains without a usable session or automatic OTP or write replay.
+  Confirm a fresh sign-in succeeds.
 - Request a signup code while registration is open, disable registration on another API instance and
-  verify the pending signup fails immediately without restarting. Confirm existing users can still
-  sign in and the security log records the actor and both modes.
+  verify the pending signup fails immediately without restarting. Reopen registration and verify the
+  consumed code cannot be reused. Confirm existing users can sign in while registration is disabled
+  and the security log records the actor and both modes.
+- Repeat registration and transaction tests on relevant database and dependency upgrades.
 - Check that only the application owner can change registration settings, including through direct
   API requests. Verify that ownership alone cannot read another user's private tasks.
 - Verify that only the application owner can retrieve
@@ -780,20 +1154,21 @@ the [UTF-8 size limit](03-architecture.md#workspace-and-project-names). Accept 2
 bytes. Reject 2,049 bytes before grapheme counting. Verify a clear error for each limit and no
 truncation.
 
-Verify automatic workspace creation saves the
-[browser time zone](03-architecture.md#workspace-time-zone) when it differs from the server time
-zone and uses `UTC` for missing or unsupported values. Confirm a later browser time zone change
-leaves the workspace unchanged. Test owner updates with `Asia/Jerusalem` and `UTC`. Verify unknown
-names and `+02:00` produce a validation message without changing the saved value. Reject changes by
-other users.
+Verify registration saves the [browser time zone](03-architecture.md#workspace-time-zone) when it
+differs from the server time zone and uses `UTC` for missing or unsupported values. Confirm a later
+browser time zone change leaves the workspace unchanged. Test owner updates with `Asia/Jerusalem`
+and `UTC`. Verify unknown names and `+02:00` produce a validation message without changing the saved
+value. Reject changes by other users.
 
 Verify PostgreSQL generates the
 [workspace ID and timestamps](03-architecture.md#workspace-ids-and-timestamps) on insert. Check for
 UUIDv7. A rename must preserve `id` and `created_at` and update `updated_at`. Saving the same name,
 restarting the backend and creating or editing tasks must leave both workspace timestamps unchanged.
 
-Verify registration creates one personal workspace per account. Test retries and concurrent creation
-attempts for the same owner. Confirm PostgreSQL rejects duplicates and permits different owners.
+Verify registration creates one directly owned personal workspace per account with the approved
+defaults and no membership row. Fail workspace creation and confirm the user insert rolls back. Fail
+session creation after registration and confirm both rows survive. Test fresh sign-in and concurrent
+creation attempts. Confirm PostgreSQL rejects duplicates and permits different owners.
 
 Test the [unique index](03-architecture.md#project-name-uniqueness) with concurrent equivalent names
 in one workspace. Only one insert may succeed. Check final comparison values at 2,047, 2,048 and

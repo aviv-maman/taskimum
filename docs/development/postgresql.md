@@ -29,18 +29,20 @@ REVOKE ALL ON DATABASE taskimum FROM PUBLIC;
 GRANT CONNECT ON DATABASE taskimum TO taskimum_app, taskimum_migrator;
 GRANT CREATE ON DATABASE taskimum TO taskimum_migrator;
 \connect taskimum
-GRANT CREATE ON SCHEMA public TO taskimum_migrator;
+GRANT CREATE, USAGE ON SCHEMA public TO taskimum_migrator;
+GRANT USAGE ON SCHEMA public TO taskimum_app;
 
 CREATE DATABASE taskimum_test;
 REVOKE ALL ON DATABASE taskimum_test FROM PUBLIC;
 GRANT CONNECT ON DATABASE taskimum_test TO taskimum_test_app, taskimum_test_migrator;
 GRANT CREATE ON DATABASE taskimum_test TO taskimum_test_migrator;
 \connect taskimum_test
-GRANT CREATE ON SCHEMA public TO taskimum_test_migrator;
+GRANT CREATE, USAGE ON SCHEMA public TO taskimum_test_migrator;
+GRANT USAGE ON SCHEMA public TO taskimum_test_app;
 ```
 
-Grant [application privileges](../planning/04-configuration.md#postgresql-roles) as tables are
-introduced. Never run the API as the administrator or migrator.
+Use the [permission commands](#local-files-and-commands) for application tables. Never run the API
+as the administrator or migrator.
 
 ## Restrict local connections
 
@@ -77,13 +79,22 @@ the blank URL using the corresponding role. Percent-encode special characters in
 Processes running as the same Windows user can read each other's files. Separate files prevent
 accidental loading but do not provide OS-level access isolation.
 
-- Start the service manually. Run `pnpm env:check`, then `pnpm dev:api`. Startup checks the database
-  identity and privileges before listening. Stop the API before stopping PostgreSQL.
-- For disposable development data, run
-  [`pnpm db:push`](../planning/04-configuration.md#development-database-push) in an interactive
-  terminal. Review the destination and SQL before accepting.
-- For migration tests, generate a local batch with `pnpm db:generate --name=add-registration-mode`.
-  Review the SQL and run `pnpm db:migrate:test` against an empty test database. Use
-  [`pnpm db:migrate`](../planning/10-development-workflow.md#migration-execution) for a separately
-  prepared migration target. Never replay the same changes over a schema created by push.
-  Development migrations stay out of Git.
+Start PostgreSQL manually and run `pnpm env:check`. Stop application traffic during schema changes.
+From the repository root, follow one row from left to right.
+
+| Target                 | Prepare default grants             | Apply schema           | Verify and grant access          |
+| ---------------------- | ---------------------------------- | ---------------------- | -------------------------------- |
+| Disposable development | `pnpm db:permissions prepare`      | `pnpm db:push`         | `pnpm db:permissions apply`      |
+| Migration target       | `pnpm db:permissions prepare`      | `pnpm db:migrate`      | `pnpm db:permissions apply`      |
+| Isolated test          | `pnpm db:permissions:test prepare` | `pnpm db:migrate:test` | `pnpm db:permissions:test apply` |
+
+Review the destination and SQL before accepting an interactive
+[push](../planning/04-configuration.md#development-database-push). For
+[migrations](../planning/10-development-workflow.md#migration-execution), generate a temporary batch
+with `pnpm db:generate --name=m1-database` and inspect it first. Start with an empty database. Never
+replay the same changes over a pushed schema. Keep development migrations out of Git.
+
+Repeat [provisioning](../planning/04-configuration.md#permission-provisioning) around rollback and
+restore. If verification fails, check ownership, inherited access and database grants with the
+administrator before retrying. Run `pnpm dev:api` only after provisioning. Startup checks identity,
+schema and effective permissions without changing grants. Stop the API before stopping PostgreSQL.

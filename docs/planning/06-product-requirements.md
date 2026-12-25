@@ -16,10 +16,12 @@ multiple projects. Leave additional workspaces, switching and team membership ma
 When workspace deletion becomes available after the MVP, require the owner to permanently delete all
 projects in the workspace first. Archived projects still count.
 
-When creating a workspace, detect its [time zone](03-architecture.md#workspace-time-zone) from the
-browser. Fall back to `UTC` if detection fails or returns an unsupported value. Later browser time
-zone changes never override the saved setting. Only the workspace owner can change it in workspace
-settings. Reject invalid manual changes with a validation message and preserve the saved value.
+At registration, detect and validate the workspace
+[time zone](03-architecture.md#workspace-time-zone) from the browser. Use `UTC` for missing or
+unsupported values and for the [initial owner](08-security.md#initial-application-owner) created at
+startup. Later browser time zone changes never override the saved setting. Only the workspace owner
+can change it in workspace settings. Reject invalid manual changes with a validation message and
+preserve the saved value.
 
 Require a project name. On creation and rename, preserve the chosen capitalization. Project names
 must be unique within each workspace independently of project keys. For comparison, normalize to

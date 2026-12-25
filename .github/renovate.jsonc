@@ -49,17 +49,8 @@
       "matchPackageNames": ["fastify", "@fastify/**"]
     },
     {
-      "groupName": "Better Auth",
-      "matchPackageNames": ["better-auth", "@better-auth/**"]
-    },
-    {
       "groupName": "database tooling",
-      "matchPackageNames": [
-        "drizzle-kit",
-        "drizzle-orm",
-        "postgres",
-        "@better-auth/drizzle-adapter"
-      ]
+      "matchPackageNames": ["drizzle-kit", "drizzle-orm", "postgres"]
     },
     {
       "allowedVersions": "26.x",

@@ -23,6 +23,7 @@
     "ASVS",
     "blockquotes",
     "Bowser",
+    "bytea",
     "cacheinfo",
     "Collina",
     "conninfo",
@@ -32,6 +33,7 @@
     "Gantt",
     "geolocation",
     "hashtextextended",
+    "HMAC",
     "hostable",
     "hostnames",
     "HSTS",
@@ -81,6 +83,7 @@
     "unreviewable",
     "uuidv",
     "WCAG",
+    "xact",
     "zizmor",
     "מערכת",
     "ניהול"

@@ -63,24 +63,23 @@ resource.
 
 ## Routing
 
-| Area                             | Plan                                                                                                     |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Routing hierarchy                | Workspace → Project → Resource                                                                           |
-| Workspace identifier             | Automatically generated unique slug without a personal name or email. No manual slug editing in the MVP. |
-| Project identifier               | Project key                                                                                              |
-| Task identifier                  | Human-readable task ID                                                                                   |
-| Other resource identifiers       | UUID initially                                                                                           |
-| URL naming                       | Plural nouns, kebab-case                                                                                 |
-| Filters and sorting              | URL search parameters                                                                                    |
-| Task views                       | URL parameter with saved preference fallback                                                             |
-| Task details                     | Dedicated URL, contextual panel later                                                                    |
-| Parallel and Intercepting Routes | Evaluate when needed                                                                                     |
-| Route protection                 | Server-side authentication and backend authorization                                                     |
-| Loading and errors               | Native Next.js conventions                                                                               |
-| Additional dependencies          | None                                                                                                     |
+| Area                             | Plan                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| Routing hierarchy                | Workspace → Project → Resource                                                              |
+| Workspace identifier             | Permanent [generated slug](03-architecture.md#workspace-slugs) without personal information |
+| Project identifier               | Project key                                                                                 |
+| Task identifier                  | Human-readable task ID                                                                      |
+| Other resource identifiers       | UUID initially                                                                              |
+| URL naming                       | Plural nouns, kebab-case                                                                    |
+| Filters and sorting              | URL search parameters                                                                       |
+| Task views                       | URL parameter with saved preference fallback                                                |
+| Task details                     | Dedicated URL, contextual panel later                                                       |
+| Parallel and Intercepting Routes | Evaluate when needed                                                                        |
+| Route protection                 | Server-side authentication and backend authorization                                        |
+| Loading and errors               | Native Next.js conventions                                                                  |
+| Additional dependencies          | None                                                                                        |
 
-Example path `/workspaces/ws-k7m4p9/projects/WEB/tasks/WEB-42`. Keep the workspace slug stable on
-rename.
+Example path `/workspaces/ws-a73f19c82d46b051ef9037ac/projects/WEB/tasks/WEB-42`.
 
 ### Settings and administration
 
@@ -115,7 +114,9 @@ At `/settings/security`, show active sessions with sign-in IP, current session i
 revocation controls. Separately show the user's own recent
 [security events](08-security.md#security-events) with event type, IP and date when available. In
 both lists, show [device labels](08-security.md#user-agent-privacy) such as `Chrome on Windows`.
-Display `Unknown device` when identification fails.
+Display `Unknown device` when identification fails. Exclude unattributed events. Translate the
+[`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Session revocation could not be
+confirmed.”
 
 ### OTP resend
 
@@ -143,13 +144,20 @@ When showing [recovery codes](08-security.md#regular-user-recovery) during setup
 that losing both email access and all codes may permanently lock them out. Explain that
 administrators cannot restore access.
 
+For every set, provide explicit **Copy** and **Download** actions. Keep manual selection available
+when [clipboard access](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) fails.
+Download plain text as `taskimum-recovery-codes.txt` without email or account identifiers. Warn
+users to secure both clipboard contents and files. Never persist codes in browser storage. Clear the
+display on exit and prevent redisplay through reload or back navigation.
+
 ### Recovery completion
 
-After [regular user recovery](08-security.md#regular-user-recovery) succeeds, show the 10
-replacement codes with **Copy** and **Download** buttons. Require confirmation that the user saved
-the codes before redirecting to sign-in with the new email address. If the user closes the page
-early, recovery remains complete. They can sign in with the new address and regenerate codes at
-`/settings/security`.
+Before a regular user confirms an email change or recovery, show the exact replacement address and
+warn that all 10 existing recovery codes will become invalid. After a confirmed change, show the
+[replacement codes](08-security.md#regular-user-recovery) once with the
+[setup controls](#recovery-code-setup). Require confirmation that the user saved the codes before
+redirecting to sign-in with the new email address. A missed or interrupted display leaves the change
+committed. Sign in with the new address and regenerate codes at `/settings/security` if needed.
 
 ### Administration About page
 
@@ -290,9 +298,21 @@ from assistive technologies and give every icon-only button an accessible name.
 
 When a session expires, redirect to sign-in and return to the
 [validated internal destination](08-security.md#session-navigation-and-privacy) after
-authentication. Never replay an interrupted write automatically. On sign-out, remove private views
-and data from the client. For permanent project deletion, explain why a new email code is required
-when the [freshness window](08-security.md#recent-authentication) expires.
+authentication. Never replay an interrupted write automatically. When the
+[freshness window](08-security.md#recent-authentication) expires, explain why a sign-in code is
+required for the protected action. After successful
+[reauthentication](08-security.md#otp-reauthentication), return to confirmation and require explicit
+resubmission, including for permanent project deletion.
+
+On [sign-out](08-security.md#sign-out), clear private views and state across open tabs and prevent
+stale views through browser history. Report local success only after receiving the cleanup response
+and clearing local state. Use these warnings as appropriate.
+
+- **Server revocation unconfirmed after local cleanup** — You have been signed out on this device.
+  We could not confirm that your server session was ended.
+- **Server session confirmed active after local cleanup** — You have been signed out on this device,
+  but your server session is still active.
+- **Request incomplete** — We couldn't confirm that you were signed out. Please try again.
 
 ### Archived project view
 

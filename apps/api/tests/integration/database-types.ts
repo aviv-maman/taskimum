@@ -2,6 +2,46 @@ import { sql } from "drizzle-orm";
 import { integer, pgTable, text } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { registrationMode } from "../../src/db/schema/application-settings.ts";
+import type {
+  sessions,
+  users,
+  VerificationContext,
+  verifications,
+} from "../../src/db/schema/auth.ts";
+import type { otpLimits } from "../../src/db/schema/otp-limits.ts";
+import type { securityEvents } from "../../src/db/schema/security-events.ts";
+
+export function checkAuthenticationTypes(
+  user: typeof users.$inferSelect,
+  session: typeof sessions.$inferSelect,
+  challenge: typeof verifications.$inferSelect,
+  limit: typeof otpLimits.$inferSelect,
+  event: typeof securityEvents.$inferInsert,
+) {
+  const version: bigint = user.authVersion;
+  const digest: Buffer = session.tokenDigest;
+  const deadline: string | null = challenge.authorizationExpiresAt;
+  const history: string[] = limit.requestTimes;
+  // @ts-expect-error Versions must never pass through floating point.
+  user.authVersion = 42;
+  // @ts-expect-error Digests use binary storage.
+  session.tokenDigest = "invalid";
+  // @ts-expect-error Unknown accounting scopes are not supported.
+  limit.scope = "session";
+  // @ts-expect-error Unknown event types are not supported.
+  event.eventType = "other";
+  // @ts-expect-error An existing-user verification requires the original user and version.
+  const invalid: VerificationContext = {
+    addressChangeDigest: null,
+    authorizationExpiresAt: null,
+    authVersion: null,
+    initiatingSessionId: null,
+    kind: "sign-in",
+    recoveryCodeId: null,
+    userId: null,
+  };
+  return { deadline, digest, history, invalid, version };
+}
 
 // Compile-only fixture. Keep this table outside Drizzle Kit's schema directory.
 const example = pgTable("type_check", {

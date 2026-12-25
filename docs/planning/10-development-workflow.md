@@ -30,29 +30,31 @@ to accept connections only on loopback. Restart the service after changing this 
 
 Introduce each script only at the milestone that needs it.
 
-| Command                | Purpose                                                                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev:web`         | Start Next.js                                                                                                              |
-| `pnpm dev:api`         | Start Fastify                                                                                                              |
-| `pnpm admin:recover`   | [Recover application owner access](08-security.md#application-owner-recovery) on the server                                |
-| `pnpm hooks:install`   | Enable [native Git hooks](#local-hooks-and-editor) for the current repository                                              |
-| `pnpm build`           | Verify production builds                                                                                                   |
-| `pnpm lint`            | Run Biome checks                                                                                                           |
-| `pnpm format`          | Format files with Biome                                                                                                    |
-| `pnpm typecheck`       | Check root tooling, web and API separately using their [TypeScript configs](04-configuration.md#configuration-layout)      |
-| `pnpm env:check`       | Run read-only [environment checks](#environment-checks)                                                                    |
-| `pnpm test`            | Run all tests                                                                                                              |
-| `pnpm test:unit`       | Run only the [Playwright `unit` project](09-testing.md#playwright-projects), without a database or application servers     |
-| `pnpm test:api`        | Run backend tests                                                                                                          |
-| `pnpm test:e2e`        | Run browser E2E tests                                                                                                      |
-| `pnpm db:migrate`      | Run database migrations with [isolated credentials](04-configuration.md#migration-credentials)                             |
-| `pnpm db:migrate:test` | Migrate only the test database with [test migration credentials](04-configuration.md#test-database-configuration)          |
-| `pnpm db:seed`         | Load [development sample data](#development-sample-data) manually                                                          |
-| `pnpm db:push`         | Apply [guarded schema changes](04-configuration.md#development-database-push) to the disposable local development database |
-| `pnpm db:generate`     | Generate SQL and metadata for migration tests or release preparation                                                       |
-| `pnpm api:spec`        | Generate the OpenAPI specification                                                                                         |
-| `pnpm api:types`       | Generate frontend API types                                                                                                |
-| `pnpm check`           | Run applicable local verification checks                                                                                   |
+| Command                    | Purpose                                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev:web`             | Start Next.js                                                                                                              |
+| `pnpm dev:api`             | Start Fastify                                                                                                              |
+| `pnpm admin:recover`       | [Recover application owner access](08-security.md#application-owner-recovery) on the server                                |
+| `pnpm hooks:install`       | Enable [native Git hooks](#local-hooks-and-editor) for the current repository                                              |
+| `pnpm build`               | Verify production builds                                                                                                   |
+| `pnpm lint`                | Run Biome checks                                                                                                           |
+| `pnpm format`              | Format files with Biome                                                                                                    |
+| `pnpm typecheck`           | Check root tooling, web and API separately using their [TypeScript configs](04-configuration.md#configuration-layout)      |
+| `pnpm env:check`           | Run read-only [environment checks](#environment-checks)                                                                    |
+| `pnpm test`                | Run all tests                                                                                                              |
+| `pnpm test:unit`           | Run only the [Playwright `unit` project](09-testing.md#playwright-projects), without a database or application servers     |
+| `pnpm test:api`            | Run backend tests                                                                                                          |
+| `pnpm test:e2e`            | Run browser E2E tests                                                                                                      |
+| `pnpm db:migrate`          | Run database migrations with [isolated credentials](04-configuration.md#migration-credentials)                             |
+| `pnpm db:migrate:test`     | Migrate only the test database with [test migration credentials](04-configuration.md#test-database-configuration)          |
+| `pnpm db:permissions`      | [Prepare defaults or apply grants](04-configuration.md#permission-provisioning) with the migration role                    |
+| `pnpm db:permissions:test` | Prepare defaults or apply grants only on the test database                                                                 |
+| `pnpm db:seed`             | Load [development sample data](#development-sample-data) manually                                                          |
+| `pnpm db:push`             | Apply [guarded schema changes](04-configuration.md#development-database-push) to the disposable local development database |
+| `pnpm db:generate`         | Generate SQL and metadata for migration tests or release preparation                                                       |
+| `pnpm api:spec`            | Generate the OpenAPI specification                                                                                         |
+| `pnpm api:types`           | Generate frontend API types                                                                                                |
+| `pnpm check`               | Run applicable local verification checks                                                                                   |
 
 After changing Fastify routes or schemas, run `pnpm api:spec` then `pnpm api:types`. Review both
 [generated artifacts](03-architecture.md#file-locations) together. Neither command requires a
@@ -532,7 +534,8 @@ and skip irrelevant steps before downloads.
 Measure setup, queue and execution separately. Aim for initial feedback in 10–20 seconds,
 documentation PRs in 10–25 seconds and ordinary application PRs in 35–60 seconds. Investigate
 repeated runs over 90 seconds. Compare median and 90th percentile over ten representative runs.
-Collect timings during ordinary development. At M1, monitor the impact of authentication tests and
+Collect timings during ordinary development. Measure the silent connection tests on the first hosted
+M1.1 Integration run before changing their duration. At M1, monitor authentication tests and
 expanded browser coverage. During performance testing, reassess how jobs are split if runs
 repeatedly exceed these targets.
 
@@ -707,16 +710,15 @@ Keep major updates separate from minor and patch updates in every
 [group](https://docs.renovatebot.com/configuration-options/#groupname). Prioritize security fixes
 independently of routine batches.
 
-| Dependencies                             | Pull request policy                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Next.js, Playwright, TypeScript, Biome   | One dedicated PR per tool. Review relevant skills for Next.js and Playwright.                               |
-| React, React DOM and their type packages | Update together.                                                                                            |
-| Astryx Design                            | Group its packages and review migration requirements.                                                       |
-| Fastify and its plugins                  | Group compatible updates.                                                                                   |
-| Better Auth                              | Group its packages.                                                                                         |
-| Database tooling                         | Group compatible updates. Check Drizzle ORM, Drizzle Kit, Postgres.js and the Better Auth adapter together. |
-| GitHub Actions                           | Group action updates together.                                                                              |
-| Remaining dependencies                   | Group minor and patch updates together. Separate PRs for major updates.                                     |
+| Dependencies                             | Pull request policy                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| Next.js, Playwright, TypeScript, Biome   | One dedicated PR per tool. Review relevant skills for Next.js and Playwright.      |
+| React, React DOM and their type packages | Update together.                                                                   |
+| Astryx Design                            | Group its packages and review migration requirements.                              |
+| Fastify and its plugins                  | Group compatible updates.                                                          |
+| Database tooling                         | Group compatible updates. Check Drizzle ORM, Drizzle Kit and Postgres.js together. |
+| GitHub Actions                           | Group action updates together.                                                     |
+| Remaining dependencies                   | Group minor and patch updates together. Separate PRs for major updates.            |
 
 Keep `@types/node` on the selected Node.js runtime major.
 
@@ -865,9 +867,12 @@ cannot establish how well Taskimum runs on that device.
 | Point-in-time recovery          | Deferred                                                                                                                                                                                                                              |
 | Application backup dependencies | None                                                                                                                                                                                                                                  |
 
-Before reopening a restored instance, invalidate or reconcile restored sessions, pending
-verifications, recovery codes and delegated credentials against subsequent revocations and use. Keep
-access closed until withdrawn or consumed credentials cannot be reused.
+Treat restoration separately from [key rotation](04-configuration.md#otp-secret-rotation). Never
+trust a restored fingerprint automatically. Before reopening, independently reconcile effective
+keys, maintenance status, counters, registration identifiers and authentication state. Invalidate or
+reconcile restored sessions, pending verifications, identity changes, recovery codes and delegated
+credentials against subsequent revocations and use. Keep access closed until withdrawn or consumed
+credentials cannot be reused.
 
 Before production, review [backup settings](deferred-decisions.md#taskimum-deferred-decisions)
 against storage capacity and acceptable data loss. Manual backups provide no fixed recovery

@@ -55,35 +55,26 @@ sql <<SQL
 CREATE ROLE taskimum_test_migrator LOGIN PASSWORD '$migrator';
 CREATE ROLE taskimum_test_app LOGIN PASSWORD '$app';
 CREATE DATABASE taskimum_test;
-REVOKE CONNECT ON DATABASE postgres, template1, taskimum_test FROM PUBLIC;
+REVOKE ALL ON DATABASE postgres, template1, taskimum_test FROM PUBLIC;
 GRANT CONNECT, CREATE ON DATABASE taskimum_test TO taskimum_test_migrator;
 GRANT CONNECT ON DATABASE taskimum_test TO taskimum_test_app;
 \\connect taskimum_test
 GRANT CREATE, USAGE ON SCHEMA public TO taskimum_test_migrator;
 GRANT USAGE ON SCHEMA public TO taskimum_test_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE taskimum_test_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO taskimum_test_app;
 CREATE TABLE migration_probe (id integer PRIMARY KEY);
 INSERT INTO migration_probe VALUES (1);
+GRANT SELECT ON migration_probe TO taskimum_test_migrator;
 SQL
 
-migrate() {
+database_command() {
   NODE_ENV=test MIGRATION_DATABASE_URL="postgresql://taskimum_test_migrator:$migrator@$target" \
-    pnpm db:migrate:test
+    "$@"
 }
-migrate
+database_command pnpm db:permissions:test prepare
+database_command pnpm db:migrate:test
+database_command pnpm db:permissions:test apply
 if [[ $mode == integration ]]; then
-  # This is the only reversible migration in the current disposable foundation schema.
-  sql -d taskimum_test <<'SQL'
-BEGIN;
-DROP TYPE public.registration_mode;
-DELETE FROM drizzle.__drizzle_migrations;
-COMMIT;
-SQL
-  migrate
-  migrate
-  [[ $(sql -At -d taskimum_test -c "SELECT count(*) FROM drizzle.__drizzle_migrations") == 1 ]]
-  [[ $(sql -At -d taskimum_test -c "SELECT id FROM migration_probe") == 1 ]]
+  (cd apps/api && database_command node tests/integration/check-provision.ts)
   [[ $(sql -At -d taskimum_test -c "SELECT 'open'::registration_mode") == open ]]
 fi
 
@@ -92,10 +83,9 @@ database_url="postgresql://taskimum_test_app:$app@$target"
 case $mode in
   integration)
     APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test pnpm test:api
+    APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test node apps/api/tests/integration/check-cancellation.ts
     # Run last. Synthetic migrations live only until the disposable container exits.
-    sql -d taskimum_test -c "GRANT SELECT ON migration_probe TO taskimum_test_migrator"
-    NODE_ENV=test MIGRATION_DATABASE_URL="postgresql://taskimum_test_migrator:$migrator@$target" \
-      node apps/api/tests/integration/check-migrations.ts
+    database_command node apps/api/tests/integration/check-migrations.ts
     ;;
   e2e)
     pnpm --filter @taskimum/api exec tsc --incremental false
