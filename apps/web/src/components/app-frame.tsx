@@ -1,48 +1,48 @@
-"use client";
-
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { AppShell } from "@astryxdesign/core/AppShell";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { Theme } from "@astryxdesign/core/theme";
-import { neutralTheme } from "@astryxdesign/theme-neutral/built";
+import { HStack } from "@astryxdesign/core/Stack";
 import { useTranslations } from "next-intl";
 import "./app-frame.css";
 
-type Mode = "system" | "light" | "dark";
+const modes = ["system", "light", "dark"] as const;
+export type Appearance = (typeof modes)[number];
 
-export function AppFrame({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<Mode>("system");
+interface AppFrameProps {
+  children: ReactNode;
+  mode: Appearance;
+  onModeChange: (mode: Appearance) => void;
+}
+
+export function AppFrame({ children, mode, onModeChange }: AppFrameProps) {
   const t = useTranslations("Common");
   const appearance = useTranslations("Appearance");
+  const header = (
+    <HStack align="center" className="app-frame-header" gap={4} justify="between" wrap="wrap">
+      <Link className="app-frame-brand" href="/">
+        <span aria-hidden="true" className="app-frame-mark" />
+        {t("appName")}
+      </Link>
+      <SegmentedControl
+        label={appearance("name")}
+        onChange={(value) => {
+          const chosen = modes.find((choice) => choice === value);
+          if (chosen) onModeChange(chosen);
+        }}
+        size="md"
+        value={mode}
+      >
+        {modes.map((choice) => (
+          <SegmentedControlItem key={choice} label={appearance(choice)} value={choice} />
+        ))}
+      </SegmentedControl>
+    </HStack>
+  );
 
   return (
-    <Theme mode={mode} theme={neutralTheme}>
-      <div className="app-frame">
-        <a className="skip-link" href="#content">
-          {t("skip")}
-        </a>
-        <header className="app-frame-header">
-          <Link className="app-frame-brand" href="/">
-            <span aria-hidden="true" className="app-frame-mark" />
-            {t("appName")}
-          </Link>
-          <SegmentedControl
-            label={appearance("name")}
-            onChange={(value) => {
-              if (value === "system" || value === "light" || value === "dark") setMode(value);
-            }}
-            size="md"
-            value={mode}
-          >
-            {(["system", "light", "dark"] as const).map((choice) => (
-              <SegmentedControlItem key={choice} label={appearance(choice)} value={choice} />
-            ))}
-          </SegmentedControl>
-        </header>
-        <main id="content" tabIndex={-1}>
-          {children}
-        </main>
-      </div>
-    </Theme>
+    <AppShell topNav={header} variant="surface">
+      {children}
+    </AppShell>
   );
 }

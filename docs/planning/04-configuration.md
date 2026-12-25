@@ -298,8 +298,10 @@ defaults. Astryx accepts string destinations. Check internal destinations agains
 at their definition, for example `const projectsRoute = "/" satisfies Route;`.
 
 Inspect rendered links for the extra `to` attribute and verify keyboard navigation and external
-links. From the 404 page, change the appearance and follow the link back to Projects. Check that the
-same document and selection survive navigation.
+links. Between regular pages, verify that the document and appearance selection survive navigation.
+For an unknown URL, keep the standard Next.js 404 page. Verify the HTTP 404 status and keyboard
+navigation back to Projects. Next.js can reload the document on this path, resetting appearance to
+System until [preference persistence](07-ui-ux.md#appearance-preferences) at M1.
 
 ### Internationalization
 

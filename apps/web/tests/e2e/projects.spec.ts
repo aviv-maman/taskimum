@@ -3,11 +3,29 @@ import { expect, test } from "@playwright/test";
 test("projects load on the test origin and appearance follows the keyboard", async ({
   page,
   baseURL,
+  browserName,
 }) => {
   await page.goto("/");
   await expect(page).toHaveURL(`${baseURL}/`);
-  await expect(page.getByRole("heading", { name: "All projects" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("lang", "en");
+  await expect(html).toHaveAttribute("dir", "ltr");
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  const main = page.getByRole("main");
+  await expect(main).toHaveCount(1);
+  await expect(main.getByRole("heading", { level: 1, name: "All projects" })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2, name: "No projects yet" })).toBeVisible();
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  if (browserName === "webkit") {
+    // Playwright WebKit on Windows skips even plain links when tabbing.
+    await expect(skip).toHaveJSProperty("tabIndex", 0);
+    await skip.focus();
+  } else {
+    await page.keyboard.press("Tab");
+  }
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(main).toBeFocused();
   const appearance = page.getByRole("radiogroup", { name: "Appearance" });
   const system = appearance.getByRole("radio", { name: "System" });
   const dark = appearance.getByRole("radio", { name: "Dark" });
@@ -25,13 +43,20 @@ test("projects load on the test origin and appearance follows the keyboard", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  expect(await main.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
 test("a missing page offers a way back to projects", async ({ page }) => {
   const response = await page.goto("/missing-page");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-  await page.getByRole("link", { name: "Back to projects" }).click();
+  const dark = page.getByRole("radio", { name: "Dark" });
+  await dark.click();
+  await expect(dark).toBeChecked();
+  const back = page.getByRole("link", { name: "Back to projects" });
+  await expect(back).toHaveAttribute("href", "/");
+  await back.press("Enter");
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "All projects" })).toBeVisible();
 });
 

@@ -37,6 +37,9 @@ if [[ ${SCOPE:-full} != hooks ]]; then
   check pnpm peers check
   check pnpm audit
   check pnpm check:types
+  check git ls-files --error-unmatch apps/web/src/astryx-themes.ts
+  check pnpm --filter @taskimum/web exec astryx theme add neutral
+  check git diff --exit-code -- apps/web/src/astryx-themes.ts
 fi
 check pnpm typecheck:ci
 if [[ ${SCOPE:-full} == hooks ]]; then

@@ -1,22 +1,14 @@
 @layer components {
   .projects {
-    display: flex;
-    flex-direction: column;
-    gap: 1.75rem;
+    min-block-size: 100%;
     padding: clamp(1.625rem, 4vw, 3rem) var(--gutter);
+    background: var(--canvas);
   }
 
   .projects-empty {
-    display: grid;
     flex: 1;
-    align-content: center;
-    justify-items: center;
     padding-block: 1rem clamp(2rem, 14svh, 10rem);
     text-align: center;
-  }
-
-  .projects-empty p {
-    margin-block-start: 0.5rem;
     text-wrap: balance;
   }
 }

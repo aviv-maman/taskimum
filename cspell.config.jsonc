@@ -8,6 +8,7 @@
     "**/coverage/**",
     "**/test-results/**",
     "**/playwright-report/**",
+    "apps/web/src/astryx-themes.ts",
     "apps/web/src/lib/api/generated/**",
     "apps/web/AGENTS.md",
     "apps/api/openapi.json"
