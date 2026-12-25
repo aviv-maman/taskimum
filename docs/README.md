@@ -6,7 +6,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The Astryx foundation is in place. For new pages and significant UI changes, follow the
+Verify [API shutdown](planning/03-architecture.md#backend-startup-and-shutdown) with active
+keep-alive requests. For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
 [template references by milestone](planning/07-ui-ux.md#astryx-template-references). Implement
 [appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.

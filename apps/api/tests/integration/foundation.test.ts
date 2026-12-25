@@ -1,3 +1,4 @@
+import { Agent, request as httpRequest, type IncomingMessage } from "node:http";
 import { expect, test } from "@playwright/test";
 import spec from "../../openapi.json" with { type: "json" };
 import { buildApp } from "../../src/app.ts";
@@ -40,6 +41,100 @@ test("readiness follows test database availability while liveness stays healthy"
     await database.close();
   }
 });
+
+test("shutdown drains active requests without waiting for keep-alive expiry", async () => {
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  let started = 0;
+  const app = buildApp({ LOG_LEVEL: "silent" }, () => {
+    started += 1;
+    return started === 1 ? first.promise : second.promise;
+  });
+  let closed = false;
+  app.addHook("onClose", async () => {
+    closed = true;
+  });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  let closing: Promise<undefined> | undefined;
+  try {
+    const request = async () => {
+      const response = await fetch(`${base}/health/ready`);
+      return { body: await response.json(), status: response.status };
+    };
+    const responses = [request(), request()];
+    await expect.poll(() => started).toBe(2);
+    closing = app.close();
+    await expect.poll(() => app.server.listening).toBe(false);
+
+    const healthy = { body: { status: "ok" }, status: 200 };
+    first.resolve();
+    expect(await Promise.race(responses)).toEqual(healthy);
+    expect(closed).toBe(false);
+    second.resolve();
+    expect(await Promise.all(responses)).toEqual([healthy, healthy]);
+    await expect.poll(() => closed).toBe(true);
+  } finally {
+    first.resolve();
+    second.resolve();
+    app.server.closeAllConnections();
+    await (closing ?? app.close());
+  }
+});
+
+for (const timing of ["before", "after"]) {
+  test(`shutdown starts ${timing} an early response while the request body is still arriving`, async () => {
+    const respond = Promise.withResolvers<void>();
+    const app = buildApp({ LOG_LEVEL: "silent" }, () => respond.promise);
+    let incoming: IncomingMessage | undefined;
+    app.server.once("request", (request) => {
+      incoming = request;
+    });
+    const base = await app.listen({ host: "127.0.0.1", port: 0 });
+    let closed = false;
+    app.server.once("close", () => {
+      closed = true;
+    });
+    let status: number | Error | undefined;
+    // The default agent can retire the socket before the shutdown assertion fails.
+    const agent = new Agent({ keepAlive: true, timeout: 30_000 });
+    const client = httpRequest(
+      `${base}/health/ready`,
+      { agent, headers: { "content-length": 2 } },
+      (res) => {
+        res.once("end", () => {
+          status = res.statusCode;
+        });
+        res.resume();
+      },
+    );
+    client.once("error", (error) => {
+      status = error;
+    });
+    let closing: Promise<undefined> | undefined;
+    try {
+      client.write("a");
+      await expect.poll(() => incoming?.complete).toBe(false);
+      if (timing === "before") {
+        closing = app.close();
+        await expect.poll(() => app.server.listening).toBe(false);
+      }
+      respond.resolve();
+      await expect.poll(() => status).toBe(200);
+      expect(incoming?.complete).toBe(false);
+      closing ??= app.close();
+      await expect.poll(() => app.server.listening).toBe(false);
+      client.end("b");
+      await expect.poll(() => incoming?.complete).toBe(true);
+      await expect.poll(() => closed).toBe(true);
+    } finally {
+      respond.resolve();
+      client.destroy();
+      agent.destroy();
+      app.server.closeAllConnections();
+      await (closing ?? app.close());
+    }
+  });
+}
 
 test("the version contract preserves commit case and permits an absent commit", async () => {
   const response = spec.paths["/version"].get.responses[200];
