@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { EnvironmentError, migrationSettings } from "../config/env.ts";
 import { connectDatabase, verifyIdentity } from "./client.ts";
 import { MigrationError, migrate } from "./migrate.ts";
+import { provision, verifyDefaults } from "./permissions.ts";
 
 function runKit(args: string[], settings: NodeJS.ProcessEnv = {}) {
   const bin = fileURLToPath(new URL("./bin.cjs", import.meta.resolve("drizzle-kit")));
@@ -25,6 +26,20 @@ async function run() {
     }
     return runKit(["generate", ...args]);
   }
+  if (command === "permissions" || command === "permissions-test") {
+    const [phase] = args;
+    if (args.length !== 1 || (phase !== "prepare" && phase !== "apply"))
+      throw new EnvironmentError("Expected prepare or apply");
+    const { connection } = migrationSettings(
+      command === "permissions-test" ? "migrate-test" : "migrate",
+    );
+    const client = connectDatabase(connection, "taskimum-migrations");
+    try {
+      return await provision(client, connection.database, phase);
+    } finally {
+      await client.end();
+    }
+  }
   if (args.length || (command !== "push" && command !== "migrate" && command !== "migrate-test")) {
     throw new EnvironmentError("Invalid database command or unexpected arguments");
   }
@@ -37,6 +52,7 @@ async function run() {
     const session = await client.reserve();
     try {
       await verifyIdentity(session, settings);
+      await verifyDefaults(session, settings.database);
       if (command !== "push") return await migrate(session, "./src/db/migrations");
     } finally {
       session.release();

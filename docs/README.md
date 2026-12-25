@@ -8,10 +8,28 @@ testing.
 
 ## Current topic
 
-Prepare for [M1.1](planning/12-implementation-plan.md#product-sub-milestones). Review database and
-authentication compatibility, security requirements and
-[open decisions](planning/deferred-decisions.md) before implementation. Keep the Foundation
-regression checks in place.
+**M1.1 — Independent review approved all five database checkpoints.** Keep changes local, unstaged
+and uncommitted. Wait for explicit authorization to open the PR. Retain full cancellation coverage
+pending hosted CI measurements. Close M1.1 only after hosted checks pass and final PR review is
+complete.
+
+1. [Drizzle mutation safeguards](planning/05-coding-conventions.md#drizzle-mutation-safeguards) and
+   regression fixtures before mutations.
+2. [Nine tables](planning/03-architecture.md#authentication-tables), constraints, indexes and typed
+   mappings.
+3. [Permission provisioning](planning/04-configuration.md#permission-provisioning) and startup
+   verification.
+4. [Migration compatibility](planning/10-development-workflow.md#migration-execution) and CI
+   corrections.
+5. [Cancellation](planning/09-testing.md#database-cancellation-tests), cumulative request budgets
+   and [interruption recovery](planning/03-architecture.md#interrupted-authentication).
+
+Use disposable PostgreSQL instances for destructive and interruption tests. Preserve the shared
+pool, migration runner, release baseline policy and Foundation checks. Leave authentication routes,
+OTP, SMTP, cookies, browser authentication and administration for
+[later milestones](planning/12-implementation-plan.md#product-sub-milestones). No new dependencies
+or infrastructure. Keep the [verification deferrals](planning/deferred-decisions.md) open through
+their respective milestones.
 
 For new pages and significant UI changes, follow the
 [Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
@@ -59,8 +77,7 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
   Recheck [Drizzle skill compatibility](planning/11-ai-agents.md#additional-guidance) on upgrades.
 - Follow the [security verification workflow](planning/08-security.md#security-verification) and
   [security skill instructions](planning/11-ai-agents.md#security-skills).
-- At M1, review the
-  [Better Auth audit findings](planning/deferred-decisions.md#open-planning-questions) and clear the
+- At M1, review authentication security and clear the
   [email skill](planning/11-ai-agents.md#email-skills) before installation.
 - Resolve the
   [SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)

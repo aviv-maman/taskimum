@@ -9,8 +9,8 @@ deviations.
 
 - Next.js renders the UI and handles browser requests. Keep form validation for immediate feedback.
   Do not duplicate Fastify business rules.
-- Fastify owns the REST API, MCP integration, authentication through Better Auth and authorization.
-  REST and MCP call the same business services.
+- Fastify owns the REST API, MCP integration, authentication and authorization. REST and MCP call
+  the same business services.
 - Only Fastify accesses PostgreSQL at runtime. Services enforce business rules and PostgreSQL
   enforces data constraints.
 
@@ -116,6 +116,39 @@ components. Default to Server Components. Keep interactive boundaries small.
 | External changes        | Manual refresh initially. Review automatic refresh and client caching at M5 and M7.                                                               |
 | Server-only import rule | Mark private API and environment modules with [`server-only`](04-configuration.md#web-variables-from-planning).                                   |
 
+#### Browser session renewal
+
+Use native `fetch` and a Next.js Route Handler for `POST /api/v1/sessions/current/renew`. This
+exception to Server Actions handles cookie propagation and
+[filtered responses](08-security.md#browser-authentication-responses). Fastify controls
+[renewal eligibility](08-security.md#session-lifetime-and-renewal). Require the
+[browser mutation safeguards](08-security.md#csrf-protection) and a JSON body containing only `mode`
+set to `renew` or `cookie-only`. Reject client-supplied session IDs, tokens, expiration times,
+renewal deadlines and extra fields.
+
+Use one small client component in the authenticated layout. Centralize
+[interaction handling](https://react.dev/learn/separating-events-from-effects) and keep only
+in-memory scheduling state. Use no interaction history, persistent scheduling data, leader election,
+extra library or database column.
+
+- Check eligibility on intentional foreground navigation, task creation or editing, authenticated
+  form use, keyboard actions and touch. Renewal and unrelated user actions must not depend on each
+  other's success.
+- Never trigger renewal from mounting, rendering,
+  [prefetching](https://nextjs.org/docs/app/guides/prefetching), automatic revalidation, background
+  requests, hover, mouse movement, focus or visibility changes alone. Do not poll, send heartbeats
+  or renew on timers.
+- Allow one outstanding renewal or recovery per tab. Update the schedule from successful responses.
+  Limit attempts during outages so rapid interactions cannot produce a burst. Never automatically
+  retry. After a lost response, reconcile through a read-only session lookup before another attempt.
+  If the renewal committed, use [cookie-only recovery](08-security.md#session-cookie-recovery) on a
+  subsequent deliberate interaction. A lookup cannot prove the browser received the cookie.
+- On [sign-out](07-ui-ux.md#session-expiry-and-sign-out), suppress both modes across tabs, clear
+  scheduling data and ignore stale results in client state. The browser can still apply a delayed
+  `Set-Cookie`. Reconcile authentication state when necessary, including after a new sign-in.
+  Confirmed revocation prevents restored access. After failed or unconfirmed sign-out, a delayed
+  cookie may still identify a live session.
+
 ### Backend
 
 ```text
@@ -153,7 +186,9 @@ independently. All paths below are relative to `apps/api/src/`.
 1. In `config/env.ts`, load and validate configuration. Defer `INITIAL_OWNER_EMAIL` validation to
    step 4. Initialize logging.
 2. In `app.ts`, construct Fastify and register infrastructure plugins.
-3. Use `db/client.ts` to initialize the database pool and verify connectivity.
+3. Use `db/client.ts` to initialize the database pool and verify connectivity and
+   [effective permissions](04-configuration.md#permission-provisioning). Check
+   [authentication key state](#authentication-key-state) on the primary before owner setup.
 4. Initialize business services, complete
    [initial owner setup](08-security.md#initial-application-owner), initialize or load the saved
    [registration mode](08-security.md#registration) and register routes.
@@ -168,7 +203,9 @@ shutdown, [close idle connections](https://nodejs.org/api/http.html#serverclosei
 both the request body and response have finished, in either order. If the response finishes first,
 check for shutdown when the request ends. Use Fastify’s
 [onClose hook](https://fastify.dev/docs/latest/Reference/Hooks/#onclose) to close the
-[database pool](04-configuration.md#postgresql-pool). Release remaining resources before exiting.
+[database pool](04-configuration.md#postgresql-pool). Drain
+[outstanding deliveries](#authentication-email-delivery) and release remaining resources before
+exiting.
 
 #### Backend modules
 
@@ -180,7 +217,7 @@ placeholders.
 
 | Directory       | Responsibility                                                                     |
 | --------------- | ---------------------------------------------------------------------------------- |
-| `auth/`         | Better Auth integration, authentication and sessions                               |
+| `auth/`         | Passwordless authentication, registration and sessions                             |
 | `users/`        | User profiles and preferences                                                      |
 | `workspaces/`   | Workspace settings, ownership and membership records                               |
 | `projects/`     | Project lifecycle and settings                                                     |
@@ -255,7 +292,8 @@ repository associations, and activity entry in one transaction.
 
 #### Transaction retries
 
-For application transactions that are safe to repeat, retry
+[Authentication transactions](#interrupted-authentication) get one attempt. For other application
+transactions that are safe to repeat, retry
 [serialization failures (`40001`) and deadlocks (`40P01`)](https://www.postgresql.org/docs/current/mvcc-serialization-failure-handling.html).
 Restart the entire transaction, including the decisions that determine its queries.
 
@@ -426,7 +464,7 @@ Break sorting ties deterministically.
 
 Use one schema initially. Define tables in TypeScript and infer types from the Drizzle schema.
 Follow the [database workflow](10-development-workflow.md#database-workflow) for local development
-and release preparation. Include Better Auth tables in the same migration history. Never edit
+and release preparation. Include authentication tables in the same migration history. Never edit
 applied migrations or auto-migrate a real database on startup. Use native types, JSONB for
 [Lexical editor state](https://lexical.dev/docs/concepts/editor-state) instead of raw HTML,
 composite keys where appropriate and indexes based on actual queries. Prefer PostgreSQL enums for
@@ -453,75 +491,263 @@ Group related tables and enums by feature in `apps/api/src/db/schema/`. These
 [TypeScript files](https://orm.drizzle.team/docs/sql-schema-declaration) share one PostgreSQL
 schema.
 
-For example, `auth.ts` groups the four [authentication tables](#authentication-tables), including
-the shared `users` table. Keep task definitions and closely related tables in `tasks.ts`. Follow the
+For example, `auth.ts` groups the [authentication tables](#authentication-tables), including the
+shared `users` table. Keep task definitions and closely related tables in `tasks.ts`. Follow the
 feature names used by the [backend modules](#backend-modules).
+
+### Authentication transactions
+
+Taskimum owns passwordless authentication in the Fastify `auth/` module. Use the existing Drizzle
+client and PostgreSQL pool with [service-owned transactions](#shared-transactions) and
+[Read Committed](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED). Keep
+the final [registration check](08-security.md#registration), user insertion and personal workspace
+creation on one connection in one transaction across every public signup path.
+
+Commit OTP consumption independently. A later registration rejection or session failure leaves the
+code spent. Keep email delivery and waiting for a code outside transactions.
+
+#### Interrupted authentication
+
+Attempt each authentication transaction once, even on confirmed serialization failure or deadlock.
+Never automatically replay a mutation from the browser, CLI, application or database layer. Classify
+each transaction independently under the
+[cancellation rules](04-configuration.md#database-cancellation).
+
+- **Unsent or rolled back** — A query that never ran says nothing about earlier work. Preserve
+  committed steps and accounting. Require a deliberate new action with current authorization.
+- **Committed** — Require confirmation of the outer
+  [commit](https://github.com/porsager/postgres/blob/v4.3.0/src/index.js). A returned row or
+  completed inner operation is insufficient. Preserve changes even if the response is lost.
+- **Unknown** — Withhold access, new credentials and recovery codes. Do not compensate, send mail or
+  advance the workflow. Missing verification data cannot prove consumption. Require a fresh code
+  after uncertain verification. Allow deliberate resend under normal limits only with valid context.
+
+When current state matters, allow at most one immediate read-only check on the primary using a
+separate healthy connection from the existing pool. Never reuse a connection in uncertain
+transaction state. Skip the check unless acquisition, execution and result processing fit within the
+remaining request budget. Respect cancellation throughout. Fail closed if inconclusive.
+
+Use original trusted IDs. Check registration by inserted user and personal workspace, sessions by
+session and owner, and identity changes by original account, version and expected changes. Under
+[Read Committed](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED),
+unchanged data cannot prove rollback while a transaction may still commit. A concurrent change can
+also advance `auth_version`. Confirm only what the observed state establishes, such as
+[session absence](08-security.md#sign-out). Never release withheld secrets on this evidence alone.
+
+Attempt targeted cleanup only for the exact committed session if credential transmission definitely
+never began and the authorized budget allows it. If delivery is uncertain, preserve the session.
+HTTP [response completion](https://nodejs.org/api/http.html#event-finish_2) cannot prove receipt.
+
+Recover through a fresh sign-in for an existing registration, validation of the browser's actual
+cookie for [session recovery](#browser-session-renewal), or a new authorized regeneration for lost
+[recovery codes](#recovery-codes). Restart interrupted identity changes if authorization continuity
+is lost. Use no additional persistence, recovery worker or queue.
+
+#### Identity lock order
+
+Use a [consistent order](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-DEADLOCKS)
+for registration, email changes, recovery, deletion and OTP work. Take only required locks.
+
+1. Lock required [accounting rows](#otp-coordination) for `email` and `recovery_email` in ascending
+   byte order of protected identifiers, breaking ties by scope in ASCII order. Include old and new
+   addresses on changes. Follow this order even when creating rows. Recheck expected ownership.
+2. Lock `ip` and `recovery_ip` rows in the same order or the `owner_cli` row. Then lock the
+   verification record. Use this order across scopes for cleanup too.
+3. Lock application settings when required, then the user and any initiating session.
+4. Lock required recovery code records in ascending UUID order. Use the same order for manual
+   regeneration, recovery and replacement. Serialize changes to a set under the user lock.
+
+Invalidate registration identifiers on all affected addresses in the same transaction as any claim
+or release of email ownership. Preserve rate-limit histories. If the expected addresses changed,
+reject the operation without acquiring additional locks out of order.
+
+#### Public registration
+
+After confirmed [OTP consumption](#otp-coordination), lock the existing email accounting row.
+Require its `registration_verification_id` to match the consumed registration UUID. Never recreate a
+missing row or identifier here. Reject changed ownership or a superseding resend. Never use a
+registration code to sign into an existing account.
+
+1. Apply the [locked mode check](08-security.md#registration). Insert the verified user with the
+   [initial name](07-ui-ux.md#display-name), `auth_version = 0` and incomplete onboarding. Use
+   [`ON CONFLICT (email) DO NOTHING RETURNING id, auth_version`](https://www.postgresql.org/docs/19/sql-insert.html).
+   Require exactly one insertion. Never adopt a conflicting account.
+2. Create the [personal workspace](#workspace-ownership), clear the registration identifier and
+   commit together. Roll back the whole registration on failure. On uncertain commit, withhold
+   access and reconcile on the primary without replay.
+3. After confirmed commit pass the exact returned UUID and initial version into a separate
+   [session transaction](#session-creation-and-account-wide-revocation).
+
+#### Account email update
+
+Use one shared, short Read Committed transaction after the separate
+[identity checks](08-security.md#identity-changes) and confirmed OTP consumption. Never hold a
+connection while waiting for confirmation, codes or email delivery.
+
+1. Follow the [identity lock order](#identity-lock-order). Lock both addresses, check ownership and
+   lock settings when needed to establish the account's role. Lock the original user and verify the
+   UUID, original email, `auth_version` and eligibility for the requested operation.
+2. For ordinary changes, lock the initiating session and recheck its UUID, owner, validity and
+   [freshness](08-security.md#recent-authentication). For regular recovery, lock and revalidate the
+   exact original recovery code record and submitted code. After lock waits check the overall
+   deadline against PostgreSQL time, the confirmed destination and its availability.
+3. Update the same user's email, set `email_verified = true`, clear both registration identifiers,
+   apply [account-wide revocation](#session-creation-and-account-wide-revocation) and enforce the
+   [recovery code policy](08-security.md#regular-user-recovery). Preserve identity, ownership,
+   workspaces and all rate-limit histories. Enforce database email uniqueness at the write.
+4. Commit together. On rollback keep the original account, sessions and saved codes intact. Consumed
+   email OTPs stay spent. On uncertain commit withhold replacement codes and reconcile on the
+   primary without replay.
+
+### Session creation and account-wide revocation
+
+At issuance, bind each existing-user authentication attempt to the immutable user UUID and
+`users.auth_version`. Preserve both through independent OTP consumption. Never substitute a later
+version or turn an existing-user attempt into registration.
+
+For ordinary sign-in, use one short Read Committed transaction on one connection with the
+[five-second lock timeout](04-configuration.md#postgresql-query-and-transaction-timeouts). Lock the
+user with `SELECT ... FOR UPDATE`. Recheck identity and eligibility. Compare the captured UUID and
+version under the lock before creating or [replacing](#session-replacement) a session, including the
+first session after [registration](#public-registration). Reject a missing account or mismatch.
+
+For creation and replacement, sample PostgreSQL
+[`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) once after all
+required locks. Use that instant for `created_at`, initial `updated_at`, the initial
+[rolling and absolute deadlines](08-security.md#session-lifetime-and-renewal) and
+[freshness](08-security.md#recent-authentication). Commit the ordinary session insert and
+[ordinary sign-in timestamps](#users) together. Release the cookie only after confirmed commit. On
+an uncertain commit, withhold the credential and reconcile against the primary database without
+replay. Preserve [registration boundaries](08-security.md#registration).
+
+For sign-out everywhere, account recovery and verified email changes, follow the
+[identity lock order](#identity-lock-order). Lock the user before revoking sessions. Increment
+`auth_version` with PostgreSQL arithmetic and delete all the user's sessions in the same transaction
+as the account change. Roll back together on failure. Earlier attempts cannot create sessions after
+revocation. Individual session revocation, profile edits, sign-in, reauthentication and renewal
+leave the version unchanged.
+
+### Guarded account lookup
+
+Distinguish ordinary sign-in, reauthentication, issuance and resend on the server. Keep trusted
+identity and operation data private to each invocation. Reject missing, unknown or incompatible
+context at lookup and session creation. Never fall back to ordinary sign-in.
+
+During reauthentication, apply the [identity checks](08-security.md#otp-reauthentication) before any
+account changes and repeat them under the replacement locks.
+
+### Session replacement
+
+Successful [OTP reauthentication](08-security.md#otp-reauthentication) creates a new session UUID,
+token and creation timestamp. Restart the
+[session deadlines](08-security.md#session-lifetime-and-renewal) and
+[freshness window](08-security.md#recent-authentication) from that authentication. Preserve
+unrelated device sessions and their freshness.
+
+Require the same trusted reauthentication context and successful
+[guarded account lookup](#guarded-account-lookup) at replacement. Reject additional session creation
+in the same context.
+
+Use one short Read Committed Drizzle transaction on one connection with the five-second lock timeout
+for session replacement.
+
+1. Lock the original user and then the initiating session with `SELECT ... FOR UPDATE`, following
+   the [identity lock order](#identity-lock-order).
+2. Reject a missing session. After locking, recheck ownership, the
+   [captured user UUID and version](#session-creation-and-account-wide-revocation), verified email
+   and both expiry limits using PostgreSQL `clock_timestamp()`.
+3. Insert the new session for the same user with a distinct session UUID and token.
+4. Delete the initiating session by its UUID and verified user ID with
+   [`DELETE ... RETURNING`](https://www.postgresql.org/docs/19/sql-delete.html). Require exactly one
+   deletion. Commit both changes together or roll both back, leaving the code spent.
+
+Allow at most one accepted replacement per initiating session. Fastify must confirm exactly one
+matching replacement committed before releasing the new cookie. Apply
+[interrupted replacement recovery](08-security.md#interrupted-reauthentication) on failure.
 
 ### Authentication tables
 
-Provisionally set Better Auth’s `advanced.database.generateId` to `"uuid"`. Define
-`id UUID PRIMARY KEY DEFAULT uuidv7()` explicitly in PostgreSQL migrations for all four core tables.
-The database default determines the UUID version when the adapter leaves generation to PostgreSQL.
+Include exactly nine tables at M1.1 with the
+[PostgreSQL conventions](05-coding-conventions.md#postgresql) and all database safeguards.
 
-Use [Better Auth model names](https://better-auth.com/docs/concepts/database) to map the core models
-to PostgreSQL. Share `users` as the identity table across authentication and Taskimum. Do not
-duplicate user identities in a separate application table.
-
-| Model          | PostgreSQL table | Purpose                          |
-| -------------- | ---------------- | -------------------------------- |
-| `user`         | `users`          | Shared user identities           |
-| `session`      | `sessions`       | Authentication sessions          |
-| `account`      | `accounts`       | Authentication provider accounts |
-| `verification` | `verifications`  | Verification records             |
+- [`users`](#users) (shared identity), [`sessions`](#sessions), [`verifications`](#verifications),
+  [`otp_limits`](#otp-coordination) and [`recovery_codes`](#recovery-codes).
+- [`authentication_key_state`](#authentication-key-state),
+  [`application_settings`](#application-settings), [`security_events`](#security-events) and
+  [`workspaces`](#workspace-ownership).
 
 #### Users
 
-Map [Better Auth user fields](https://better-auth.com/docs/concepts/database) to `users`. Use one
-[display name](07-ui-ux.md#display-name) without requiring separate first and last names. Follow the
-[timestamp conventions](05-coding-conventions.md#postgresql).
+Use one [display name](07-ui-ux.md#display-name) without requiring separate first and last names.
+Follow the [timestamp conventions](05-coding-conventions.md#postgresql).
 
-| Better Auth field       | Column                    | PostgreSQL definition                                                                  |
-| ----------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| `id`                    | `id`                      | `UUID PRIMARY KEY DEFAULT uuidv7()`                                                    |
-| `name`                  | `name`                    | `TEXT NOT NULL`                                                                        |
-| `email`                 | `email`                   | `TEXT NOT NULL UNIQUE CHECK (email = lower(email)) CHECK (octet_length(email) <= 254)` |
-| `emailVerified`         | `email_verified`          | `BOOLEAN NOT NULL DEFAULT false`                                                       |
-| `image`                 | `avatar_url`              | `TEXT DEFAULT NULL`                                                                    |
-| `createdAt`             | `created_at`              | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                                   |
-| `updatedAt`             | `updated_at`              | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                                   |
-| `onboardingCompletedAt` | `onboarding_completed_at` | `TIMESTAMPTZ DEFAULT NULL`                                                             |
-| `lastLoginAt`           | `last_login_at`           | `TIMESTAMPTZ DEFAULT NULL`                                                             |
+| Column                    | PostgreSQL definition                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `id`                      | `UUID PRIMARY KEY DEFAULT uuidv7()`                                                    |
+| `name`                    | `TEXT NOT NULL`                                                                        |
+| `email`                   | `TEXT NOT NULL UNIQUE CHECK (email = lower(email)) CHECK (octet_length(email) <= 254)` |
+| `email_verified`          | `BOOLEAN NOT NULL DEFAULT false`                                                       |
+| `avatar_url`              | `TEXT DEFAULT NULL`                                                                    |
+| `created_at`              | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                                   |
+| `updated_at`              | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                                   |
+| `onboarding_completed_at` | `TIMESTAMPTZ DEFAULT NULL`                                                             |
+| `last_login_at`           | `TIMESTAMPTZ DEFAULT NULL`                                                             |
+| `auth_version`            | `BIGINT NOT NULL DEFAULT 0 CHECK (auth_version >= 0)`                                  |
 
 Keep `avatar_url` null for [MVP avatars](07-ui-ux.md#avatars). Reject user-supplied avatar URLs on
-the server, including through Better Auth.
+the server.
 
 A null `onboarding_completed_at` means onboarding is incomplete. Only the backend may mark
 completion. Set `onboarding_completed_at` to PostgreSQL `now()` only while it is null, independently
 of the display name. Never overwrite or clear it. No index initially.
 
-Only the backend sets `last_login_at`. It starts null and has no index initially. Each successful
-sign-in updates both `users.last_login_at` and `users.updated_at`. Profile and email changes update
-only `updated_at` of these two timestamps. Failed sign-ins, session refreshes and ordinary requests
-leave both unchanged.
+Only the backend sets `last_login_at`. It starts null and has no index. Only successful ordinary
+sign-in updates it together with `users.updated_at`. Reauthentication, renewal, failed sign-in and
+ordinary requests leave both unchanged. Profile and email changes update only `updated_at` of these
+two timestamps.
+
+Use TypeScript `bigint` for
+[authentication versions](#session-creation-and-account-wide-revocation). Never accept client
+writes, reset or decrement the version. Use the user primary key for lookup. No additional index or
+session-level version column is needed.
 
 #### Sessions
 
-Use these provisional [Better Auth mappings](https://better-auth.com/docs/concepts/database) for
-`sessions`. A user may have multiple sessions. Better Auth manages expiration. Follow the
-[session token safeguards](08-security.md#session-token-storage) and
-[timestamp conventions](05-coding-conventions.md#postgresql). Follow the
+A user may have multiple sessions. Enforce the
+[rolling and absolute deadlines](08-security.md#session-lifetime-and-renewal) in Fastify. Follow the
+[session token safeguards](08-security.md#session-token-storage),
+[timestamp conventions](05-coding-conventions.md#postgresql) and
 [client IP rules](08-security.md#client-ip-handling).
 
-| Better Auth field | Column       | PostgreSQL definition                                                          |
-| ----------------- | ------------ | ------------------------------------------------------------------------------ |
-| `id`              | `id`         | `UUID PRIMARY KEY DEFAULT uuidv7()`                                            |
-| `userId`          | `user_id`    | `UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`                         |
-| `token`           | `token`      | `TEXT NOT NULL UNIQUE`                                                         |
-| `expiresAt`       | `expires_at` | `TIMESTAMPTZ NOT NULL`                                                         |
-| `ipAddress`       | `ip_address` | Full sign-in IP when available. See [IP address columns](#ip-address-columns). |
-| `userAgent`       | `user_agent` | Provisional `TEXT NULL` for compatibility only. Always keep null.              |
-| `createdAt`       | `created_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                           |
-| `updatedAt`       | `updated_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()`                                           |
+Use the existing Drizzle client for both [renewal modes](#browser-session-renewal).
+
+For `renew`, use a short Read Committed transaction. Lock the authenticated user's session row with
+[`SELECT ... FOR UPDATE`](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-ROWS)
+under the [five-second lock timeout](04-configuration.md#postgresql-query-and-transaction-timeouts).
+After acquiring the lock, read
+[`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)
+and recheck [validity and eligibility](08-security.md#session-lifetime-and-renewal). Keep unrelated
+work and external calls outside the transaction.
+
+Only for an actual extension, update `expires_at` and `updated_at` through Drizzle. Preserve the
+token and original creation time. Leave redundant requests unchanged. Construct the renewed cookie
+only after confirmed commit. If acknowledgement is lost, treat the outcome as unknown, issue no
+assumed renewal cookie and [reconcile without replay](#browser-session-renewal).
+
+| Column         | PostgreSQL definition                                                          |
+| -------------- | ------------------------------------------------------------------------------ |
+| `id`           | `UUID PRIMARY KEY DEFAULT uuidv7()`                                            |
+| `user_id`      | `UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`                         |
+| `token_digest` | `BYTEA NOT NULL UNIQUE CHECK (octet_length(token_digest) = 32)`                |
+| `expires_at`   | `TIMESTAMPTZ NOT NULL`                                                         |
+| `ip_address`   | Full sign-in IP when available. See [IP address columns](#ip-address-columns). |
+| `created_at`   | `TIMESTAMPTZ NOT NULL`                                                         |
+| `updated_at`   | `TIMESTAMPTZ NOT NULL`                                                         |
+
+Map `token_digest` with a typed Drizzle [`customType()`](https://orm.drizzle.team/docs/custom-types)
+for PostgreSQL `BYTEA` and Postgres.js binary values. Enforce the
+[digest length](https://www.postgresql.org/docs/19/functions-binarystring.html) in PostgreSQL. Use
+the digest for credential lookup. Omit it from general session queries and public schemas.
 
 Add two [standard B-tree indexes](05-coding-conventions.md#postgresql) on `sessions`.
 
@@ -531,8 +757,8 @@ Add two [standard B-tree indexes](05-coding-conventions.md#postgresql) on `sessi
 | `sessions_expires_at_idx` | `expires_at` | Find expired sessions for cleanup |
 
 Rely on [automatic indexes](https://www.postgresql.org/docs/current/indexes-unique.html) for the
-`id` primary key and unique `token`. Add no other indexes initially. Revisit composite indexes if
-measured query performance warrants them.
+`id` primary key and unique `token_digest`. Add no other indexes initially. Revisit composite
+indexes if measured query performance warrants them.
 
 #### IP address columns
 
@@ -548,7 +774,7 @@ or 128 for IPv6.
 #### Device labels
 
 For the MVP, use built-in server-side string matching without a parser dependency. Store only
-allowlisted labels in `sessions` and `security_events`, subject to adapter verification.
+allowlisted labels in `sessions` and `security_events`.
 
 | Column           | PostgreSQL definition |
 | ---------------- | --------------------- |
@@ -566,28 +792,20 @@ frontend.
 
 #### Accounts
 
-Provisionally map the [Better Auth account model](https://better-auth.com/docs/concepts/database) to
-`accounts`. Each row links a provider identity to a Taskimum user. Target omission of
-`accounts.password`. Only if [M1 compatibility tests](09-testing.md#product-coverage) demonstrate
-that Better Auth requires the column, use `password TEXT DEFAULT NULL CHECK (password IS NULL)`.
-[Password authentication stays disabled](08-security.md#account-lifecycle). Keep the six OAuth
-token, expiry and scope columns nullable provisionally for compatibility. Follow the
-[provider token policy](08-security.md#oauth-token-storage).
+At M8, finalize the schema and constraints below with external authentication. Each `accounts` row
+links a provider identity to a Taskimum user. Omit password storage.
+[Password authentication stays disabled](08-security.md#account-lifecycle). Follow the
+[provider token policy](08-security.md#oauth-token-storage). Confirm the need for any token columns
+before adding them.
 
-| Better Auth field       | Column                     | PostgreSQL definition                                  |
-| ----------------------- | -------------------------- | ------------------------------------------------------ |
-| `id`                    | `id`                       | `UUID PRIMARY KEY DEFAULT uuidv7()`                    |
-| `userId`                | `user_id`                  | `UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE` |
-| `accountId`             | `account_id`               | `TEXT NOT NULL`                                        |
-| `providerId`            | `provider_id`              | `TEXT NOT NULL`                                        |
-| `accessToken`           | `access_token`             | `TEXT NULL`                                            |
-| `refreshToken`          | `refresh_token`            | `TEXT NULL`                                            |
-| `accessTokenExpiresAt`  | `access_token_expires_at`  | `TIMESTAMPTZ NULL`                                     |
-| `refreshTokenExpiresAt` | `refresh_token_expires_at` | `TIMESTAMPTZ NULL`                                     |
-| `scope`                 | `scope`                    | `TEXT NULL`                                            |
-| `idToken`               | `id_token`                 | `TEXT NULL`                                            |
-| `createdAt`             | `created_at`               | `TIMESTAMPTZ NOT NULL DEFAULT now()`                   |
-| `updatedAt`             | `updated_at`               | `TIMESTAMPTZ NOT NULL DEFAULT now()`                   |
+| Column        | PostgreSQL definition                                  |
+| ------------- | ------------------------------------------------------ |
+| `id`          | `UUID PRIMARY KEY DEFAULT uuidv7()`                    |
+| `user_id`     | `UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE` |
+| `account_id`  | `TEXT NOT NULL`                                        |
+| `provider_id` | `TEXT NOT NULL`                                        |
+| `created_at`  | `TIMESTAMPTZ NOT NULL DEFAULT now()`                   |
+| `updated_at`  | `TIMESTAMPTZ NOT NULL DEFAULT now()`                   |
 
 Reject empty and whitespace-only `provider_id` and `account_id` values in PostgreSQL. Only the
 backend may set these identifiers. Match `provider_id` exactly to the configured provider. Preserve
@@ -596,9 +814,9 @@ the stable `account_id` from the verified provider response, including case. For
 usernames can change. Validate format and length against each provider’s requirements without
 imposing a shared maximum.
 
-Only the backend and authentication library may populate the six nullable OAuth fields. Reject empty
-`access_token`, `refresh_token` and `id_token` values. Preserve token contents exactly and apply
-documented provider limits without assuming a
+If provider tokens are required, restrict writes to the backend. Reject empty `access_token`,
+`refresh_token` and `id_token` values. Preserve token contents exactly and apply documented provider
+limits without assuming a
 [universal token length](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1). For both expiry
 fields, accept valid timestamps including past dates and store null when the provider supplies no
 expiration. Validate `scope` against the provider’s format and permissions.
@@ -613,44 +831,198 @@ Use only the three indexes PostgreSQL creates for the primary key and both uniqu
 `user_id` supports lookup by user alone. Reassess additional indexes using measured query
 performance.
 
+#### Recovery codes
+
+Use `recovery_codes` for the current set of
+[regular user codes](08-security.md#regular-user-recovery).
+
+| Column        | PostgreSQL definition                                   |
+| ------------- | ------------------------------------------------------- |
+| `id`          | `UUID PRIMARY KEY DEFAULT uuidv7()`                     |
+| `user_id`     | `UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE`  |
+| `slot`        | `SMALLINT NOT NULL CHECK (slot BETWEEN 1 AND 10)`       |
+| `code_digest` | `BYTEA NOT NULL CHECK (octet_length(code_digest) = 32)` |
+| `created_at`  | `TIMESTAMPTZ NOT NULL DEFAULT now()`                    |
+
+Enforce `UNIQUE (user_id, slot)` and `UNIQUE (user_id, code_digest)`. Use the
+[typed binary mapping](#sessions) and only the primary and unique indexes. Keep no historical
+records or consumption timestamps.
+
+Follow the [identity lock order](#identity-lock-order). Under the user lock, initial setup may
+insert only when no set exists. Never overwrite codes on repeated onboarding. Replace by deleting
+the previous set and inserting all 10 distinct verifiers in one transaction. Use fresh immutable
+record UUIDs every time so pending attempts tied to old records fail. Roll back the whole change on
+failure. Never release codes on uncertain commit or replay a write.
+
 #### Verifications
 
-Provisionally map
-[Better Auth verification records](https://better-auth.com/docs/concepts/database#verification) to
-`verifications` using the [PostgreSQL conventions](05-coding-conventions.md#postgresql).
-Verification can precede account creation, so omit `user_id`.
+Keep one `verifications` row per
+[destination and OTP purpose](08-security.md#verification-identifiers). Use explicit columns and one
+internal TypeScript discriminated union keyed by `kind`.
 
-| Better Auth field | Column       | PostgreSQL definition                |
-| ----------------- | ------------ | ------------------------------------ |
-| `id`              | `id`         | `UUID PRIMARY KEY DEFAULT uuidv7()`  |
-| `identifier`      | `identifier` | `TEXT NOT NULL`                      |
-| `value`           | `value`      | `TEXT NOT NULL`                      |
-| `expiresAt`       | `expires_at` | `TIMESTAMPTZ NOT NULL`               |
-| `createdAt`       | `created_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` |
-| `updatedAt`       | `updated_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` |
+| Column                     | PostgreSQL definition                                                 |
+| -------------------------- | --------------------------------------------------------------------- |
+| `id`                       | `UUID PRIMARY KEY DEFAULT uuidv7()`                                   |
+| `identifier`               | `TEXT NOT NULL UNIQUE`                                                |
+| `code_digest`              | `BYTEA NOT NULL CHECK (octet_length(code_digest) = 32)`               |
+| `kind`                     | `TEXT NOT NULL`                                                       |
+| `user_id`                  | `UUID NULL`                                                           |
+| `auth_version`             | `BIGINT NULL CHECK (auth_version >= 0)`                               |
+| `initiating_session_id`    | `UUID NULL`                                                           |
+| `recovery_code_id`         | `UUID NULL`                                                           |
+| `address_change_digest`    | `BYTEA NULL CHECK (octet_length(address_change_digest) = 32)`         |
+| `authorization_expires_at` | `TIMESTAMPTZ NULL`                                                    |
+| `failed_attempts`          | `SMALLINT NOT NULL DEFAULT 0 CHECK (failed_attempts BETWEEN 0 AND 3)` |
+| `expires_at`               | `TIMESTAMPTZ NOT NULL`                                                |
+| `created_at`               | `TIMESTAMPTZ NOT NULL`                                                |
+| `updated_at`               | `TIMESTAMPTZ NOT NULL`                                                |
 
-Reject empty and whitespace-only `identifier` and `value` fields. Keep both as `TEXT` without
-arbitrary length caps. Set maxima only where the supported formats establish reliable bounds.
-Validate incoming requests and enforce size limits independently of stored lengths. Require a valid
-expiration timestamp and follow the
-[verification safeguards](08-security.md#verification-identifiers).
+Enforce these six kinds and the full matrix in PostgreSQL and the authentication service. “User”
+requires both `user_id` and `auth_version`. Each “Yes” requires a value and each dash requires SQL
+`NULL`. Use explicit null tests because a
+[nullable check expression](https://www.postgresql.org/docs/19/ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS)
+can pass without evaluating to true.
 
-Keep `identifier` non-unique.
-[Better Auth](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/db/internal-adapter.ts#L1405-L1429)
-selects the newest matching record. Add two non-unique B-tree indexes alongside the primary key.
+| Kind                   | User | Initiating session | Recovery code | Address change digest | Authorization deadline |
+| ---------------------- | ---- | ------------------ | ------------- | --------------------- | ---------------------- |
+| `registration`         | —    | —                  | —             | —                     | —                      |
+| `sign-in`              | Yes  | —                  | —             | —                     | —                      |
+| `email-change-current` | Yes  | Yes                | —             | Yes                   | Yes                    |
+| `email-change-new`     | Yes  | Yes                | —             | Yes                   | Yes                    |
+| `account-recovery`     | Yes  | —                  | Yes           | Yes                   | Yes                    |
+| `owner-recovery`       | Yes  | —                  | —             | Yes                   | Yes                    |
 
-| Index                                     | Columns                         | Purpose                          |
-| ----------------------------------------- | ------------------------------- | -------------------------------- |
-| `verifications_identifier_created_at_idx` | `(identifier, created_at DESC)` | Find the newest matching record  |
-| `verifications_expires_at_idx`            | `(expires_at)`                  | Find expired records for cleanup |
+Treat the three captured UUID references as immutable snapshots without foreign keys. Limit this
+exception to verification snapshots. Before subsequent steps and resends, and again under the
+[final locks](#identity-lock-order), verify the original account and version, the initiating
+session's ownership, validity and freshness, and the original recovery record's availability and
+ownership as applicable. Never substitute a new record. Reject stale or mixed contexts generically.
+
+Require exactly 64 lowercase ASCII hexadecimal characters for `identifier`. Use the
+[typed binary mapping](#sessions) for both digests. Preserve request size limits. Use only the
+primary key, unique identifier index and `verifications_expires_at_idx` on `(expires_at)` for
+[cleanup](08-security.md#scheduled-cleanup). Measure before adding indexes.
+
+For each issuance, including replacement, sample PostgreSQL
+[`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) once after lock
+waits for both timestamps and the OTP deadline calculation. Preserve creation time within each
+record. Use the actual database clock for updates. Require all supplied timestamps to be finite and
+enforce these database checks.
+
+- `updated_at >= created_at`
+- `expires_at > created_at`
+- `expires_at <= created_at + INTERVAL '300 seconds'`
+- `expires_at <= authorization_expires_at` for identity changes
+
+The service enforces the [original authorization deadline](08-security.md#identity-changes).
+Replacement resets the record creation time, so it cannot establish the original 900-second limit.
+
+### Authentication email delivery
+
+For browser issuance, acquire [SMTP capacity](04-configuration.md#email-configuration) before any
+account-dependent processing. With no capacity, return the same HTTP 503 for all accounts before
+committing issuance or charging OTP limits. Reserve HTTP 429 for rate limits. Preserve
+[consistent public timing](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+and capacity behavior for suppressed requests, including under sustained load.
+
+Start eligible delivery only after confirmed commit and release of the database connection. Return
+the same generic [HTTP 202](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3) for admitted
+issuance and suppressed delivery without waiting for SMTP. Never promise inbox delivery. Use one
+tracked operation per message. Handle every promise rejection. Retain only the necessary delivery
+data, never the Fastify request, reply or database connection. Release capacity on every exit,
+including suppression, rejection, cancellation and settlement.
+
+Stop admission on shutdown. Drain active sends within their original deadlines and cancel remaining
+work when necessary, including during emergency maintenance. A process crash can lose a pending
+email. Keep committed state and accounting. Allow deliberate resend under
+[normal limits](08-security.md#otp-rate-limits). Use no waiting queue, persistent queue or
+[automatic retries](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.2.6).
+
+Keep these operational outcomes separate from security event outcomes. Store no new columns.
+
+| Outcome         | Evidence                                                                             |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `accepted`      | SMTP server confirmed acceptance for the intended recipient                          |
+| `rejected`      | Explicit SMTP refusal                                                                |
+| `failed`        | Confirmed failure before acceptance was possible, including DNS or TLS setup failure |
+| `unconfirmed`   | Acceptance remains uncertain, including a lost final acknowledgement                 |
+| `not_attempted` | Delivery never started                                                               |
+
+### OTP coordination
+
+Share `otp_limits` across processes independently of verification records.
+
+| Column                         | PostgreSQL definition                                  |
+| ------------------------------ | ------------------------------------------------------ |
+| `id`                           | `UUID PRIMARY KEY DEFAULT uuidv7()`                    |
+| `scope`                        | `TEXT NOT NULL`                                        |
+| `identifier`                   | `BYTEA NOT NULL CHECK (octet_length(identifier) = 32)` |
+| `request_times`                | `TIMESTAMPTZ[] NOT NULL DEFAULT '{}'`                  |
+| `failure_times`                | `TIMESTAMPTZ[] NOT NULL DEFAULT '{}'`                  |
+| `registration_verification_id` | `UUID NULL`                                            |
+
+Use only the primary key and `UNIQUE (scope, identifier)` with their
+[automatic indexes](https://www.postgresql.org/docs/19/indexes-unique.html). Reassess extra
+timestamps or cleanup indexes only with measured need.
+
+Store the raw HMAC-SHA-256 digest using
+[`OTP_RATE_LIMIT_SECRET`](04-configuration.md#otp-secret-rotation) over the UTF-8 bytes of
+`JSON.stringify(["taskimum.otp-limit.v1", scope, subject])`. Use the
+[canonical subject for each scope](08-security.md#otp-rate-limits). Never store raw addresses, IPs
+or credentials here. Keep identifiers out of logs, public responses and security event metadata.
+
+Require `registration_verification_id IS NULL OR scope = 'email'`. Omit a foreign key because
+consumption deletes the verification before [registration](#public-registration). Keep the ID
+private. It cannot authorize signup by itself. During issuance determine eligibility under the
+address lock and store the verification UUID for registration, replacing it on accepted registration
+resends. Cleanup and [rate-limit key rotation](04-configuration.md#otp-secret-rotation) must
+preserve valid attempts or explicitly invalidate them and require fresh authentication.
+
+Enforce the five [scopes and history limits](08-security.md#otp-rate-limits) with database checks on
+both arrays. Use [`cardinality()`](https://www.postgresql.org/docs/19/functions-array.html) because
+[declared sizes](https://www.postgresql.org/docs/19/arrays.html) are not enforced. Accept empty
+arrays. For nonempty arrays, use a
+[`CASE` guard](https://www.postgresql.org/docs/19/functions-conditional.html) to reject dimensions
+other than one or a lower bound other than one before using `array_position()` to reject SQL `NULL`,
+positive infinity and negative infinity. Preserve duplicate timestamps.
+
+Use one short [Read Committed transaction](#authentication-transactions) on one connection per
+issuance or verification, with the five-second lock timeout. Apply the
+[identity lock order](#identity-lock-order) to both operations and cleanup. For each required
+accounting row in issuance or verification, use a small
+[parameterized Drizzle statement](https://orm.drizzle.team/docs/sql) with PostgreSQL 19
+[`ON CONFLICT ... DO SELECT FOR UPDATE`](https://www.postgresql.org/docs/19/sql-insert.html#SQL-ON-CONFLICT).
+Specify the scope and identifier conflict target, require `RETURNING` and check for exactly one row.
+Lock existing verifications with `FOR UPDATE`. Evaluate [limits](08-security.md#otp-rate-limits) and
+deadlines after lock waits.
+
+- **Issuance** — Obtain a fresh PostgreSQL
+  [`uuidv7()`](https://www.postgresql.org/docs/19/functions-uuid.html) before computing the
+  [digest](08-security.md#otp-verification-input). For replacement, delete the locked verification
+  and insert the fresh row atomically. Insert the exact generated ID. Reject client-supplied IDs.
+  Set the deadline from PostgreSQL time and commit both request histories with the replacement.
+  Release the connection before SMTP. Delivery failure leaves the committed code and accounting in
+  place.
+- **Verification** — Preserve the original identity and version. Commit chargeable failures as
+  ordinary rejection results. [Rolling back](https://orm.drizzle.team/docs/transactions) would
+  discard the increments. After a match, require exactly one `DELETE ... RETURNING` by the locked
+  UUID with attempts remaining and `clock_timestamp() < expires_at`. Treat expiry during comparison
+  as an expired submission. Require confirmed consumption commit before account or session
+  mutations.
+- **Interruption** — Roll back all changes together on failure. A rollback adds no charge and
+  preserves earlier accounting. On uncertain commit, fail closed without sending mail, granting
+  access, compensating writes or [automatic replay](#transaction-retries).
 
 ### Security events
 
 Use a separate PostgreSQL `security_events` table with the following provisional schema. Validate
 each event in the backend and enforce essential constraints in PostgreSQL. Let PostgreSQL generate
-`id` and `created_at`. Restrict `event_type` and `outcome` to the
-[approved values](08-security.md#security-event-types-and-outcomes). Use allowed values without
-separate length limits for fixed lists. Insert each event once. Never update its contents or add an
+`id` and `created_at`. Enforce the
+[approved event types and outcomes](08-security.md#security-event-types-and-outcomes) in the backend
+and with PostgreSQL `CHECK` constraints. Include a
+[multi-column check](https://www.postgresql.org/docs/19/ddl-constraints.html) allowing `unconfirmed`
+only for `sign_out`. Use the existing columns and indexes. Use allowed values without separate
+length limits for fixed lists. Insert each event once. Never update its contents or add an
 `updated_at` column. Preserve records on session deletion and remove them through
 [retention cleanup](08-security.md#security-events).
 
@@ -677,11 +1049,41 @@ In addition to the primary key, index `(user_id, created_at DESC)` for recent ac
 `(created_at)` for retention cleanup. Defer indexes on `event_type`, `outcome`, `ip_address` and
 `request_id` until measured query performance justifies their storage and write costs.
 
+### Authentication key state
+
+Explicitly initialize the separate `authentication_key_state` singleton before first owner setup.
+Only [authorized administrative operations](04-configuration.md#postgresql-roles) may initialize or
+update it. Store no keys, previous fingerprints or history.
+
+| Column                   | PostgreSQL definition                                       |
+| ------------------------ | ----------------------------------------------------------- |
+| `id`                     | `SMALLINT PRIMARY KEY CHECK (id = 1)`                       |
+| `key_fingerprint`        | `BYTEA NOT NULL CHECK (octet_length(key_fingerprint) = 32)` |
+| `maintenance_started_at` | `TIMESTAMPTZ NULL`                                          |
+| `updated_at`             | `TIMESTAMPTZ NOT NULL`                                      |
+
+Compute the fingerprint locally as SHA-256 of the ASCII label `taskimum.auth-keys.v1`, one zero
+byte, the 32 decoded bytes of `OTP_HMAC_SECRET`, then the 32 decoded bytes of
+`OTP_RATE_LIMIT_SECRET`. Pass only the fingerprint to PostgreSQL. Never log keys or fingerprints.
+Set `updated_at` from PostgreSQL on initialization and changes.
+
+At every API and owner CLI startup, compare the effective fingerprint with the primary. Reject
+missing or malformed state, a mismatch or any non-null maintenance timestamp. Never initialize or
+repair state at ordinary startup. Follow the
+[maintenance procedure](04-configuration.md#otp-secret-rotation).
+
 ### Application settings
 
 Keep exactly one `application_settings` row per initialized installation. Apply the
 [PostgreSQL timestamp conventions](05-coding-conventions.md#postgresql). Enforce at most one row in
 PostgreSQL. Keep installation ownership separate from authentication and workspace permissions.
+
+Initialize settings with one
+[parameterized Drizzle SQL statement](https://orm.drizzle.team/docs/sql) on the setup transaction.
+List only `owner_user_id` and `registration_mode` in the
+[`INSERT`](https://www.postgresql.org/docs/19/sql-insert.html). The
+[ordinary builder](https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/pg-core/dialect.ts#L486-L542)
+can name defaulted columns outside the [runtime grants](04-configuration.md#postgresql-roles).
 
 | Column              | Purpose                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -702,6 +1104,18 @@ Use `id UUID PRIMARY KEY DEFAULT uuidv7()` and the standard
 [PostgreSQL definitions and update rules](05-coding-conventions.md#postgresql) for `created_at` and
 `updated_at` on `workspaces`. Only changes to the workspace row itself count as modifications.
 Creating or editing a task leaves both workspace timestamps unchanged.
+
+### Workspace slugs
+
+Store `workspaces.slug TEXT NOT NULL UNIQUE`. Generate 96 random bits with
+[`crypto.randomBytes(12)`](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) and
+prefix the lowercase hexadecimal encoding with `ws-`. Enforce 27 characters and `^ws-[0-9a-f]{24}$`
+in PostgreSQL. Use the unique index alone for lookup. Never accept a client value, edit or
+regenerate the slug. Check ownership independently of [routing](07-ui-ux.md#routing).
+
+On collision, roll back the entire registration or initial owner setup transaction and emit a
+sanitized warning. Keep consumed codes spent. Require a fresh user attempt or deliberate startup
+restart under the [interruption policy](#interrupted-authentication).
 
 ### Workspace and project names
 
@@ -730,8 +1144,10 @@ user while they own any workspace.
 
 For the MVP, add
 [`UNIQUE (owner_user_id)`](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)
-to `workspaces`. Registration creates the personal workspace. The constraint prevents a second
-workspace for the same account, including during concurrent requests.
+to `workspaces`. Create the [personal workspace](06-product-requirements.md#workspaces-and-projects)
+in the same transaction as the user during both [registration](#public-registration) and
+[owner setup](08-security.md#initial-application-owner). The constraint prevents a second workspace
+for the same account, including during concurrent requests.
 
 Centralize workspace permission checks in the backend. Check ownership directly and use
 `workspace_members` for additional members when teams are supported. Never duplicate ownership as a

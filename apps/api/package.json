@@ -12,6 +12,8 @@
     "db:generate": "node src/db/command.ts generate",
     "db:migrate": "node src/db/command.ts migrate",
     "db:migrate:test": "node src/db/command.ts migrate-test",
+    "db:permissions": "node src/db/command.ts permissions",
+    "db:permissions:test": "node src/db/command.ts permissions-test",
     "db:push": "node src/db/command.ts push",
     "dev": "node --env-file=.env --watch src/server.ts",
     "start": "node src/server.ts",

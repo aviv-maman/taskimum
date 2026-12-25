@@ -9,7 +9,7 @@ verification and approval.
 
 | ID      | Subject and reason                                                                                                                                                                                                                                                                        | Revisit trigger                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| DEF-001 | Team membership, additional workspaces, roles and assignments add authorization complexity. Keep agents separate from members.                                                                                                                                                            | After personal MVP, before shared access. Evaluate Better Auth organizations, predefined roles and a single optional human assignee                                                                                                                                                                                                                                                              |
+| DEF-001 | Team membership, additional workspaces, roles and assignments add authorization complexity. Keep agents separate from members.                                                                                                                                                            | After personal MVP, before shared access. Evaluate workspace membership, predefined roles and a single optional human assignee                                                                                                                                                                                                                                                                   |
 | DEF-002 | RLS adds database policy complexity while services enforce isolation.                                                                                                                                                                                                                     | Before shared access, new database clients or changes to trust boundaries                                                                                                                                                                                                                                                                                                                        |
 | DEF-003 | Keep one test runner to minimize tooling.                                                                                                                                                                                                                                                 | Mandatory post-MVP review, earlier if slow or inadequate. Compare Node test runner and Vitest with Vite                                                                                                                                                                                                                                                                                          |
 | DEF-004 | Rich-text autosave, document folders, history, Git sync and collaborative editing complicate storage and conflict handling.                                                                                                                                                               | After basic document workflows reveal a specific need                                                                                                                                                                                                                                                                                                                                            |
@@ -23,20 +23,20 @@ verification and approval.
 | DEF-012 | Advanced views, analytics, notifications, customization, global search and exports broaden MVP scope.                                                                                                                                                                                     | Reassess the [post-MVP list](01-product-vision.md#post-mvp-possibilities) against actual use after M9                                                                                                                                                                                                                                                                                            |
 | DEF-013 | Exact OTP, cookie, rate limit and session parameters depend on provider and threat model.                                                                                                                                                                                                 | Before M1 authentication and again for account linking and external access                                                                                                                                                                                                                                                                                                                       |
 | DEF-014 | Reassess [interface and CSS sorting](05-coding-conventions.md#sorting-actions) independently on Biome upgrades.                                                                                                                                                                           | Before enabling either action, verify the upstream fix in the CLI and VS Code. Reparse sorted single-line interfaces without a final semicolon. Check CSS fallbacks, shorthand precedence and rendered width with overlapping logical and physical properties.                                                                                                                                   |
-| DEF-015 | Postgres.js is provisional pending authentication and deployment checks.                                                                                                                                                                                                                  | At M1 verify [Better Auth UUIDv7 defaults](03-architecture.md#authentication-tables) on actual inserts. Recheck [pool behavior](04-configuration.md#postgresql-pool), connection lifetime, TLS and prepared statements on the deployment platform. Reconsider `pg` if compatibility fails.                                                                                                       |
+| DEF-015 | Postgres.js is provisional pending authentication and deployment checks.                                                                                                                                                                                                                  | At M1 verify [authentication ID generation](03-architecture.md#authentication-tables) on actual inserts. Recheck [pool behavior](04-configuration.md#postgresql-pool), connection lifetime, TLS and prepared statements on the deployment platform. Reconsider `pg` if compatibility fails.                                                                                                      |
 | DEF-018 | HSTS duration and subdomain coverage depend on the deployment domain and reliable HTTPS.                                                                                                                                                                                                  | During HTTPS deployment, verify TLS and domain coverage before setting HSTS.                                                                                                                                                                                                                                                                                                                     |
 | DEF-019 | Public pages could benefit from static HTML caching.                                                                                                                                                                                                                                      | If public pages are introduced, evaluate rendering and CSP separately from authenticated pages.                                                                                                                                                                                                                                                                                                  |
 | DEF-020 | Astryx injects an inline `astryx-layer-slide-rules` stylesheet. Report-Only `style-src 'self'` flags it. A [Next.js nonce](https://nextjs.org/docs/app/guides/content-security-policy) does not cover arbitrary style attributes.                                                         | Before enforcement, verify a narrow policy for the positioning rules, retest themes and popovers, and check Lexical and drag interactions as introduced.                                                                                                                                                                                                                                         |
 | DEF-021 | A language selector has no function while English is the only locale.                                                                                                                                                                                                                     | Introduce the selector when adding a second language.                                                                                                                                                                                                                                                                                                                                            |
 | DEF-022 | External avatars introduce privacy and remote image risks. Uploads require storage and validation.                                                                                                                                                                                        | At M8, review GitHub avatars, required origins, Next.js `remotePatterns` and CSP `img-src` before allowing any hosts. After the MVP, revisit uploads, storage and image validation.                                                                                                                                                                                                              |
 | DEF-023 | Persistent application caching adds invalidation and user isolation risks.                                                                                                                                                                                                                | Revisit only if measurements show repeated reads are a bottleneck. Verify freshness and isolation before introducing a shared cache.                                                                                                                                                                                                                                                             |
-| DEF-025 | [Client IP forwarding](08-security.md#client-ip-handling) depends on which servers handle each request.                                                                                                                                                                                   | At M1, verify the Next.js path and choose Better Auth IP settings. Before deployment, reassess Fastify proxy trust, repeat IP tests and evaluate HTTP/2 at the reverse proxy.                                                                                                                                                                                                                    |
+| DEF-025 | [Client IP forwarding](08-security.md#client-ip-handling) depends on which servers handle each request.                                                                                                                                                                                   | Before dependent M1.2 operations, verify the Next.js path and trusted client IP handling. Before deployment, reassess Fastify proxy trust, repeat IP tests and evaluate HTTP/2 at the reverse proxy.                                                                                                                                                                                             |
 | DEF-027 | [Rate limits](08-security.md#rate-limiting) depend on normal traffic and abuse risks.                                                                                                                                                                                                     | Measure API traffic during implementation. Review authentication at M1 and agent traffic at M5. Validate thresholds and time windows in security and performance tests.                                                                                                                                                                                                                          |
 | DEF-028 | In-memory counters are local to one instance.                                                                                                                                                                                                                                             | Before running multiple API instances, assess shared storage, including Redis.                                                                                                                                                                                                                                                                                                                   |
 | DEF-029 | MCP clients may have different [cross-origin requirements](08-security.md#cross-origin-access) from the web app.                                                                                                                                                                          | At M5, check client types and origin validation requirements before allowing any cross-origin access.                                                                                                                                                                                                                                                                                            |
 | DEF-030 | [Subdirectory hosting](04-configuration.md#environment-validation) adds complexity to routing, asset URLs, redirects and authentication callbacks.                                                                                                                                        | After the MVP, review self-hosting needs and test those flows under a base path before expanding support.                                                                                                                                                                                                                                                                                        |
-| DEF-031 | Replacing the authentication secret can make existing encrypted data unreadable.                                                                                                                                                                                                          | Before production deployment, evaluate [Better Auth versioned secrets](https://better-auth.com/docs/reference/options#secrets) and plan how to rotate keys and retire old ones safely.                                                                                                                                                                                                           |
-| DEF-032 | Local [connection and queue limits](04-configuration.md#postgresql-pool) and [database timeouts](04-configuration.md#postgresql-query-and-transaction-timeouts) need verification at deployment scale.                                                                                    | At M1.1, evaluate silent connections, cancellation and client-side query deadlines. Reassess under realistic concurrent workloads and before production deployment against available resources and deployment topology.                                                                                                                                                                          |
+| DEF-031 | [Authentication secret rotation](04-configuration.md#otp-secret-rotation) requires complete API and CLI isolation.                                                                                                                                                                        | Before production, verify coordinated maintenance, interrupted rotation and restoration. Reassess before requiring uninterrupted operation.                                                                                                                                                                                                                                                      |
+| DEF-032 | The [37-second query timeout](04-configuration.md#postgresql-query-and-transaction-timeouts) is provisional. A silent connection can leave several writes unconfirmed.                                                                                                                    | Reassess after [M1.1 cancellation tests](09-testing.md#database-cancellation-tests), under realistic concurrency and during production planning against resources and deployment topology. Revisit [pool limits](04-configuration.md#postgresql-pool) under load and before deployment. Reconsider pipelining only if controlled tests show unacceptable interference or uncertain outcomes.     |
 | DEF-033 | Multiple processes can multiply the total database connections.                                                                                                                                                                                                                           | Before adding background workers or multiple API instances, review [pool sizing](04-configuration.md#postgresql-pool) against PostgreSQL capacity and reserve room for administration.                                                                                                                                                                                                           |
 | DEF-034 | Production domains depend on the deployment environment. Keep the existing development addresses and configure hosts through environment variables.                                                                                                                                       | During infrastructure planning, select the hosting provider if needed and the reverse proxy or managed equivalent based on cost and [network isolation](08-security.md#network-isolation). During deployment planning, choose the public domain and any subdomains before configuring DNS, TLS and authentication redirects.                                                                     |
 | DEF-035 | Keep Fastify private for the MVP. External clients may need access through Next.js or a separate public API.                                                                                                                                                                              | At M5 for MCP and when planning external integrations, review client needs, authentication and access controls before proposing any public API exposure.                                                                                                                                                                                                                                         |
@@ -58,11 +58,10 @@ verification and approval.
 - **Editing agent permissions** — [Reconnecting](11-ai-agents.md#runtime-mcp-integration) keeps
   authorization and testing simpler. After the MVP, reconsider direct editing if users frequently
   change project access or permissions.
-- **MCP authorization** — Before M5, reconcile the
-  [planned OAuth provider](02-technology-stack.md#supporting-dependencies-by-milestone) with
-  [Better Auth’s MCP integration](https://better-auth.com/docs/plugins/mcp). Its `mcp()` replaces
-  `oauthProvider()` in that configuration. Verify required plugins, Fastify compatibility, token
-  validation, project grants and immediate revocation before approving any dependency change.
+- **MCP authorization** — Before M5, select an OAuth 2.1 provider for
+  [MCP connections](11-ai-agents.md#runtime-mcp-integration) under the
+  [dependency policy](decisions.md#dependency-selection). Verify Fastify compatibility, token
+  validation, project grants and immediate revocation.
 
 - **Architecture review skill** — After M3, use real maintenance experience to decide whether
   [`improve-codebase-architecture`](https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md)
@@ -74,35 +73,35 @@ verification and approval.
   major release, reconsider only if an unmet audit need justifies a separate review of costs,
   isolation and the exact bundle.
 
-- **Better Auth skill audits** — Before installation, review the exact bundles of
-  [better-auth-best-practices](https://www.skills.sh/better-auth/skills/better-auth-best-practices)
-  and
-  [better-auth-security-best-practices](https://www.skills.sh/better-auth/skills/better-auth-security-best-practices).
-  Resolve the conflicting scanner verdicts, including
-  [credential handling](https://www.skills.sh/better-auth/skills/better-auth-best-practices/security/snyk).
-  Verify licensing and ensure secrets cannot appear in agent output. Check the second skill’s Snyk
-  findings independently.
-
-- **SMTP delivery** — At M1 recheck the
-  [Nodemailer advisory](https://github.com/nodemailer/nodemailer/security/advisories/GHSA-ppgq-hq5v-jvjg)
-  against the chosen release. It lists versions 9.0.6 through 10.6.10 as affected. Test malformed
-  addresses and verify the actual envelope delivers each code only to the intended mailbox.
-- **Better Auth compatibility** — At M1 recheck core, Drizzle adapter and plugin peer ranges. Test
-  [sign-in and email verification](https://better-auth.com/docs/plugins/email-otp) independently.
-  Verify password routes, caller-supplied profile fields, registration policy and
-  [rate limits](https://better-auth.com/docs/concepts/rate-limit) across HTTP and server calls.
-  Verify [cookie renewal](https://nextjs.org/docs/app/api-reference/functions/cookies) reaches the
-  browser after server-rendered reads.
+- **SMTP delivery** — Before adoption at M1.2, recheck the newest stable Nodemailer release,
+  eight-hour eligibility and
+  [advisories](https://github.com/nodemailer/nodemailer/security/advisories), including
+  [recipient handling](https://github.com/nodemailer/nodemailer/security/advisories/GHSA-ppgq-hq5v-jvjg)
+  and the
+  [SMTP authentication fix in 11.2.0](https://github.com/nodemailer/nodemailer/security/advisories/GHSA-6jq5-7362-344c).
+  Never bypass the wait with an affected version. Recheck license, dependency footprint and
+  declarations. Require a frozen install, peer checks, audits and
+  [SMTP integration tests](09-testing.md#product-coverage). Before M1.2, verify the
+  [capacity policy](03-architecture.md#authentication-email-delivery) preserves equivalent behavior
+  under suppression. Immediate release can reveal differences through subsequent admission. Reassess
+  the timeouts and concurrency limit from measurements.
+- **Session cookie validation** — Before M1.3 implementation, locate the earliest reliable
+  validation point before Next.js Server Action forwarding reconstructs cookies. Parsers can select
+  different duplicate values. Verify the [cookie rules](08-security.md#session-cookies) across every
+  browser and API entry point.
+- **Authentication verification** — At M1.2 and M1.3, assess any supporting components under the
+  [dependency policy](decisions.md#dependency-selection). Test sign-in and email verification
+  independently. Verify password routes are absent, reject caller-supplied profile overrides and
+  check registration and rate limits across entry points. Verify
+  [POST renewal](08-security.md#session-lifetime-and-renewal) reaches the browser through the
+  Next.js Route Handler.
 
 - **Shared workspace tests** — When team collaboration is introduced, extend
   [personal workspace coverage](09-testing.md#product-coverage) to simultaneous authorized human
   edits, removal of project access, cross-author attribution and deletion of shared content. The MVP
   permits only one workspace owner without collaborators.
-- **Workspace slugs and view preferences** — During database design for workspace creation, finalize
-  the [routing slug](07-ui-ux.md#routing) format, generation, uniqueness and collision handling.
-  Before saving [view preferences](03-architecture.md#view-preferences), define their schema and
-  cleanup so settings remain isolated by user and project. The URL example does not fix the
-  generator or length.
+- **View preferences** — Before saving [view preferences](03-architecture.md#view-preferences),
+  define their schema and cleanup so settings remain isolated by user and project.
 - **Document attribution** — Review both
   [document user references](03-architecture.md#document-storage) during account deletion planning
   to preserve shared content. Define attribution for AI edits when reviewing
@@ -179,25 +178,24 @@ verification and approval.
   [Next.js](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins)
   accepts localhost subdomains in development.
   [Node lookup](https://nodejs.org/api/dns.html#dnslookuphostname-options-callback) can still return
-  `ENOTFOUND` on Windows. At M1 test sign-in, sign-out,
+  `ENOTFOUND` on Windows. At M1.3 test sign-in, sign-out,
   [browser navigation](09-testing.md#browser-test-servers), exact trusted origins and cookie
   isolation because [cookies span ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
 - **Session cookie caching** — Reconsider [caching](08-security.md#session-cookies) only if
   measurements show session lookups are a database bottleneck. Require immediate revocation,
   including after recovery, and enforcement of both expiration limits.
 
-- **Session cookie prefix** — During the security review before M1, evaluate
-  [`__Host-`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes)
-  for stricter browser enforcement. Verify Better Auth can issue, read, renew and clear the cookie
-  before proposing a change to [cookie naming](08-security.md#session-cookies).
+- **Browser mutation protection** — Reassess [CSRF tokens](08-security.md#csrf-protection) before
+  cross-origin clients, OAuth callbacks or any exception to mandatory origin validation. Verify
+  [cookie isolation](08-security.md#session-cookies) behind the actual reverse proxy before
+  deployment.
 
-- **Scheduled cleanup** — During the [Codex skills review](11-ai-agents.md#development-skills) and
-  again before M1, reassess [daily and startup cleanup](08-security.md#scheduled-cleanup), overlap
-  prevention and retries against retention deadlines, workload and missed runs. Verify relevant
-  skill guidance against official documentation and measure performance during implementation.
-  Select scheduling for Windows, Raspberry Pi and multiple API instances. Check
-  [Better Auth verification cleanup](https://better-auth.com/docs/reference/options) and session
-  behavior in the selected version to avoid duplicating built-in work.
+- **Scheduled cleanup** — At M1.5, reassess
+  [daily and startup cleanup](08-security.md#scheduled-cleanup), overlap prevention and retries
+  against retention deadlines, workload and missed runs. Verify relevant skill guidance against
+  official documentation and measure performance during implementation. Select scheduling for
+  Windows, Raspberry Pi and multiple API instances. Check session, verification and coordination
+  cleanup against PostgreSQL time and active records.
 
 - **Timestamp triggers** — Keep [timestamp updates](05-coding-conventions.md#postgresql) explicit
   for simplicity. Reconsider
@@ -209,11 +207,9 @@ verification and approval.
   [both MVP recovery methods are lost](08-security.md#regular-user-recovery). Verify account
   ownership before allowing a replacement email.
 
-- **Personal workspace uniqueness** — Recheck
-  [`UNIQUE (owner_user_id)`](03-architecture.md#workspace-ownership) with relevant free
-  [development skills](11-ai-agents.md#development-skills) and before M1. Before enabling multiple
-  workspaces per owner or ownership transfers, revise the constraint to preserve one personal
-  workspace per account while allowing shared workspaces.
+- **Personal workspace uniqueness** — Before enabling multiple workspaces per owner or ownership
+  transfers, revise [`UNIQUE (owner_user_id)`](03-architecture.md#workspace-ownership) to preserve
+  one personal workspace per account while allowing shared workspaces.
 - **Timed deadlines** — Revisit [date-only deadlines](03-architecture.md#task-due-dates) after the
   MVP if users need specific hours. Define time zone and daylight saving behavior before supporting
   times.
@@ -408,19 +404,19 @@ support, if manual monitoring becomes unreliable, and before production deployme
   privacy and database writes. Keep [`email_verified`](03-architecture.md#users) alone unless an
   audit requirement calls for `email_verified_at`.
 
-- **Session token hashing** — Before M1 and during security reviews, check for native Better Auth
-  hashing support and reassess [token exposure](08-security.md#session-token-storage) in database
-  copies. Verify adapter compatibility for creation, lookup, renewal and revocation before proposing
-  a change.
+- **Session credentials** — Verify the [binary mapping](03-architecture.md#sessions) in generated
+  migrations and PostgreSQL round trips at M1. Reassess
+  [storage](08-security.md#session-token-storage) before changing authentication transports or
+  storage, on material risk changes and before production deployment. Reassess
+  [cookie signing](08-security.md#session-cookies) if the credential format, trust boundaries or
+  session storage model changes.
 
 - **Security event design** — At M1, verify
-  [INET compatibility](03-architecture.md#ip-address-columns) with Better Auth and the selected
-  database adapter, including
-  [empty IP strings](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/db/internal-adapter.ts#L612).
-  During security review, assess database enforcement of
-  [security event deletion limits](04-configuration.md#postgresql-roles), including row-level
-  security, because the runtime role can delete any row. After the MVP, reconsider tracking targeted
-  accounts separately from verified actors if users need to see
+  [INET compatibility](03-architecture.md#ip-address-columns) with Drizzle and Postgres.js,
+  including conversion of missing or empty addresses to null. During security review, assess
+  database enforcement of [security event deletion limits](04-configuration.md#postgresql-roles),
+  including row-level security, because the runtime role can delete any row. After the MVP,
+  reconsider tracking targeted accounts separately from verified actors if users need to see
   [failed sign-ins](08-security.md#security-events). A submitted email cannot identify the actor.
   During implementation, choose the [suppression cache](08-security.md#security-events) size and
   behavior at capacity based on memory limits and expected traffic. Before running multiple backend
@@ -441,44 +437,36 @@ support, if manual monitoring becomes unreliable, and before production deployme
   session recognition.
 
 - **Sessions** — At M1 verify the [device columns](03-architecture.md#device-labels) work in both
-  tables and Better Auth hooks prevent raw persistence, and check whether the unused `user_agent`
-  column can be removed safely. Review remaining field validation. Under DEF-013, verify how to
-  enforce the [absolute session limit](08-security.md#session-lifetime-and-renewal) on all
-  authentication and application routes before M1. Check
-  [Better Auth renewal logic](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/api/routes/session.ts#L310-L384)
-  before M1. Shortening the stored expiry can trigger repeated renewals while the cookie still
-  receives the full lifetime. Verify both deadlines and the renewal interval together. Review the
-  [freshness window](08-security.md#recent-authentication). Verify endpoint coverage and how OTP
-  reauthentication establishes a fresh session before M1 and when adding account controls.
+  tables and raw user-agent values are never stored. Review remaining field validation. Under
+  DEF-013, verify [freshness enforcement](08-security.md#recent-authentication) on protected
+  endpoints and repeat when adding account controls.
 
-- **Verifications** — Before M1, check
-  [verification field validation and cleanup](03-architecture.md#verifications) against Better Auth.
-  During security and compatibility reviews before M1, inspect generated identifier and value
-  lengths for each supported flow. Verify reliable bounds before proposing caps because library
-  formats can change. Repeat before enabling additional flows. Verify
-  [identifier hashing](08-security.md#verification-identifiers) with the selected adapter at M1 and
-  before enabling new verification flows. During the security review and before M1, verify
-  [OTP encryption and rotation](08-security.md#email-verification-codes), secret management and
-  previous-code invalidation. Under DEF-013, reconcile
-  [OTP rate limits](08-security.md#otp-rate-limits) with Better Auth defaults before M1. Reassess
-  against shared networks, measured delivery times, provider quotas and abuse risks.
+- **Interrupted authentication** — Revisit
+  [transaction status tracking](https://www.postgresql.org/docs/19/functions-info.html) if
+  [bounded reconciliation](03-architecture.md#interrupted-authentication) and fresh authorization
+  prove insufficient. Before production, reassess durable event and notification delivery if
+  reliability requirements increase. Interruptions can leave gaps.
+- **Replacement delivery** — Reassess
+  [undelivered session retention](08-security.md#interrupted-reauthentication) before production
+  deployment and during relevant authentication security reviews.
+- **Cross-tab coordination** — During implementation, evaluate the
+  [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API) for same-origin
+  cookie changes. Keep it optional unless browser compatibility and race tests demonstrate a need.
+  Verify [sign-out after replacement](08-security.md#interrupted-reauthentication) without it.
 
-- **Provider accounts** — At M1, verify [password omission](03-architecture.md#accounts) before
-  finalizing migrations. Better Auth marks the value optional but its adapter may still reference
-  the column. At M1, verify identifier formats and length limits against the selected Better Auth
-  adapter. At M8, check GitHub requirements before enabling sign-in. Limits vary by provider. Before
-  M8, decide how to revoke GitHub authorization on unlinking or user deletion. A local cascade only
-  deletes database rows. When designing repository integrations, reassess the
+- **OTP accounting** — Keep DEF-013 open through
+  [runtime verification](09-testing.md#product-coverage). Reassess
+  [limits](08-security.md#otp-rate-limits) against shared networks, measured delivery times,
+  provider quotas and abuse risks.
+
+- **Provider accounts** — At M8, finalize [provider accounts](03-architecture.md#accounts), select
+  passkey and GitHub sign-in components and verify provider identifier requirements. Limits vary by
+  provider. Before M8, decide how to revoke GitHub authorization on unlinking or user deletion. A
+  local cascade only deletes database rows. When designing repository integrations, reassess the
   one-account-per-provider limit separately from repository access needs. Before enabling GitHub
   sign-in at M8, verify [token minimization](08-security.md#oauth-token-storage), encryption
-  coverage, provider-specific token, expiry and scope validation, and adapter compatibility. Revisit
-  permissions and retention if repository integrations require ongoing GitHub access.
-
-- **Better Auth tables** — Check that the selected adapter respects database-generated UUIDv7 and
-  the [core table mappings](03-architecture.md#authentication-tables). Confirm with
-  [M1 integration tests](09-testing.md#product-coverage). Check plugin schemas against the
-  [PostgreSQL conventions](05-coding-conventions.md#postgresql). Resolve conflicts before defining
-  migrations.
+  coverage, provider-specific token, expiry and scope validation. Revisit permissions and retention
+  if repository integrations require ongoing GitHub access.
 
 - **Task search** — Keep [project search](06-product-requirements.md#task-search) simple. Evaluate
   [`pg_trgm`](https://www.postgresql.org/docs/current/pgtrgm.html) if measured title search
@@ -546,13 +534,8 @@ support, if manual monitoring becomes unreliable, and before production deployme
   reference hardware. Use them during the testing review to set measurable targets for everyday
   interactions.
 
-- **Security** — Before implementing registration, verify how
-  [Better Auth](https://better-auth.com/docs/concepts/database) can coordinate the final check and
-  account insert with
-  [PostgreSQL concurrency controls](https://www.postgresql.org/docs/current/explicit-locking.html).
-  A separate earlier check can miss a [registration change](08-security.md#registration). Verify the
-  first-owner setup boundary, provider trust, invitation delivery and OAuth integration. Resolve
-  before the relevant milestone. Report any conflict with the passwordless plan.
+- **Security** — Verify the first-owner setup boundary, provider trust, invitation delivery and
+  OAuth integration before the relevant milestone. Report any conflict with the passwordless plan.
 
 ## Conditional designs preserved for later
 
@@ -563,19 +546,19 @@ when planning Git integrations. The MVP only stores references and needs no prov
 Revisit [SSH clone addresses](https://git-scm.com/docs/git-clone#_git_urls) if Git integrations need
 clone operations. The MVP only needs links users can open in a browser.
 
-| Area                           | Plan                          |
-| ------------------------------ | ----------------------------- |
-| GitHub sign-in                 | OAuth App through Better Auth |
-| Repository integration         | GitHub App                    |
-| Initial repository permissions | Read-only                     |
-| Repository selection           | User-controlled               |
-| API library                    | Octokit                       |
-| PAT support                    | Not planned initially         |
-| Initial synchronization        | Manual refresh                |
-| Background synchronization     | Later with pg-boss            |
-| Webhooks                       | Later                         |
-| Self-hosted credentials        | Installation-specific         |
-| Public deployment              | Not required                  |
+| Area                           | Plan                  |
+| ------------------------------ | --------------------- |
+| GitHub sign-in                 | OAuth App             |
+| Repository integration         | GitHub App            |
+| Initial repository permissions | Read-only             |
+| Repository selection           | User-controlled       |
+| API library                    | Octokit               |
+| PAT support                    | Not planned initially |
+| Initial synchronization        | Manual refresh        |
+| Background synchronization     | Later with pg-boss    |
+| Webhooks                       | Later                 |
+| Self-hosted credentials        | Installation-specific |
+| Public deployment              | Not required          |
 
 ### Workflow automation
 

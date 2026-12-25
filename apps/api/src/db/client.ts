@@ -3,6 +3,8 @@ import { checkServerIdentity } from "node:tls";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { ApiEnv } from "../config/env.ts";
+import { verifyPermissions } from "./permissions.ts";
+import { statementTimeout } from "./request.ts";
 
 type Connection = ApiEnv["connection"];
 
@@ -41,7 +43,7 @@ export function connectDatabase(
         : {
             idle_in_transaction_session_timeout: 60_000,
             lock_timeout: 5_000,
-            statement_timeout: 30_000,
+            statement_timeout: statementTimeout,
           }),
     },
     idle_timeout: 10,
@@ -50,14 +52,12 @@ export function connectDatabase(
     // PostgreSQL notices may contain SQL or data.
     onnotice: () => {},
     queue_timeout: 5,
+    ...(migrating ? {} : { query_timeout: 37 }),
     ssl: sslOptions(settings),
   });
 }
 
-export async function verifyIdentity(
-  sql: postgres.Sql | postgres.ReservedSql,
-  expected: Connection,
-) {
+export async function verifyIdentity(sql: postgres.ISql, expected: Connection) {
   const [identity] =
     await sql`select current_database() as db, current_user as role, current_setting('is_superuser') as elevated`;
   if (
@@ -81,6 +81,11 @@ export function createDatabase(env: ApiEnv) {
     },
     close: () => sql.end(),
     db: drizzle({ client: sql }),
-    initialize: () => verifyIdentity(sql, env.connection),
+    async initialize() {
+      await sql.begin("read only", async (tx) => {
+        await verifyIdentity(tx, env.connection);
+        await verifyPermissions(tx, env.connection.database);
+      });
+    },
   };
 }

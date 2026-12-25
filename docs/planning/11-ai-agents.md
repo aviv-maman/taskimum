@@ -83,18 +83,18 @@ and recheck applicable decisions against current guidance and the actual codebas
 approved plan without another routine approval. Report blockers and obtain approval before material
 changes. Update documentation and verify results against acceptance criteria.
 
-| Stage         | Skills and guidance to evaluate                                                        |
-| ------------- | -------------------------------------------------------------------------------------- |
-| Before coding | Security review, threat modeling and agent instructions                                |
-| M0.1–M0.2     | TypeScript project setup, strictness, configuration and debugging                      |
-| M0.3          | React, Next.js, Astryx, frontend design and accessibility                              |
-| M0.4          | Fastify, Node.js and API security                                                      |
-| M0.5          | PostgreSQL and selected database tools                                                 |
-| M0.6          | OpenAPI, Hey API and contract validation                                               |
-| M0.7          | Playwright, testing and debugging                                                      |
-| M0.8          | GitHub Actions, dependency security and workflow security                              |
-| M1            | Better Auth, authentication security and [transactional email guidance](#email-skills) |
-| M5            | [MCP Builder and authorization guidance](#mcp-development)                             |
+| Stage         | Skills and guidance to evaluate                                                               |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| Before coding | Security review, threat modeling and agent instructions                                       |
+| M0.1–M0.2     | TypeScript project setup, strictness, configuration and debugging                             |
+| M0.3          | React, Next.js, Astryx, frontend design and accessibility                                     |
+| M0.4          | Fastify, Node.js and API security                                                             |
+| M0.5          | PostgreSQL and selected database tools                                                        |
+| M0.6          | OpenAPI, Hey API and contract validation                                                      |
+| M0.7          | Playwright, testing and debugging                                                             |
+| M0.8          | GitHub Actions, dependency security and workflow security                                     |
+| M1            | Authentication security, session management and [transactional email guidance](#email-skills) |
+| M5            | [MCP Builder and authorization guidance](#mcp-development)                                    |
 
 ### Planned skills and references
 
@@ -182,15 +182,14 @@ material changes.
 | OpenAI [`security-best-practices`](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices) | At M0.1, review and pin the exact bundle before project-local installation. Use it for secure coding guidance before and during relevant work, especially React and Next.js. Verify recommendations against current official documentation. Flag outdated or conflicting advice before applying it. |
 | [Codex Security](https://github.com/openai/plugins/tree/main/plugins/codex-security/skills)                            | Use `check-skills` before skill installation or updates. Use `define-security-policy` for project requirements and `threat-model` before coding and major architecture changes.                                                                                                                     |
 | [Security reviews](08-security.md#security-verification)                                                               | Use `propose-security-hardening` for improvements. Review changes and milestones locally. Apply `security-diff-scan`, `security-scan` and pre-release `deep-security-scan` only if they meet the local, no-cost rule. Validate AI findings independently.                                           |
-| `better-auth-best-practices`                                                                                           | M1, after [security clearance](deferred-decisions.md#open-planning-questions). Review authentication configuration, Drizzle integration and sessions.                                                                                                                                               |
-| `better-auth-security-best-practices`                                                                                  | M1, after the same clearance. Review sign-in, secrets and session protection.                                                                                                                                                                                                                       |
 
 ### Email skills
 
-At M1, after security clearance, use only
-[`email-best-practices`](https://github.com/resend/email-best-practices) from Resend for sign-in
-codes, accessibility, deliverability and reliable sending. Follow the
-[provider-independent SMTP configuration](04-configuration.md#email-configuration).
+Retain the [reviewed project skills](../development/skills.md). Before using
+[`email-best-practices`](https://github.com/resend/email-best-practices) from Resend at M1, complete
+the separate security review of the exact bundle. Use it only for sign-in codes, accessibility,
+deliverability and reliable sending. Keep skill adoption independent of
+[SMTP provider selection](04-configuration.md#email-configuration).
 
 ### Additional guidance
 
@@ -238,11 +237,9 @@ error handling and pagination within the existing Fastify and TypeScript archite
 grants no data access or permission to run tools automatically.
 
 Before M5, resolve the [authorization integration](deferred-decisions.md#open-planning-questions).
-Consult the [TypeScript MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk),
-[MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization),
-[Better Auth MCP](https://better-auth.com/docs/plugins/mcp) and
-[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider). Verify explicit
-project permissions and immediate revocation.
+Consult the [TypeScript MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) and
+[MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization).
+Verify explicit project permissions and immediate revocation.
 
 ## Runtime MCP integration
 
@@ -258,8 +255,8 @@ At M5, install `@modelcontextprotocol/server` and `@modelcontextprotocol/fastify
 `@modelcontextprotocol/node` only if the HTTP transport requires it. Omit
 `@modelcontextprotocol/client` initially.
 
-Use Streamable HTTP and OAuth 2.1 through Better Auth. Validate inputs with Zod and reuse REST
-business services. MCP tools must never access the database directly.
+Use Streamable HTTP and OAuth 2.1. Validate inputs with Zod and reuse REST business services. MCP
+tools must never access the database directly.
 
 Name each connection, authorize projects explicitly, record creation and reliable last-use
 information and allow revocation. Default to read-only. Require an explicit grant for writes.

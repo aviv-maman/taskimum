@@ -6,31 +6,29 @@ Follow the [version selection policy](decisions.md#dependency-selection) at M0.1
 dependency is introduced. Version numbers in upstream references are evidence for specific behavior
 only.
 
-| Technology                                                                   | Selection and usage                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js                                                                      | Latest supported LTS. Keep the [runtime settings](04-configuration.md#workspace-toolchain) and verify compatibility at each upgrade.                                                                                                                                  |
-| pnpm                                                                         | Use with the [root workspace configuration](04-configuration.md#workspace-toolchain) and [frozen CI installs](10-development-workflow.md#main-ci-jobs).                                                                                                               |
-| TypeScript                                                                   | One version across the monorepo. Preserve the [compiler settings](04-configuration.md#typescript) during [compatibility checks](12-implementation-plan.md#declaration-checks).                                                                                        |
-| Next.js                                                                      | Use with [App Router and Turbopack](https://nextjs.org/docs/app/getting-started/installation)                                                                                                                                                                         |
-| React / React DOM                                                            | Match versions for both packages                                                                                                                                                                                                                                      |
-| `@astryxdesign/core`, `@astryxdesign/theme-neutral`                          | `^0.7.35` in the web app. Resolve both and the CLI together.                                                                                                                                                                                                          |
-| `@astryxdesign/cli`                                                          | Web development dependency, `^0.7.35`                                                                                                                                                                                                                                 |
-| `@stylexjs/stylex`                                                           | `^0.19.2` in `apps/web/package.json`, within [Astryx core’s peer range](https://registry.npmjs.org/@astryxdesign/core/0.7.35) of `^0.19.0`.                                                                                                                           |
-| next-intl                                                                    | Use with the [internationalization settings](04-configuration.md#internationalization) and [RTL layout guidance](07-ui-ux.md#styles).                                                                                                                                 |
-| Fastify                                                                      | API server                                                                                                                                                                                                                                                            |
-| `better-auth`                                                                | Candidate for [passwordless authentication](08-security.md#account-lifecycle).                                                                                                                                                                                        |
-| Zod                                                                          | Validation                                                                                                                                                                                                                                                            |
-| `@fastify/type-provider-zod`                                                 | Match Fastify, Zod and Swagger peer requirements                                                                                                                                                                                                                      |
-| `@fastify/swagger`                                                           | OpenAPI generation                                                                                                                                                                                                                                                    |
-| `openapi-types`                                                              | Resolve automatically within the selected provider’s peer range                                                                                                                                                                                                       |
-| PostgreSQL                                                                   | Develop on [native Windows](10-development-workflow.md#local-environment) and self-host in production. Adopt the [latest stable release](https://www.postgresql.org/support/versioning/) after verification. Require explicit review and approval for major upgrades. |
-| [Drizzle ORM](https://orm.drizzle.team/docs/get-started-postgresql)          | `drizzle-orm` in `apps/api/package.json` dependencies                                                                                                                                                                                                                 |
-| [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-generate)            | `drizzle-kit` in API devDependencies                                                                                                                                                                                                                                  |
-| [Postgres.js](https://github.com/porsager/postgres)                          | Provisional `postgres` dependency with built-in TypeScript declarations and [pooling](04-configuration.md#postgresql-pool)                                                                                                                                            |
-| [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) | `@better-auth/drizzle-adapter` in API dependencies                                                                                                                                                                                                                    |
-| Hey API                                                                      | [Types-only generator using the `next` release channel](#tooling-constraints)                                                                                                                                                                                         |
-| `@playwright/test`                                                           | `^1.66.1` in root, web and API development dependencies. Resolve the [sole MVP test runner](09-testing.md#test-runner-and-methodology) to one version.                                                                                                                |
-| `@biomejs/biome`                                                             | Use the [root development dependency and local schema](04-configuration.md#biome-schema). Follow the [Biome conventions](05-coding-conventions.md#biome) and use [markdownlint](10-development-workflow.md#markdown-linting) for Markdown diagnostics.                |
+| Technology                                                          | Selection and usage                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js                                                             | Latest supported LTS. Keep the [runtime settings](04-configuration.md#workspace-toolchain) and verify compatibility at each upgrade.                                                                                                                                  |
+| pnpm                                                                | Use with the [root workspace configuration](04-configuration.md#workspace-toolchain) and [frozen CI installs](10-development-workflow.md#main-ci-jobs).                                                                                                               |
+| TypeScript                                                          | One version across the monorepo. Preserve the [compiler settings](04-configuration.md#typescript) during [compatibility checks](12-implementation-plan.md#declaration-checks).                                                                                        |
+| Next.js                                                             | Use with [App Router and Turbopack](https://nextjs.org/docs/app/getting-started/installation)                                                                                                                                                                         |
+| React / React DOM                                                   | Match versions for both packages                                                                                                                                                                                                                                      |
+| `@astryxdesign/core`, `@astryxdesign/theme-neutral`                 | `^0.7.35` in the web app. Resolve both and the CLI together.                                                                                                                                                                                                          |
+| `@astryxdesign/cli`                                                 | Web development dependency, `^0.7.35`                                                                                                                                                                                                                                 |
+| `@stylexjs/stylex`                                                  | `^0.19.2` in `apps/web/package.json`, within [Astryx core’s peer range](https://registry.npmjs.org/@astryxdesign/core/0.7.35) of `^0.19.0`.                                                                                                                           |
+| next-intl                                                           | Use with the [internationalization settings](04-configuration.md#internationalization) and [RTL layout guidance](07-ui-ux.md#styles).                                                                                                                                 |
+| Fastify                                                             | API server and Taskimum’s [passwordless authentication](08-security.md#account-lifecycle)                                                                                                                                                                             |
+| Zod                                                                 | Validation                                                                                                                                                                                                                                                            |
+| `@fastify/type-provider-zod`                                        | Match Fastify, Zod and Swagger peer requirements                                                                                                                                                                                                                      |
+| `@fastify/swagger`                                                  | OpenAPI generation                                                                                                                                                                                                                                                    |
+| `openapi-types`                                                     | Resolve automatically within the selected provider’s peer range                                                                                                                                                                                                       |
+| PostgreSQL                                                          | Develop on [native Windows](10-development-workflow.md#local-environment) and self-host in production. Adopt the [latest stable release](https://www.postgresql.org/support/versioning/) after verification. Require explicit review and approval for major upgrades. |
+| [Drizzle ORM](https://orm.drizzle.team/docs/get-started-postgresql) | `drizzle-orm` in `apps/api/package.json` dependencies                                                                                                                                                                                                                 |
+| [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-generate)   | `drizzle-kit` in API devDependencies                                                                                                                                                                                                                                  |
+| [Postgres.js](https://github.com/porsager/postgres)                 | Provisional `postgres` dependency with built-in TypeScript declarations and [pooling](04-configuration.md#postgresql-pool)                                                                                                                                            |
+| Hey API                                                             | [Types-only generator using the `next` release channel](#tooling-constraints)                                                                                                                                                                                         |
+| `@playwright/test`                                                  | `^1.66.1` in root, web and API development dependencies. Resolve the [sole MVP test runner](09-testing.md#test-runner-and-methodology) to one version.                                                                                                                |
+| `@biomejs/biome`                                                    | Use the [root development dependency and local schema](04-configuration.md#biome-schema). Follow the [Biome conventions](05-coding-conventions.md#biome) and use [markdownlint](10-development-workflow.md#markdown-linting) for Markdown diagnostics.                |
 
 Use native Node TypeScript execution for Fastify, native fetch and generated types. Align Astryx
 packages. Let pnpm resolve the openapi-types peer. Use
@@ -45,11 +43,6 @@ Use [Lexical](https://github.com/meta/lexical/releases) as the editor candidate.
 package versions, use Astryx for the editor UI and
 [`@lexical/markdown`](https://lexical.dev/docs/packages/lexical-markdown) for document import and
 export.
-
-Use [Nodemailer](https://github.com/nodemailer/nodemailer/releases) as the
-[SMTP](04-configuration.md#email-configuration) candidate for authentication codes. Review
-[security advisories](https://github.com/nodemailer/nodemailer/security/advisories) before
-installation.
 
 Use the [official TypeScript MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 Follow the [M5 package and access rules](11-ai-agents.md#runtime-mcp-integration).
@@ -73,14 +66,24 @@ At M7, install `@atlaskit/pragmatic-drag-and-drop` for [Kanban](07-ui-ux.md#kanb
 | M0.3      | [`@types/react` and `@types/react-dom`](https://react.dev/learn/typescript)          | React and browser renderer declarations.                                   |
 | M0.4      | [`@fastify/rate-limit`](https://github.com/fastify/fastify-rate-limit#compatibility) | Check the plugin compatibility table against the selected Fastify release. |
 | M3        | [`@lexical/react`](https://lexical.dev/docs/getting-started/react)                   | React editor integration.                                                  |
-| M5        | [`@better-auth/oauth-provider`](https://better-auth.com/docs/plugins/oauth-provider) | OAuth 2.1 for MCP connections.                                             |
-| M8        | [`@better-auth/passkey`](https://better-auth.com/docs/plugins/passkey)               | Passkey authentication.                                                    |
-
-Use the declarations bundled with [Nodemailer](https://nodemailer.com/).
 
 Keep the MVP dependency set small. Use native HTML and React forms, native `fetch`, the built-in
-Fastify Pino logger, Zod for environment validation, Astryx with plain CSS, Playwright Test and
-self-hosted Better Auth. Avoid additional libraries or hosted services for these roles initially.
+Fastify Pino logger, Zod for environment validation, Astryx with plain CSS and Playwright Test.
+
+### Authentication dependencies
+
+At first use, recheck the newest eligible stable releases under the
+[dependency policy](decisions.md#dependency-selection). Limit authentication additions to these
+runtime dependencies.
+
+| Candidate                                                                   | Scope                                                                                                                                                                                  |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`cookie`](https://github.com/jshttp/cookie) `^2.0.2`                       | Declare directly in every app importing it for [session cookies](08-security.md#session-cookies).                                                                                      |
+| [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) `^11.2.0` | Conditional API dependency for [SMTP](04-configuration.md#email-configuration), subject to [adoption checks](deferred-decisions.md#open-planning-questions). Use bundled declarations. |
+
+Use Node.js `crypto`, existing Zod, Drizzle and Postgres.js, PostgreSQL
+[authentication limits](08-security.md#otp-rate-limits), the existing general API limiter and
+[origin validation](08-security.md#csrf-protection).
 
 ## Development tools
 
@@ -97,19 +100,19 @@ self-hosted Better Auth. Avoid additional libraries or hosted services for these
 
 ## Background processing
 
-Send authentication emails directly and use Better Auth’s
-[verification cleanup](https://better-auth.com/docs/reference/options#verification). Apply task
-status changes immediately and record activity in the same database transaction. Calculate overdue
-status dynamically. Keep backups in
+Send [authentication emails](04-configuration.md#email-configuration) directly and asynchronously in
+the API process. Use [scheduled cleanup](08-security.md#scheduled-cleanup) for eligible verification
+records. Apply task status changes immediately and record activity in the same database transaction.
+Calculate overdue status dynamically. Keep backups in
 [infrastructure](10-development-workflow.md#hosting-and-recovery-direction). Defer reminders,
-notifications and large background imports and exports.
+general product notifications and large background imports and exports.
 
 ## Tooling constraints
 
 - Use pnpm and Zod for package management and validation respectively. Validate contracts, forms,
   environment and MCP inputs.
-- Select compatible stable versions of Drizzle ORM, Drizzle Kit, Postgres.js and the Better Auth
-  adapter together under the [dependency policy](decisions.md#dependency-selection).
+- Select compatible stable versions of Drizzle ORM, Drizzle Kit and Postgres.js together under the
+  [dependency policy](decisions.md#dependency-selection).
 - Generate OpenAPI 3.1 offline using
   [`@fastify/swagger`](https://github.com/fastify/fastify-swagger) `^9.10.0` in API development
   dependencies. Register it before routes only in the generator.

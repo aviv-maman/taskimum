@@ -262,6 +262,16 @@
                 ]
               }
             }
+          },
+          "suspicious": {
+            "noDrizzleDeleteWithoutWhere": {
+              "level": "error",
+              "options": { "drizzleObjectName": ["db", "tx"] }
+            },
+            "noDrizzleUpdateWithoutWhere": {
+              "level": "error",
+              "options": { "drizzleObjectName": ["db", "tx"] }
+            }
           }
         }
       }

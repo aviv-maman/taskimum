@@ -10,6 +10,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import manifest from "../../../package.json" with { type: "json" };
 import type { ApiEnv } from "./config/env.ts";
+import { handlerTimeout, requestBudget } from "./db/request.ts";
 import { errorStatus, problem, sendProblem } from "./plugins/errors.ts";
 import { ApiLogController, logCompletion, loggerOptions } from "./plugins/logging.ts";
 
@@ -42,7 +43,7 @@ export function buildApp(
       return sendProblem(reply, errorStatus(error));
     },
     genReqId: () => randomUUID(),
-    handlerTimeout: 45_000,
+    handlerTimeout,
     http2: false,
     logController: new ApiLogController({
       disableRequestLogging: true,
@@ -109,7 +110,10 @@ export function buildApp(
     api.get("/health/live", probe("getLiveness"), async () => healthy);
     api.get("/health/ready", probe("getReadiness"), async (request, reply) => {
       try {
-        await checkReady?.(request.signal);
+        const budget = requestBudget(request.signal, reply.elapsedTime);
+        budget.check();
+        await checkReady?.(budget.signal);
+        budget.check();
       } catch {
         sendProblem(reply, 503);
         return reply;

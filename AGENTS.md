@@ -1,8 +1,9 @@
 # Taskimum working rules
 
-Taskimum is an open-source project management application. M0 Foundation is closed. Prepare for
-[M1.1 database and authentication work](docs/README.md#current-topic). Start each session with the
-[planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
+Taskimum is an open-source project management application. Follow the approved
+[M1.1 database implementation scope](docs/README.md#current-topic). Keep changes local and
+uncommitted during implementation review. Require independent review before opening a PR. Start each
+session with the [planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
 [deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
 
 ## Scope and approval

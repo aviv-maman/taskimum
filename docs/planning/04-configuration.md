@@ -455,43 +455,46 @@ periodically, so an idle connection can close earlier. Follow the
 ## Local defaults
 
 Bind [Next.js](https://nextjs.org/docs/app/api-reference/cli/next) development and test servers
-explicitly to `127.0.0.1` with `--hostname 127.0.0.1`. Bind
-[Mailpit](https://mailpit.axllent.org/docs/configuration/runtime-options/) with
-`--listen 127.0.0.1:8025 --smtp 127.0.0.1:1025`. Keep separate browser origins and use the
-configured ports.
+explicitly to `127.0.0.1` with `--hostname 127.0.0.1`. Bind separate
+[Mailpit instances](https://mailpit.axllent.org/docs/configuration/runtime-options/) explicitly to
+loopback. Use `--listen 127.0.0.1:8025 --smtp 127.0.0.1:1025` in development and
+`--listen 127.0.0.1:8026 --smtp 127.0.0.1:1026` for automated local tests. Use a private instance
+per CI job that tests SMTP. Disable relay and forwarding. Use synthetic recipients and never inherit
+production SMTP configuration or credentials in tests.
 
 Use separate development and [browser test hostnames](09-testing.md#browser-test-servers) for cookie
 isolation without editing the Windows hosts file.
 
-| Service           | Default development address      |
-| ----------------- | -------------------------------- |
-| Next.js           | `http://taskimum.localhost:3000` |
-| Fastify           | `http://127.0.0.1:8000`          |
-| PostgreSQL        | `localhost:5432`                 |
-| Mailpit web inbox | `http://localhost:8025`          |
-| Mailpit SMTP      | `localhost:1025`                 |
+| Service                       | Default development address      |
+| ----------------------------- | -------------------------------- |
+| Next.js                       | `http://taskimum.localhost:3000` |
+| Fastify                       | `http://127.0.0.1:8000`          |
+| PostgreSQL                    | `localhost:5432`                 |
+| Development Mailpit web inbox | `http://127.0.0.1:8025`          |
+| Development Mailpit SMTP      | `127.0.0.1:1025`                 |
 
 Ports are configurable. Use separate per-app environment files with committed placeholder-only
 `.env.example` files. Never log or commit secrets. Keep development and test databases separate.
 
 ### API variables from planning
 
-| Variable                                                          | Purpose                                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                                        | Use `development` (default), `test` or `production`. Set `production` explicitly in deployment.                                                                                                                                                                                                       |
-| `HOST`                                                            | Bind to `127.0.0.1` in development and tests. Production may specify a different IP on a private network.                                                                                                                                                                                             |
-| `PORT`                                                            | Server port                                                                                                                                                                                                                                                                                           |
-| `GIT_COMMIT_SHA`                                                  | Full commit SHA supplied by the build or deployment pipeline for [build identification](03-architecture.md#build-identification). Optional. No runtime Git dependency.                                                                                                                                |
-| [`DATABASE_URL`](#postgresql-connection)                          | Required server-only PostgreSQL connection URL                                                                                                                                                                                                                                                        |
-| [`DATABASE_SSL`](#postgresql-encryption)                          | Boolean. Default to `false` in development and `true` in production.                                                                                                                                                                                                                                  |
-| `DATABASE_SSL_CA_FILE`                                            | Optional path to a trusted CA certificate for PostgreSQL                                                                                                                                                                                                                                              |
-| [`DATABASE_POOL_MAX`](#postgresql-pool)                           | Maximum connections per API process. Default to `10`.                                                                                                                                                                                                                                                 |
-| [`BETTER_AUTH_SECRET`](https://better-auth.com/docs/installation) | Required in every environment. Generate 32 cryptographically random bytes per environment and encode them as Base64. Keep the value stable across restarts and private to the server. Reject missing or invalid values at startup, including values shorter than 32 characters. Never use a fallback. |
-| `APP_URL`                                                         | Same application base URL as Next.js. Derive the trusted origin with [`new URL(APP_URL).origin`](https://nodejs.org/api/url.html#urlorigin).                                                                                                                                                          |
-| `INITIAL_OWNER_EMAIL`                                             | Server-only. Required only when no owner exists. Apply [initial owner validation](08-security.md#initial-application-owner) after checking PostgreSQL. May be removed after setup.                                                                                                                    |
-| `SECURITY_EVENT_RETENTION_DAYS`                                   | Set [security event retention](08-security.md#security-events) in whole days from `1` through `365`. Default to `30` only when omitted. Use `30` in templates. Reject blank or invalid values at startup. Unlimited retention is unsupported.                                                         |
-| `INITIAL_REGISTRATION_MODE`                                       | Set the [registration mode](08-security.md#registration) only on first setup. Accept `open`, `disabled` and, from M8, `invitation-only`. Default to `open` for local development and `disabled` in production. Stop startup on invalid or unsupported values.                                         |
-| `LOG_LEVEL`                                                       | [Pino verbosity](10-development-workflow.md#logging). Default to `info` in development and production, `silent` in tests. Allow overrides for troubleshooting.                                                                                                                                        |
+| Variable                                        | Purpose                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                      | Use `development` (default), `test` or `production`. Set `production` explicitly in deployment.                                                                                                                                                               |
+| `HOST`                                          | Bind to `127.0.0.1` in development and tests. Production may specify a different IP on a private network.                                                                                                                                                     |
+| `PORT`                                          | Server port                                                                                                                                                                                                                                                   |
+| `GIT_COMMIT_SHA`                                | Full commit SHA supplied by the build or deployment pipeline for [build identification](03-architecture.md#build-identification). Optional. No runtime Git dependency.                                                                                        |
+| [`DATABASE_URL`](#postgresql-connection)        | Required server-only PostgreSQL connection URL                                                                                                                                                                                                                |
+| [`DATABASE_SSL`](#postgresql-encryption)        | Boolean. Default to `false` in development and `true` in production.                                                                                                                                                                                          |
+| `DATABASE_SSL_CA_FILE`                          | Optional path to a trusted CA certificate for PostgreSQL                                                                                                                                                                                                      |
+| [`DATABASE_POOL_MAX`](#postgresql-pool)         | Maximum connections per API process. Default to `10`.                                                                                                                                                                                                         |
+| `APP_URL`                                       | Same application base URL as Next.js. Derive the trusted origin with [`new URL(APP_URL).origin`](https://nodejs.org/api/url.html#urlorigin).                                                                                                                  |
+| [`OTP_HMAC_SECRET`](#otp-secret-rotation)       | Required server-only secret exclusively for email OTP verification.                                                                                                                                                                                           |
+| [`OTP_RATE_LIMIT_SECRET`](#otp-secret-rotation) | Required server-only secret exclusively for OTP accounting identifiers.                                                                                                                                                                                       |
+| `INITIAL_OWNER_EMAIL`                           | Server-only. Required only when no owner exists. Apply [initial owner validation](08-security.md#initial-application-owner) after checking PostgreSQL. May be removed after setup.                                                                            |
+| `SECURITY_EVENT_RETENTION_DAYS`                 | Set [security event retention](08-security.md#security-events) in whole days from `1` through `365`. Default to `30` only when omitted. Use `30` in templates. Reject blank or invalid values at startup. Unlimited retention is unsupported.                 |
+| `INITIAL_REGISTRATION_MODE`                     | Set the [registration mode](08-security.md#registration) only on first setup. Accept `open`, `disabled` and, from M8, `invitation-only`. Default to `open` for local development and `disabled` in production. Stop startup on invalid or unsupported values. |
+| `LOG_LEVEL`                                     | [Pino verbosity](10-development-workflow.md#logging). Default to `info` in development and production, `silent` in tests. Allow overrides for troubleshooting.                                                                                                |
 
 ### PostgreSQL connection
 
@@ -515,15 +518,15 @@ credentials.
 Restrict both test roles to `taskimum_test`. Apply the
 [runtime and migration permissions](#postgresql-roles) separately.
 
-| Process                | Role                     | Local file                     | Variable                 |
-| ---------------------- | ------------------------ | ------------------------------ | ------------------------ |
-| Test application       | `taskimum_test_app`      | `apps/api/.env.test`           | `DATABASE_URL`           |
-| `pnpm db:migrate:test` | `taskimum_test_migrator` | `apps/api/.env.test.migration` | `MIGRATION_DATABASE_URL` |
+| Process                         | Role                     | Local file                     | Variable                 |
+| ------------------------------- | ------------------------ | ------------------------------ | ------------------------ |
+| Test application                | `taskimum_test_app`      | `apps/api/.env.test`           | `DATABASE_URL`           |
+| Test migrations and permissions | `taskimum_test_migrator` | `apps/api/.env.test.migration` | `MIGRATION_DATABASE_URL` |
 
 Resolve local files relative to the API package regardless of the working directory. For browser
 tests, Playwright supplies `APP_URL` and `PORT` to Fastify. Keep database settings in `.env.test`.
-Limit test migration credentials to the test migration command and its disposable CI regression
-check. In CI, provide temporary, isolated credentials to each process. Stop if required test
+Limit test migration credentials to `pnpm db:migrate:test`, `pnpm db:permissions:test` and their
+disposable CI regression checks. In CI, provide isolated credentials to each process. Stop if test
 configuration is missing. Never fall back to development settings or give tests access to
 production.
 
@@ -533,32 +536,72 @@ Apply [local connection restrictions](../development/postgresql.md#restrict-loca
 all four Taskimum roles. Development roles may connect only to `taskimum` and test roles only to
 `taskimum_test`. Preserve access for other roles.
 
-| Process                                        | Role                | Required variable        | Application database privileges                                                 |
-| ---------------------------------------------- | ------------------- | ------------------------ | ------------------------------------------------------------------------------- |
-| Fastify API                                    | `taskimum_app`      | `DATABASE_URL`           | Read and modify application data. No table creation, alteration or deletion.    |
-| Explicit migration or development push command | `taskimum_migrator` | `MIGRATION_DATABASE_URL` | Read and modify application data and create, alter and drop application tables. |
+| Process                                           | Role                | Required variable        | Application database privileges                                                 |
+| ------------------------------------------------- | ------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| Fastify API                                       | `taskimum_app`      | `DATABASE_URL`           | Read and modify application data. No table creation, alteration or deletion.    |
+| Migration, permission or development push command | `taskimum_migrator` | `MIGRATION_DATABASE_URL` | Read and modify application data and create, alter and drop application tables. |
 
-On [`security_events`](03-architecture.md#security-events), grant `taskimum_app` only `SELECT`,
-`INSERT` and `DELETE`. Exclude `UPDATE` and `TRUNCATE`. The backend enforces the
-[cleanup restriction](08-security.md#security-events) because the table-level `DELETE` grant covers
-all rows.
+Apply these [privileges](https://www.postgresql.org/docs/19/sql-grant.html) to `taskimum_app`,
+`taskimum_test_app` and their deployment equivalent. Allow `SELECT` on all nine tables. For writes,
+“All” covers all columns and a dash denies the operation.
 
-For [application settings](03-architecture.md#application-settings), grant `taskimum_app` these
-[PostgreSQL privileges](https://www.postgresql.org/docs/current/sql-grant.html) only.
+| Table                      | INSERT                               | UPDATE columns                                                                                              | DELETE |
+| -------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------ |
+| `users`                    | All                                  | `name`, `email`, `email_verified`, `updated_at`, `onboarding_completed_at`, `last_login_at`, `auth_version` | —      |
+| `sessions`                 | All                                  | `expires_at`, `updated_at`                                                                                  | Yes    |
+| `verifications`            | All                                  | `failed_attempts`, `updated_at`                                                                             | Yes    |
+| `otp_limits`               | All                                  | `request_times`, `failure_times`, `registration_verification_id`                                            | Yes    |
+| `recovery_codes`           | All                                  | `slot` (locking only)                                                                                       | Yes    |
+| `authentication_key_state` | —                                    | —                                                                                                           | —      |
+| `application_settings`     | `owner_user_id`, `registration_mode` | `registration_mode`, `updated_at`                                                                           | —      |
+| `security_events`          | All                                  | —                                                                                                           | Yes    |
+| `workspaces`               | All                                  | `name`, `time_zone`, `updated_at`                                                                           | —      |
 
-| Operation            | Allowed columns                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| `SELECT`             | All                                                                                              |
-| `INSERT`             | `owner_user_id`, `registration_mode`. Let PostgreSQL supply `id`, `created_at` and `updated_at`. |
-| `UPDATE`             | `registration_mode`, `updated_at`                                                                |
-| `DELETE`, `TRUNCATE` | Neither operation is allowed.                                                                    |
+[Explicit row locks](https://www.postgresql.org/docs/19/sql-select.html) require `UPDATE` on at
+least one column. Never update slots in application code. Replace
+[recovery sets](03-architecture.md#recovery-codes) by deletion and insertion. Keep
+[security event cleanup](08-security.md#security-events) free of explicit locking clauses requiring
+`UPDATE`. Enforce the cutoff in the backend because `DELETE` covers all rows. Reserve
+[key state](03-architecture.md#authentication-key-state) initialization and changes for explicit
+administrative operations outside the API and owner recovery CLI.
 
-Exclude this table from broader write grants, including inherited and public grants. Column
-restrictions cannot override table-wide permissions.
+Allow runtime database connection and application schema usage only as required. Deny ownership,
+schema changes, migration history access, role escalation, grant options, `TRUNCATE`, `REFERENCES`,
+`TRIGGER` and `MAINTAIN`. Never grant table-wide writes over a column restriction.
 
 Neither role is a superuser. Keep
 [table ownership](https://www.postgresql.org/docs/current/ddl-priv.html) with the migration role.
 Keep `MIGRATION_DATABASE_URL` out of `apps/api/.env` and the running API environment.
+
+### Permission provisioning
+
+Run `pnpm db:permissions prepare` before schema changes and `pnpm db:permissions apply` afterwards.
+Use `pnpm db:permissions:test` with the same phases for tests and CI. Keep role names outside
+generated migrations. Verify the target database, schema, migration owner and runtime role first.
+
+1. Before creating tables, check and correct excessive global and schema-specific
+   [default privileges](https://www.postgresql.org/docs/19/sql-alterdefaultprivileges.html) for the
+   creating role. A schema restriction cannot cancel a global grant. Verify and commit these
+   corrections before schema creation.
+2. After schema changes, remove excessive existing table and column grants, apply the
+   [matrix](#postgresql-roles) and verify
+   [effective privileges](https://www.postgresql.org/docs/19/functions-info.html) in one
+   transaction. Check ownership, direct, inherited and `PUBLIC` access. Roll back permission changes
+   on verification failure. Require separate administrative correction for broader access the
+   migration owner cannot safely remove.
+3. Repeat provisioning and verification on installation, migration, rollback and restoration.
+   Repeated runs must produce identical permissions for the target schema. Block startup on
+   incomplete schema or mismatched privileges. Never grant privileges at application startup.
+
+Provisioning and startup check the nine tables against the
+[reviewed PostgreSQL 19 definitions](../../apps/api/src/db/schema-invariants.ts). Check enforced,
+validated keys and constraints, foreign key deletion rules, valid indexes, default expressions and
+ordered registration modes. Run startup verification in a read-only transaction. Reuse the grant
+transaction during provisioning. Keep `IntervalStyle = 'postgres'` and `quote_all_identifiers = off`
+[local to verification](https://www.postgresql.org/docs/19/sql-set.html) so pooled connections
+retain their settings. Review
+[catalog output](https://www.postgresql.org/docs/19/functions-info.html) after schema or PostgreSQL
+changes. Equivalent expressions can render differently.
 
 ### Drizzle Kit schema discovery
 
@@ -569,11 +612,10 @@ does not include nested directories.
 
 ### Migration credentials
 
-Only `pnpm db:migrate` and [`pnpm db:push`](#development-database-push) may load
-`apps/api/.env.migration` locally. In production, supply migration credentials through the
-deployment environment only to `pnpm db:migrate`. Apply the
-[PostgreSQL encryption requirements](#postgresql-encryption) to both commands. Never run either at
-Fastify startup.
+Only `pnpm db:migrate`, `pnpm db:permissions` and [`pnpm db:push`](#development-database-push) may
+load `apps/api/.env.migration` locally. Supply deployment credentials only to the migration and
+permission commands. Apply [PostgreSQL encryption requirements](#postgresql-encryption) to all three
+commands. Never run them at Fastify startup.
 
 ### Development database push
 
@@ -654,18 +696,62 @@ maintenance independently. Supply
 | `statement_timeout`                   | `30_000`              | Cancel a statement that exceeds 30 seconds.                   |
 | `lock_timeout`                        | `5_000`               | Limit each lock acquisition attempt to 5 seconds.             |
 | `idle_in_transaction_session_timeout` | `60_000`              | End a session idle for 60 seconds inside an open transaction. |
-| `query_timeout`                       | Unset                 | Avoid an overlapping client-side limit.                       |
 | `transaction_timeout`                 | Unset                 | Avoid a separate limit on total transaction duration.         |
+
+Use Postgres.js `query_timeout: 37` provisionally. Retain the `cancel_timeout` default of 5.
+Postgres.js uses **seconds** for both options and the
+[connection and queue limits](#postgresql-pool). Keep the existing pool and pipelining settings. No
+additional dependency or infrastructure is needed.
+
+For an ordinary query started immediately, allow up to 5 seconds of connection or queue wait and 30
+seconds of server execution. The client requests cancellation at 37 seconds. If unanswered, expect
+connection closure around 42 seconds, leaving about 3 seconds before Fastify's 45-second deadline.
+Request body receipt and sequential queries can exhaust that margin.
+
+The [Postgres.js deadline](https://github.com/porsager/postgres/blob/v4.3.0/README.md#L719-L723)
+applies per query. It includes ordinary pool waiting. On reserved connections and inside
+transactions, timing starts when each query is sent. Transaction control statements including commit
+are covered. Pipelining can delay cancellation. Cursors, streams and listening connections are
+excluded.
+
+### Database cancellation
+
+Individual limits do not enforce a cumulative transaction deadline.
+[Drizzle delegates transactions to Postgres.js](https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/postgres-js/session.ts#L166).
+Check cancellation and remaining handler time between statements and immediately before returning
+from the transaction callback. Require [test evidence](09-testing.md#database-cancellation-tests)
+before adding a transaction abstraction.
+
+Call [`beforeStatement(tx)`](../../apps/api/src/db/request.ts) immediately before each Drizzle
+transaction statement in a request. It shortens the server limit when needed with
+[transaction-local settings](https://www.postgresql.org/docs/19/functions-admin.html#FUNCTIONS-ADMIN-SET).
+Allow 100 ms for communication and rollback. Stop if that leaves no execution time. Server
+cancellation cannot guarantee timely delivery of a response over a silent connection.
+
+Stop further application-controlled work when a handler deadline or client disconnect is observed.
+Pass `request.signal` wherever supported. Inspect nested causes through `DrizzleQueryError` and
+other wrappers. An outer code or message alone cannot establish the outcome. Never log raw errors,
+SQL, parameters or authentication data.
+
+- `QUEUE_TIMEOUT` means the query was never sent. Report temporary unavailability.
+- On confirmed PostgreSQL cancellation, stop the operation and roll back the affected transaction. A
+  [cancellation request](https://www.postgresql.org/docs/19/protocol-flow.html#PROTOCOL-FLOW-CANCELING-REQUESTS)
+  alone cannot confirm cancellation.
+- Treat `QUERY_TIMEOUT` caused by `CANCEL_UNANSWERED` and missing commit acknowledgements as unknown
+  write outcomes. This includes `CONNECTION_CLOSED` during commit and `CONNECTION_DESTROYED` on
+  other pending writes, including pipelined operations.
+- Apply the [transaction retry limits](03-architecture.md#transaction-retries) and
+  [authentication interruption policy](03-architecture.md#interrupted-authentication).
 
 ### Email configuration
 
-Use [Nodemailer over SMTP](https://nodemailer.com/smtp) with
-[Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Administrators choose the
-production provider.
+Use the [conditionally approved SMTP transport](02-technology-stack.md#authentication-dependencies)
+with [Mailpit](https://mailpit.axllent.org/docs/configuration/smtp/) locally. Review production
+provider selection and costs separately. Administrators choose the provider.
 
 | API variable    | Local development                   | Production                                   |
 | --------------- | ----------------------------------- | -------------------------------------------- |
-| `SMTP_HOST`     | `localhost`                         | Required                                     |
+| `SMTP_HOST`     | `127.0.0.1`                         | Required                                     |
 | `SMTP_PORT`     | `1025`                              | Default `587`. Allow `465` and custom ports. |
 | `SMTP_SECURE`   | Optional boolean                    | Optional boolean                             |
 | `SMTP_USER`     | Optional                            | Required initially                           |
@@ -675,21 +761,98 @@ production provider.
 Accept integer ports from 1 to 65535. Unless explicitly set, `SMTP_SECURE` defaults to `true` on
 port 465 and `false` on all other ports. With `true`, use TLS immediately. With `false` in
 production, set Nodemailer’s `requireTLS: true` to require STARTTLS, including on custom ports.
-Encryption is optional for local Mailpit. Keep certificate verification enabled. Never log
-credentials, verification codes or email contents.
+Encryption is optional for isolated Mailpit. Reject incompatible port and TLS settings. Keep
+certificate verification enabled. Prefer hostnames. Require an explicit certificate hostname for
+IP-based TLS connections. Disable `logger`, `debug` and `transactionLog`. Never log credentials,
+addresses, codes, SMTP responses, message IDs or message contents.
 
-Set `disableFileAccess: true` and `disableUrlAccess: true` on the Nodemailer transport.
-Authentication emails need no content from local files or remote URLs.
+Set `disableFileAccess: true` and `disableUrlAccess: true`. Use one validated structured recipient
+per message. Match the header and explicit [SMTP envelope](https://nodemailer.com/smtp/envelope)
+recipient. Derive the envelope sender from validated server configuration. Reject ambiguous syntax,
+address lists, control characters and caller-supplied headers or attachments. Omit CC and BCC. Check
+that the result confirms exactly the intended recipient. Use independent messages for notifications
+to two addresses.
 
-Keep connection pooling disabled initially. Revisit if email volume makes repeated connections
-costly.
+Use these provisional [Nodemailer settings](https://nodemailer.com/smtp) with pooling disabled.
+Reassess against delivery measurements, provider restrictions and deployment capacity.
 
-### Better Auth URL
+| Setting                  | Value                                                    |
+| ------------------------ | -------------------------------------------------------- |
+| `dnsTimeout`             | 5,000 ms                                                 |
+| `connectionTimeout`      | 10,000 ms including DNS, TCP, TLS, greeting and STARTTLS |
+| `greetingTimeout`        | 5,000 ms                                                 |
+| `socketTimeout`          | 10,000 ms idle                                           |
+| Overall message deadline | 20,000 ms                                                |
+| HTTP response margin     | 2,000 ms                                                 |
+| Concurrent sends         | 5 per API process                                        |
 
-Set [Better Auth `baseURL`](https://better-auth.com/docs/reference/options#baseurl) explicitly to
-the validated public `APP_URL`. Use the default `basePath` of `/api/auth` and set `trustedOrigins`
-to `[new URL(APP_URL).origin]`. Omit `BETTER_AUTH_URL` and avoid request-based URL inference.
-Revisit the shared URL if authentication moves to a separate domain.
+Immediately before [delivery](03-architecture.md#authentication-email-delivery), cap the overall
+budget at `45_000 - reply.elapsedTime - 2_000` ms for HTTP requests. Include body receipt in
+[elapsed time](https://fastify.dev/docs/latest/Reference/Reply/#elapsedtime). The owner CLI uses the
+same overall deadline without the HTTP cap. For both, also cap OTP delivery by remaining validity.
+Never start with an exhausted budget.
+
+Use a [per-message signal](https://nodemailer.com/message) combining independent timeout and
+shutdown cancellation with
+[request cancellation](https://fastify.dev/docs/latest/Reference/Request/#signal) while the HTTP
+request is active. Detach request cancellation on successful response completion. Continue under the
+original independent deadline. Cancellation alone cannot establish acceptance.
+
+### Authentication configuration
+
+Use the validated public `APP_URL` for authentication. Derive the trusted origin with
+`new URL(APP_URL).origin`. Never infer it from request headers. Revisit the shared URL if
+authentication moves to a separate domain.
+
+Generate each server-only authentication secret independently from 32 cryptographically random bytes
+per environment. Require canonical Base64 that decodes to exactly 32 bytes and re-encodes
+identically. Use the decoded bytes. Keep secrets stable across restarts, consistent across API
+processes and separate from the database and backups. Reject missing, malformed or identical decoded
+keys at startup. Keep one active key per purpose. Never log, reuse or substitute keys.
+
+### OTP secret rotation
+
+Use `OTP_HMAC_SECRET` for [email codes](08-security.md#email-verification-codes) and
+`OTP_RATE_LIMIT_SECRET` for [accounting identifiers](03-architecture.md#otp-coordination).
+[Review both every 12 months](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#key-lifetimes-and-rotation).
+Provisionally replace annually during coordinated maintenance. Reassess based on risk and exposure.
+
+| Planned change                    | Minimum wait after confirmed isolation |
+| --------------------------------- | -------------------------------------- |
+| OTP key only                      | 300 seconds                            |
+| Rate-limit key alone or both keys | 900 seconds total                      |
+
+1. Prepare independent replacements securely. Serialize administrative rotations. Atomically set the
+   [singleton](03-architecture.md#authentication-key-state) maintenance timestamp when null. Reject
+   competing attempts. Block ordinary startup and automatic restarts.
+2. Stop admission and drain all API instances, CLI processes, pending delivery and in-flight
+   operations. Confirm complete shutdown and absence of protected writes independently. The
+   timestamp alone cannot establish isolation.
+3. Reset `maintenance_started_at` using PostgreSQL
+   [`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) after
+   isolation. Count only from this reset. Hold no transaction or connection during the wait. If
+   isolation or timing is uncertain, reestablish isolation and restart the full wait.
+4. Verify expiration on the primary. For rate-limit changes, require all active windows to expire
+   naturally, including OTP, saved code and owner CLI accounting. Never reset live counters.
+   Invalidate remaining OTPs, registration identifiers and identity change authorizations. Require
+   fresh attempts. Preserve sessions and saved codes in routine rotation.
+5. Deploy and validate consistent effective keys across every API and CLI environment. In one
+   transaction verify the expected maintenance state, publish the fingerprint and clear the
+   timestamp. Reopen only after confirmed commit. On lost acknowledgement reconcile on the primary
+   without replay. Keep traffic closed on any uncertainty or partial deployment.
+
+On
+[suspected compromise](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html),
+immediately stop affected operations, isolate old processes, retire exposed secrets and invalidate
+outstanding proofs. For an OTP-only emergency invalidate codes immediately instead of waiting for
+expiry. Whenever the accounting key changes retain the full 900-second pause before reopening. Never
+restore a compromised key. Assess sessions, saved codes and other credentials separately for wider
+exposure. Handle [database restoration](10-development-workflow.md#hosting-and-recovery-direction)
+separately.
+
+Use startup validation under complete shutdown. Defer overlapping keys, online identifier migration,
+distributed coordination, automatic replacement, per-request fingerprint checks and dedicated secret
+infrastructure until operational needs justify them.
 
 ### Web variables from planning
 

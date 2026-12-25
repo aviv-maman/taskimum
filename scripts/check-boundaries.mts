@@ -8,14 +8,14 @@ const cwd = mkdtempSync(resolve(".tmp-review", "boundaries-"));
 function fixture(file: string, source: string) {
   writeFileSync(join(cwd, file), `${source}\n`);
 }
-function verify(file: string, source: string, rule?: string, gap = false) {
+function verify(file: string, source: string, rule?: string, gap = false, configured = false) {
   fixture(file, source);
   const result = spawnSync(
     process.execPath,
     [
       resolve("node_modules/@biomejs/biome/bin/biome"),
       "lint",
-      `--only=${rule ?? "style/noRestrictedImports"}`,
+      ...(configured ? [] : [`--only=${rule ?? "style/noRestrictedImports"}`]),
       file,
     ],
     { cwd, encoding: "utf8" },
@@ -41,6 +41,17 @@ try {
     copyFileSync(file, join(cwd, file));
   const web = "apps/web/src/lib/example.ts";
   const api = "apps/api/src/example.ts";
+  // Exercise the configured severity and scope, without forcing a rule on via --only.
+  for (const client of ["db", "tx"]) {
+    for (const [mutation, rule] of [
+      ["delete(rows)", "suspicious/noDrizzleDeleteWithoutWhere"],
+      ["update(rows).set({ name })", "suspicious/noDrizzleUpdateWithoutWhere"],
+    ] as const) {
+      const call = `${client}.${mutation}`;
+      verify(api, `${call};`, rule, false, true);
+      verify(api, `${call}.where(predicate);`, undefined, false, true);
+    }
+  }
   const restricted = "style/noRestrictedImports";
   fixture(
     "apps/api/src/internal.ts",
