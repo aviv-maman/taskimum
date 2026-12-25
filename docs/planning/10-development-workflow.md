@@ -321,9 +321,9 @@ unstaged error.
 
 ### Environment checks
 
-Run `pnpm env:check` through `scripts/check-env.mts` for both applications. Report all mismatches
-together by file, line, variable name where safe and reason. Never print private lines or values.
-Never modify files in a hook.
+Run the read-only `pnpm env:check` through `scripts/check-env.mts` for both applications. Report all
+mismatches together by file, line, variable name where safe and reason. Never print private lines or
+values. Update private files manually. Hooks must never modify environment files.
 
 - On every commit, check the structure of each existing private file against its
   [template](04-configuration.md#environment-template-consistency). Missing private files block only
@@ -532,12 +532,17 @@ and skip irrelevant steps before downloads.
 Measure setup, queue and execution separately. Aim for initial feedback in 10–20 seconds,
 documentation PRs in 10–25 seconds and ordinary application PRs in 35–60 seconds. Investigate
 repeated runs over 90 seconds. Compare median and 90th percentile over ten representative runs.
+Collect timings during ordinary development. At M1, monitor the impact of authentication tests and
+expanded browser coverage. During performance testing, reassess how jobs are split if runs
+repeatedly exceed these targets.
 
 ### CI job timeouts
 
 Set
 [`timeout-minutes`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes)
-per job to stop stalled runs. Reassess the limits if normal runs approach them.
+per job to stop stalled runs. Reassess the limits if normal runs approach them. Refresh uncached
+Windows and ARM64 timings when each platform next runs in the
+[Compatibility workflow](#compatibility-workflow).
 
 | Job                               | Maximum minutes |
 | --------------------------------- | --------------- |
@@ -553,7 +558,8 @@ Keep pnpm store caching off in CI and Compatibility. Set `package-manager-cache:
 [actions/setup-node](https://github.com/actions/setup-node) and leave
 [pnpm/action-setup caching](https://github.com/pnpm/action-setup#cache) disabled. Do not run a
 separate cache refresh workflow. Use `pnpm install --frozen-lockfile` once per job that needs
-dependencies. Include restore and save time when
+dependencies. As dependencies grow, compare total cache restore, installation and save time with
+uncached installation time when
 [reassessing caching](deferred-decisions.md#open-planning-questions).
 
 Do not cache `node_modules`, Next.js build output or
@@ -647,9 +653,11 @@ Use
 [Mend Renovate Community Cloud](https://docs.mend.io/renovate/latest/mend-renovate-cloud-resource-tiers)
 only while free. Before installation, verify pricing, free-tier limits and
 [requested permissions](https://docs.renovatebot.com/security-and-permissions/), including workflow
-write access. Limit the GitHub App to Taskimum. If free use becomes unavailable or insufficient,
-pause and review alternatives under the [cost policy](../../AGENTS.md#cost-policy). Keep automatic
-merging disabled and require passing CI and manual review.
+write access and read access to Dependabot alerts. Limit the GitHub App to Taskimum. If free use
+becomes unavailable or insufficient, pause and review alternatives under the
+[cost policy](../../AGENTS.md#cost-policy). Continue manual dependency reviews and CI audits while
+[Renovate access and compatibility](deferred-decisions.md#open-planning-questions) remain
+unverified.
 
 Use one `.github/renovate.jsonc` for the entire monorepo. Run
 [strict configuration validation](https://docs.renovatebot.com/config-validation/) in CI with the
@@ -675,8 +683,8 @@ before merging.
 
 Keep Dependabot alerts enabled where supported. Avoid duplicate routine version-update pull requests
 from Dependabot. Track
-[vulnerability monitoring for SHA-pinned actions](deferred-decisions.md#open-planning-questions)
-separately.
+[automated advisory monitoring and workflow lockfiles](deferred-decisions.md#open-planning-questions)
+as independent decisions.
 
 ### Renovate naming
 

@@ -36,7 +36,7 @@ verification and approval.
 | DEF-029 | MCP clients may have different [cross-origin requirements](08-security.md#cross-origin-access) from the web app.                                                                                                                                                                          | At M5, check client types and origin validation requirements before allowing any cross-origin access.                                                                                                                                                                                                                                                                                            |
 | DEF-030 | [Subdirectory hosting](04-configuration.md#environment-validation) adds complexity to routing, asset URLs, redirects and authentication callbacks.                                                                                                                                        | After the MVP, review self-hosting needs and test those flows under a base path before expanding support.                                                                                                                                                                                                                                                                                        |
 | DEF-031 | Replacing the authentication secret can make existing encrypted data unreadable.                                                                                                                                                                                                          | Before production deployment, evaluate [Better Auth versioned secrets](https://better-auth.com/docs/reference/options#secrets) and plan how to rotate keys and retire old ones safely.                                                                                                                                                                                                           |
-| DEF-032 | Local [connection and queue limits](04-configuration.md#postgresql-pool) and [database timeouts](04-configuration.md#postgresql-query-and-transaction-timeouts) need verification at deployment scale.                                                                                    | At M0.9 and during performance testing, compare normal load with connection failures, pool saturation, slow statements and lock contention. Reassess before production deployment.                                                                                                                                                                                                               |
+| DEF-032 | Local [connection and queue limits](04-configuration.md#postgresql-pool) and [database timeouts](04-configuration.md#postgresql-query-and-transaction-timeouts) need verification at deployment scale.                                                                                    | At M1.1, evaluate silent connections, cancellation and client-side query deadlines. Reassess under realistic concurrent workloads and before production deployment against available resources and deployment topology.                                                                                                                                                                          |
 | DEF-033 | Multiple processes can multiply the total database connections.                                                                                                                                                                                                                           | Before adding background workers or multiple API instances, review [pool sizing](04-configuration.md#postgresql-pool) against PostgreSQL capacity and reserve room for administration.                                                                                                                                                                                                           |
 | DEF-034 | Production domains depend on the deployment environment. Keep the existing development addresses and configure hosts through environment variables.                                                                                                                                       | During infrastructure planning, select the hosting provider if needed and the reverse proxy or managed equivalent based on cost and [network isolation](08-security.md#network-isolation). During deployment planning, choose the public domain and any subdomains before configuring DNS, TLS and authentication redirects.                                                                     |
 | DEF-035 | Keep Fastify private for the MVP. External clients may need access through Next.js or a separate public API.                                                                                                                                                                              | At M5 for MCP and when planning external integrations, review client needs, authentication and access controls before proposing any public API exposure.                                                                                                                                                                                                                                         |
@@ -322,33 +322,52 @@ verification and approval.
   runs before adding cache maintenance. Revisit Next.js and TypeScript caches if measured savings
   justify the setup and isolation requirements.
 
-- **Renovate PR access** — On the first update, verify that the
-  [Renovate app](https://docs.renovatebot.com/security-and-permissions/) can open an update PR under
-  [Collaborators only](10-development-workflow.md#contributor-guidance-and-templates) and that
-  required checks run. App permissions alone do not establish compatibility. Keep the restriction in
-  place if verification fails.
+- **Renovate PR access** — Before relying on automation, confirm the
+  [GitHub App installation and repository access](10-development-workflow.md#dependency-updates).
+  Check the Dependency Dashboard after the first successful repository run. On the first automated
+  PR, verify creation under
+  [Collaborators only](10-development-workflow.md#contributor-guidance-and-templates) and confirm
+  [all three required jobs](10-development-workflow.md#main-ci-jobs) run. Keep repository
+  protections in place if verification fails.
 
-- **Renovate compatibility** — As each update type first runs, verify
+- **Renovate compatibility** — On the first eligible dependency update, verify
   [release age handling](https://docs.renovatebot.com/configuration-options/#minimumreleaseagepackagemanagersync)
-  alongside pnpm. Confirm monthly lockfile maintenance can run without a release timestamp. Verify
-  that [security updates](10-development-workflow.md#security-updates) bypass the weekly schedule
-  while pnpm keeps its age check.
+  alongside pnpm. Confirm the first monthly lockfile refresh works without a release timestamp. On
+  the first applicable vulnerability alert, verify that
+  [security updates](10-development-workflow.md#security-updates) bypass the weekly schedule while
+  pnpm keeps its age check. Both Renovate checks can proceed independently of M1.
 
-- **GitHub Actions vulnerability alerts** — The offline workflow checks cannot run
+- **GitHub Actions advisory monitoring** — Keep the
+  [manual review](10-development-workflow.md#ci-security) for the three external actions. Offline
+  checks cannot run
   [zizmor's advisory check](https://docs.zizmor.sh/audits/#known-vulnerable-actions). Before
-  enabling an online check, verify coverage for pinned commits and review token access and
-  scheduling. Keep the [manual review](10-development-workflow.md#ci-security) in place.
+  automating, verify exact commit coverage, token permissions, public repository compatibility,
+  scheduling, reliable notifications and zero additional cost.
+
+- **Workflow dependency lockfiles** — Keep full SHA pins.
+  [GitHub lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)
+  verify repository identity and pin nested actions. The current actions have no nested actions.
+  Recheck
+  [Renovate compatibility](https://docs.renovatebot.com/modules/manager/github-actions/#github-actions-lockfile-actionslock)
+  given its preview warning. Verify advisory coverage separately.
+
+Reassess these two decisions independently when Renovate becomes operational, when adding external
+actions (especially composite actions), when GitHub or Renovate substantially improves lockfile
+support, if manual monitoring becomes unreliable, and before production deployment.
 
 - **Rebase reminders** — Defer [`post-rewrite`](https://git-scm.com/docs/githooks#_post_rewrite) for
   the MVP. The five planned hooks cover the current workflow. If rebases become frequent or leave
   local dependencies, skills, configuration or migrations out of sync, reconsider extending the
   [shared reminders](10-development-workflow.md#checkout-and-merge-reminders) to rebases.
 
-- **Environment synchronization** — After read-only validation works, design and test an explicit
-  `pnpm env:sync` command before enabling writes. Preserve existing values, add missing entries and
-  restore template order, comments and spacing. Report obsolete entries without silently deleting
-  values. Stop on duplicate keys or ambiguous input. Test value preservation with synthetic
-  credentials. Never run synchronization from hooks.
+- **Environment synchronization** — Reconsider `pnpm env:sync` once M1 authentication and SMTP
+  settings are established, if manual updates repeatedly cause mistakes or if frequent template
+  changes justify automation. Keep
+  [environment checks](10-development-workflow.md#environment-checks) read-only. Any future
+  synchronization must be explicit and offer a dry-run preview before writes. Preserve existing
+  values and quoting, add missing entries and restore template order, comments and spacing. Report
+  obsolete entries without deleting them. Stop on duplicate keys or ambiguous input. Test value
+  preservation with synthetic credentials.
 
 - **React component tests** — Revisit [isolated testing](09-testing.md#react-component-testing) when
   a complex component such as the rich-text editor or task creation dialog needs focused coverage
@@ -461,11 +480,6 @@ verification and approval.
   [PostgreSQL conventions](05-coding-conventions.md#postgresql). Resolve conflicts before defining
   migrations.
 
-- **Foundation** — Confirm exact compiler flags, Next.js settings, Fastify plugin options, database
-  configuration, environment variable inventory, logging levels, Playwright projects, timeouts,
-  retries, hooks and CI workflow. Distinguish defaults from explicit requirements. Validate the
-  [configuration candidates](04-configuration.md) and [compatibility checks](09-testing.md) before
-  adoption.
 - **Task search** — Keep [project search](06-product-requirements.md#task-search) simple. Evaluate
   [`pg_trgm`](https://www.postgresql.org/docs/current/pgtrgm.html) if measured title search
   performance is inadequate. Revisit document and global search after the MVP based on actual use.

@@ -159,22 +159,22 @@ directly. Leave it unset in `apps/web/tsconfig.json` because Next.js transforms 
 Keep `incremental: true` and `skipLibCheck: false` in `tsconfig.base.json`. Leave `tsBuildInfoFile`
 unset. Each application overrides
 [`skipLibCheck`](https://www.typescriptlang.org/tsconfig/skipLibCheck.html) to `true` independently.
-This skips internal checks of all declaration files in that application. Keep application source and
-tests strict.
+This skips internal checks of all declaration files in that application, including Taskimum's
+[route declarations](../../apps/web/src/next-routes.d.ts). TypeScript still checks how application
+code and tests use those types, but inconsistent declarations can reduce accuracy.
 
 - `apps/web/tsconfig.json` — The next-intl plugin declarations reference Webpack types even with
   Turbopack. Hey API declarations reference unused clients and contain circular type aliases. Keep
-  [generated contract checks](09-testing.md#foundation-acceptance-checks) strict. Recheck when
-  upgrading next-intl, Hey API or TypeScript and at M0.9.
+  [generated contract checks](09-testing.md#foundation-acceptance-checks) strict.
 - `apps/api/tsconfig.json` —
   [Drizzle ORM declarations](https://github.com/drizzle-team/drizzle-orm/issues/5187) fail full
   checking, including the PostgreSQL adapter. Playwright's declarations also reference browser
   globals that the Node.js API intentionally excludes. Require
-  [database type regression checks](09-testing.md#foundation-acceptance-checks). Recheck on database
-  dependency and TypeScript upgrades and at M0.9.
+  [database type regression checks](09-testing.md#foundation-acceptance-checks).
 
-Follow the [declaration check schedule](12-implementation-plan.md#declaration-checks) during
-Foundation and after dependency upgrades.
+Follow the [declaration check schedule](12-implementation-plan.md#declaration-checks). Remove each
+application's override once full checks pass without adding unused dependencies, exposing browser
+globals to the API, downgrading TypeScript or weakening strictness.
 
 Define these shared compiler options in `tsconfig.base.json`.
 
@@ -440,15 +440,17 @@ options below.
 | `pluginTimeout`    | `10_000` ms | Bound plugin initialization               |
 
 Set [handlerTimeout](https://fastify.dev/docs/latest/Reference/Server/#handlertimeout) to `45_000`
-ms for ordinary routes. This covers the full route lifecycle, including body receipt. Pass
+ms for ordinary routes. Time spent receiving the body counts toward this deadline. Pass
 `request.signal` to cancellable work. Set independent deadlines for external service calls and apply
 the [database timeouts](#postgresql-query-and-transaction-timeouts). A timeout response cannot undo
 a committed write. Follow the
 [duplicate submission rules](03-architecture.md#duplicate-submissions).
 
 Set [connectionTimeout](https://fastify.dev/docs/latest/Reference/Server/#connectiontimeout) to
-`60_000` ms so a quiet socket normally outlasts the handler deadline. Reassess during the foundation
-review, MCP integration, performance testing and Raspberry Pi deployment.
+`60_000` ms so a quiet socket normally outlasts the handler deadline. Node.js also
+[checks incomplete requests](https://nodejs.org/api/http.html#httpcreateserveroptions-requestlistener)
+periodically, so an idle connection can close earlier. Follow the
+[timeout review schedule](12-implementation-plan.md#fastify-timeout-evaluation).
 
 ## Local defaults
 
@@ -642,9 +644,10 @@ waiting for a new connection can reach either deadline. The two limits overlap.
 
 ### PostgreSQL query and transaction timeouts
 
-Apply these initial
-[PostgreSQL timeouts](https://www.postgresql.org/docs/current/runtime-config-client.html) only to
-application connections. Configure migrations and maintenance separately.
+Apply these limits to application and integration-test connections. Configure migrations and
+maintenance independently. Supply
+[PostgreSQL server settings](https://www.postgresql.org/docs/19/runtime-config-client.html) and the
+[Fastify handler deadline](#fastify-timeouts) in milliseconds.
 
 | Setting                               | Value in milliseconds | Purpose                                                       |
 | ------------------------------------- | --------------------- | ------------------------------------------------------------- |

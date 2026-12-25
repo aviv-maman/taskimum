@@ -790,10 +790,10 @@ Store stable names and validate them against the approved
 
 ### Project status
 
-On `projects`, plan `status project_status NOT NULL DEFAULT 'active'`. Use the provisional
+On `projects`, use `status project_status NOT NULL DEFAULT 'active'`. Define the
 [PostgreSQL enum](https://www.postgresql.org/docs/current/datatype-enum.html) `project_status` with
-`active`, `on_hold`, `completed` and `canceled`, subject to successful TypeScript type inference.
-Track archiving separately with [`archived_at`](#project-timestamps).
+`active`, `on_hold`, `completed` and `canceled`. Track archiving separately with
+[`archived_at`](#project-timestamps).
 
 ### Project timestamps
 
@@ -845,25 +845,23 @@ preserves the [key reservation](#project-key-reservations).
 
 ### Task types
 
-On `tasks`, use `type task_type NOT NULL DEFAULT 'general'`. The PostgreSQL enum `task_type` is
-provisional pending successful TypeScript type inference. Map the
-[fixed task types](06-product-requirements.md#task-model) to `general`, `feature`, `bug`,
+On `tasks`, use `type task_type NOT NULL DEFAULT 'general'` with the PostgreSQL enum `task_type`.
+Map the [fixed task types](06-product-requirements.md#task-model) to `general`, `feature`, `bug`,
 `improvement`, `research`, `documentation`, `maintenance`, `refactoring`, `testing`, `security`,
 `design` and `infrastructure`.
 
 ### Task status
 
-On `tasks`, use `status task_status NOT NULL DEFAULT 'backlog'`. The PostgreSQL enum `task_status`
-is provisional pending successful TypeScript type inference. Map the
-[task statuses](06-product-requirements.md#task-model) to `backlog`, `todo`, `in_progress`,
-`in_review`, `done` and `canceled`. Track archiving separately in `archived_at`.
+On `tasks`, use `status task_status NOT NULL DEFAULT 'backlog'` with the PostgreSQL enum
+`task_status`. Map the [task statuses](06-product-requirements.md#task-model) to `backlog`, `todo`,
+`in_progress`, `in_review`, `done` and `canceled`. Track archiving separately in `archived_at`.
 
 ### Task priority
 
-On `tasks`, use `priority task_priority NOT NULL DEFAULT 'none'`. The PostgreSQL enum
-`task_priority` is provisional pending successful TypeScript type inference. Map the
-[task priorities](06-product-requirements.md#task-model) to `urgent`, `high`, `medium`, `low` and
-`none`. Use `none` in storage and API responses when no priority is assigned.
+On `tasks`, use `priority task_priority NOT NULL DEFAULT 'none'` with the PostgreSQL enum
+`task_priority`. Map the [task priorities](06-product-requirements.md#task-model) to `urgent`,
+`high`, `medium`, `low` and `none`. Use `none` in storage and API responses when no priority is
+assigned.
 
 ### Task timestamps
 
@@ -1224,9 +1222,9 @@ Use `id UUID PRIMARY KEY DEFAULT uuidv7()` and `created_at TIMESTAMPTZ NOT NULL 
 `updated_at`, `deleted_at` and `version`.
 
 On `task_activity`, use `event_type task_activity_event_type NOT NULL` with no default. The
-PostgreSQL enum is provisional pending successful TypeScript type inference for exactly `created`,
-`updated`, `archived` and `restored`. Group field and association edits under `updated` with details
-in `changes`. Reserve new event types for distinct operations.
+PostgreSQL enum accepts exactly `created`, `updated`, `archived` and `restored`. Group field and
+association edits under `updated` with details in `changes`. Reserve new event types for distinct
+operations.
 
 Require an explicit `changes JSONB NOT NULL` value with no database default. Use `{}` for `created`,
 `archived` and `restored`. Require a non-empty object for `updated`. Enforce these rules in the
@@ -1370,8 +1368,7 @@ Store [project ideas](06-product-requirements.md#ideas) in `ideas`.
 | `archived_at`         | `TIMESTAMPTZ DEFAULT NULL`                                    |
 
 Map the [idea statuses](06-product-requirements.md#ideas) to `new`, `exploring`, `planned` and
-`rejected`. The PostgreSQL enum `idea_status` is provisional pending TypeScript type inference at
-M0.5.
+`rejected` in the PostgreSQL enum `idea_status`.
 
 Use the same [title validator](#task-titles) for ideas and tasks in both the frontend and backend.
 Share the [description storage, limits and version rules](#task-descriptions),
@@ -1484,8 +1481,7 @@ Store [project milestones](06-product-requirements.md#milestones) in `milestones
 | `created_by_user_id`  | `UUID NOT NULL`                                               |
 
 Map [milestone statuses](06-product-requirements.md#milestone-status-transitions) to `active`,
-`completed` and `canceled`. The PostgreSQL enum `milestone_status` is provisional pending TypeScript
-type inference at M0.5.
+`completed` and `canceled` in the PostgreSQL enum `milestone_status`.
 
 Use the [date-only API format](#dates-and-timestamps) for `target_date`. Calculate
 [overdue status](06-product-requirements.md#milestone-target-dates) dynamically without an
