@@ -92,6 +92,10 @@ database_url="postgresql://taskimum_test_app:$app@$target"
 case $mode in
   integration)
     APP_URL=$app_url DATABASE_URL=$database_url NODE_ENV=test pnpm test:api
+    # Run last. Synthetic migrations live only until the disposable container exits.
+    sql -d taskimum_test -c "GRANT SELECT ON migration_probe TO taskimum_test_migrator"
+    NODE_ENV=test MIGRATION_DATABASE_URL="postgresql://taskimum_test_migrator:$migrator@$target" \
+      node apps/api/tests/integration/check-migrations.ts
     ;;
   e2e)
     pnpm --filter @taskimum/api exec tsc --incremental false

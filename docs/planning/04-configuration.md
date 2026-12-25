@@ -520,9 +520,10 @@ Restrict both test roles to `taskimum_test`. Apply the
 
 Resolve local files relative to the API package regardless of the working directory. For browser
 tests, Playwright supplies `APP_URL` and `PORT` to Fastify. Keep database settings in `.env.test`.
-Load test migration credentials only for the test migration command. In CI, provide temporary,
-isolated credentials to each process. Stop if required test configuration is missing. Never fall
-back to development settings or give tests access to production.
+Limit test migration credentials to the test migration command and its disposable CI regression
+check. In CI, provide temporary, isolated credentials to each process. Stop if required test
+configuration is missing. Never fall back to development settings or give tests access to
+production.
 
 ### PostgreSQL roles
 

@@ -19,11 +19,13 @@ All five start at M0.1. Apply the verification steps below to each one.
 
 ## Review and debugging
 
-Both start at M0.2. Apply the same manual review and verification as for the initial skills.
+Use `ponytail-review` and `diagnosing-bugs` from M0.2. Add `ponytail-audit` at M0.9. Apply the same
+manual review and verification as for the initial skills.
 
 | Skill and upstream                                                                                                                       | Use                                                                                      | Limits                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [ponytail-review](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review)       | Review substantial changes and affected callers before closing each sub-milestone.       | Read-only. Use the locked path, skip alternate distributions, hooks and recording.                                |
+| [ponytail-audit](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-audit)         | Rank verified findings across the repository or affected packages at major milestones.   | Read-only. Use Taskimum’s expected load. Skip for individual changes. Never enable hooks or recording.            |
 | [diagnosing-bugs](https://github.com/mattpocock/skills/tree/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/diagnosing-bugs) | Reproduce difficult bugs or performance regressions, isolate the cause and test the fix. | Use synthetic inputs and redacted output. Skip the interactive Bash template on Windows. Remove temporary probes. |
 
 ## Frontend
@@ -62,7 +64,11 @@ examples. Follow Taskimum's dependency policy, loopback binding and logging rest
 2. From the repository root, use the reviewed
    [Vercel Skills CLI](https://github.com/vercel-labs/skills/tree/248fea646fa7fdc2ebee05b7c083550047bc884b)
    version `1.12.2` from isolated tooling. Set `DISABLE_TELEMETRY=1` and `SKILLS_NO_CONFIG=1` in the
-   command environment. Check for local edits before restoring because restore can replace
+   command environment. For Git checkouts that convert LF to CRLF, preserve the reviewed bytes
+   during both installation and restore. Set `core.autocrlf=false` for the CLI process only using
+   [Git environment settings](https://git-scm.com/docs/git-config#ENVIRONMENT). With no existing
+   overrides, set `GIT_CONFIG_COUNT=1`, `GIT_CONFIG_KEY_0=core.autocrlf` and
+   `GIT_CONFIG_VALUE_0=false`. Check for local edits before restoring because restore can replace
    mismatched files. Run `skills install --frozen-lockfile --agent codex` manually.
 3. For an approved addition or update, run
    `skills add <owner>/<repo>@<full-commit> --skill <name> --agent codex --no-gitignore -y` in a
