@@ -228,22 +228,45 @@ provisioning issue untouched. Keep production IP-dependent authentication restri
 Administration screens, personal security activity and scheduled cleanup remain at M1.5. The
 application shell, sidebar and project management remain at M2.
 
-### Spelling and Astryx cleanup
+### Astryx UI cleanup
 
-0. Preserve the existing cleanup in its own worktree. Start from clean `main` at `8d14050`.
-1. Centralize [spelling](10-development-workflow.md#spell-checking) in a dedicated PR. Require zero
-   inline directives and spelling errors. Verify the Git hooks still reject misspellings.
-2. In a separate PR, upgrade Astryx Core, CLI and Neutral together from `0.7.35` to `0.7.36`. Follow
-   the [upgrade workflow](11-ai-agents.md#astryx-workflow). Establish the production build's Doctor
-   baseline before changing UI components.
-3. Reassess every finding against the upgraded components. Review the UI specifications before
-   implementation. Prefer Astryx conventions, components and tokens. Remove redundant CSS.
-4. Work through the avatar, application frame, authentication forms, All projects, project
-   illustration, status panel, authentication boundary, global error screen and root layout in
-   order. Preserve accessibility, navigation safeguards, security and useful regression tests.
-5. Run all regression suites, check responsive layouts and accessibility, and run Doctor against the
-   production build. Investigate automated prevention. Require independent review and explicit
-   approval before each PR.
+Require separate authorization before starting checkpoint 1. Preserve the previous cleanup until its
+replacement is verified. Keep Astryx at `0.7.36`. Exclude new dependencies, database changes,
+unrelated refactoring and changes to authentication or backend architecture.
+
+Follow the [Astryx workflow](11-ai-agents.md#astryx-workflow). Verify each checkpoint before
+advancing. The counts estimate remaining Doctor findings. Review each finding individually and
+report unexpected results promptly. Accessibility, security and privacy regressions block
+acceptance.
+
+| Step | Scope                                                                                             | Estimate |
+| ---- | ------------------------------------------------------------------------------------------------- | -------: |
+| 1    | Verify repository, dependencies, existing behavior and production build baseline.                 |       32 |
+| 2    | Use [Avatar](07-ui-ux.md#avatars) in onboarding and profile settings.                             |       29 |
+| 3    | Replace the [header](07-ui-ux.md#layout-and-typography) and guard unsaved edits across forms.     |       23 |
+| 4    | Replace the [All projects illustration and message](07-ui-ux.md#all-projects-empty-state).        |       11 |
+| 5    | Migrate [authentication forms](07-ui-ux.md#authentication-entry) and OTP validation.              |        7 |
+| 6    | Migrate [profile](07-ui-ux.md#display-name), sessions and recovery codes.                         |        7 |
+| 7    | Update [workspace settings](07-ui-ux.md#workspace-settings), time zones and conflict handling.    |        7 |
+| 8    | Migrate [notifications and errors](07-ui-ux.md#notifications-and-errors) and confirmations.       |        5 |
+| 9    | Migrate the [authentication boundary](07-ui-ux.md#authentication-boundary) and remove `form.css`. |        2 |
+| 10   | Simplify [global styles](07-ui-ux.md#styles) and verify Neutral in both entry points.             |        0 |
+| 11   | Complete regression, accessibility, security, styling and production Doctor checks.               |        0 |
+
+Keep the shared `form.css` import until the recovery codes and authentication boundary have both
+migrated. Audit source and tests for styling Doctor misses. Require zero Doctor failures, findings
+and suppressions, zero custom CSS rules and zero application-authored inline styles.
+
+Preserve the 166-test baseline (32 unit, 82 API and 52 browser tests) and add regression coverage
+for changed behavior. Run `pnpm check`, all three [isolated suites](09-testing.md#local-test-runs)
+with all four browser projects, and `pnpm build`. Run Doctor locally against the production build.
+Complete the [UI checks](#ui-checks-before-each-milestone), including keyboard identification of
+scrollable regions immediately after skipping. Report manual screen-reader and physical-device
+coverage separately. Preserve all seven verification deferrals and the
+[production reverse-proxy restriction](08-security.md#client-ip-handling).
+
+Keep regression-prevention proposals separate. Keep changes local, unstaged and uncommitted through
+independent review. Require explicit approval before opening a PR.
 
 ### Sub-milestone completion
 

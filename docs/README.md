@@ -4,9 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Astryx upgrade.** The local
-[dependency upgrade](planning/12-implementation-plan.md#spelling-and-astryx-cleanup) is approved. UI
-changes remain paused.
+**Astryx UI cleanup.** The [plan](planning/12-implementation-plan.md#astryx-ui-cleanup) is approved.
+Implementation is paused pending separate authorization.
 
 ## Local development
 

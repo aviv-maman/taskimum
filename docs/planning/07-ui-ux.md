@@ -56,10 +56,48 @@ Explain failures and offer retry where appropriate. Show inline validation error
 leaving unsaved work and confirm destructive actions. Give subtle success feedback where useful.
 Manage keyboard focus consistently and respect reduced-motion preferences.
 
+Share one navigation guard across workspace settings, profile and onboarding. Use each form's
+existing unsaved state, including unresolved workspace conflicts and display name edits. Warn on
+same-tab navigation, including the brand link, Back, Forward, multi-entry jumps and document unload.
+Use [Next.js onNavigate](https://nextjs.org/docs/app/api-reference/components/link#onnavigate) for
+client-side links. Preserve keyboard activation and modified clicks. Clear protection after a
+successful save, cancellation, unmount or account change. Never block required authentication
+redirects or session invalidation.
+
 Provide separate archive views for supported resources. Mark archived records clearly, exclude them
 from default lists and new assignments, and keep existing references visible. Explain read-only
 restrictions and offer restoration when authorized. Follow the specific exceptions for each
 resource.
+
+#### Notifications and errors
+
+Use a mounted `Text` with `role="status"` for saves and resend availability. Use built-in field
+validation and [workspace conflict banners](#workspace-settings). Use a warning `Banner` for
+appearance save failures and keep uncertain outcomes visible in a warning `Banner`. Announce each
+message once. Defer temporary toasts.
+
+Use an error [Banner](https://astryx.atmeta.com/components/Banner) with **Try again** when
+authentication is unavailable. For
+[application and global errors](04-configuration.md#experimental-features-and-error-pages), replace
+`StatusPanel` and its CSS with `Banner` using `status="error"`, `role="alert"`,
+`collapsible={false}` and `isDismissable={false}`. Announce the translated level-one heading and
+description together. Keep **Try again** outside the alert and use the boundary's retry handler. Use
+`VStack as="main"` on the standalone global error screen.
+
+Keep the HTTP 404 response. Use `EmptyState` with `headingLevel={1}`, translated text and a **Back
+to projects** link in its actions. Omit the decorative icon and error alert.
+
+#### Confirmations
+
+Use [AlertDialog](https://astryx.atmeta.com/components/AlertDialog) for sign-out with unsaved
+changes, sign-out everywhere, revoking another session, and replacing or repairing recovery codes.
+Focus **Cancel** initially. Keep [reauthentication](#reauthentication-prompt) in `Dialog`, retain
+explicit identity confirmation steps and use the [navigation guard](#shared-interface-states) when
+leaving drafts.
+
+On confirmation, capture the operation and target, close the dialog immediately and show progress on
+the originating control. Block duplicate submissions until completion. Keep focus visible. Reconcile
+uncertain results before offering another destructive attempt. Never replay automatically.
 
 ## Routing
 
@@ -107,11 +145,17 @@ workspace is unavailable.
 Adapt [Settings Form] with the time zone control from [Settings Panels]. Keep the existing
 [application frame](#layout-and-typography) and [approved icons](#icons). Leave the sidebar for M2.
 
-Use one [form](#forms) for the workspace name and time zone. Explain how the time zone affects
-overdue calculations. Disable **Save changes** when there are no edits, a save is pending or any
-conflict remains unresolved. **Cancel** restores both values from the last successful load or save
-without a network request. Follow the [unsaved changes warning](#shared-interface-states) when
-leaving.
+Keep one [form](#forms) in a `Card`. Use `FormLayout`, a workspace name `TextInput` and a searchable
+[Selector](https://astryx.atmeta.com/components/Selector) with built-in field validation. Explain
+how the time zone affects overdue calculations. Combine `Intl.supportedValuesOf("timeZone")`, `UTC`,
+`Etc/GMT-1` through `Etc/GMT-14`, `Etc/GMT+1` through `Etc/GMT+12` and the saved, draft and
+conflicting identifiers whenever they change. Deduplicate without rewriting identifiers. Keep
+[server validation](03-architecture.md#workspace-time-zone) authoritative.
+
+Keep **Save changes** and **Cancel** in a wrapping `HStack`. Disable saving for unchanged or invalid
+drafts, pending saves and unresolved conflicts. **Cancel** restores the last loaded or saved values,
+including newer values explicitly reviewed during conflict resolution, without a network request.
+Use the [shared navigation guard](#shared-interface-states) when leaving.
 
 Capture the submitted values, then disable both fields and **Cancel** until the save succeeds or
 fails. If disabling a control would move focus to the document body, keep
@@ -119,15 +163,19 @@ fails. If disabling a control would move focus to the document body, keep
 Respect any move the user makes elsewhere. On success, stay on the page, confirm the change and
 refresh both fields from the [server response](03-architecture.md#workspace-settings).
 
-On HTTP 409, preserve the entire draft and fetch the latest values through an authorized read. Show
-the draft and saved value for each conflicting field. Offer two choices per field.
+On HTTP 409, preserve the entire draft and fetch the latest values through an authorized read.
+Announce the conflict once. Under each affected field, show its saved value in a
+[Banner](https://astryx.atmeta.com/components/Banner) with `status="warning"`,
+`isDismissable={false}`, `collapsible={false}` and `role="group"`. Give each group a translated
+field-specific name. Keep the draft and both choices visible.
 
 - **Use saved value** replaces the draft for that field with the latest saved value.
 - **Keep my change** retains the draft and uses the latest saved value for comparison.
 
-Neither choice submits the form. Once all conflicts are resolved, require another explicit **Save
-changes** for any remaining edits. If nothing changed, keep saving disabled. Repeat the same review
-if a field conflicts again.
+Neither choice submits the form. After either choice, return focus to the name input or time zone
+trigger without opening the selector. Update only that field's comparison value. Once all conflicts
+are resolved, require another explicit **Save changes** for any remaining edits. If nothing changed,
+keep saving disabled. Repeat the same review if a field conflicts again.
 
 ### Connected agents
 
@@ -151,10 +199,22 @@ Display `Unknown device` when identification fails. Exclude unattributed events.
 [`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Session revocation could not be
 confirmed.”
 
+Use a [MetadataList](https://astryx.atmeta.com/components/MetadataList) per session with
+`columns={1}` and `label={{ position: "top" }}`. Translate missing IP addresses as **Unavailable**.
+Show sign-in and expiry in UTC regardless of workspace preferences. Use
+[Timestamp](https://astryx.atmeta.com/components/Timestamp) with `format="date_time"`,
+`timezoneID="UTC"`, `isTimezoneShown` and `hasTooltip={false}`.
+
 ### Authentication entry
 
 Use the centered [Login Card] for email and OTP entry. Add [Form Wizard] progress for recovery and
 onboarding. Show only the current step's inputs. Keep completed credentials out of summaries.
+
+Center the existing `Card` and `Stepper` layout with `VStack` spacing and minimum height. Use
+[FormLayout](https://astryx.atmeta.com/components/FormLayout) inside native forms. Set
+[`noValidate`](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation) on
+every OTP form, including fresh authentication, so translated validation errors can appear. Keep a
+separate `Text` with `role="status"` mounted as general messages change.
 
 Default `/sign-in` to existing-account **Sign in**. Offer **Send sign-in code** and **Recover your
 account**. Only explicit selection of **Create an account** enters registration on the same page.
@@ -181,13 +241,24 @@ confirmed sign-out return to sign-in. Never reuse another account's destination.
 
 ### OTP resend
 
-Use a single labelled text input with `inputmode="numeric"`, `autocomplete="one-time-code"` and
-`maxlength="6"`. Preserve leading zeros and allow
+Use one labelled Astryx [TextInput](https://astryx.atmeta.com/components/TextInput) without custom
+OTP styling. Set `type="text"`, `htmlName="code"`, `inputMode="numeric"`,
+`autoComplete="one-time-code"`, `isRequired`, `hasAutoCorrect={false}` and `hasSpellCheck={false}`.
+Share one module-level `configureOtpInput(input: HTMLInputElement | null)` callback ref across all
+OTP flows. Return on null. Set
+[`input.maxLength = 6`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/maxLength)
+and `input.required = true` on the native input. Validate exactly six ASCII digits independently on
+the client and server. Preserve leading zeros and allow
 [whole-code paste and autofill](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html).
 Support keyboard submission, visible focus and associated errors. Never auto-submit or auto-resend.
 Disable duplicate pending actions. Changing email or intent clears local verification state only.
 Clear the previous input on accepted resend. Keep codes and addresses out of URLs, diagnostics,
 persistent browser storage and cross-tab messages.
+
+Use the field's error `status` only for invalid format or an explicitly rejected OTP. Clear it on
+edit, accepted resend or step change. Keep rate limits, outages and resend notices separate. Never
+repeat a field error in the general status region or identify which credential failed in an
+ambiguous recovery failure.
 
 Show the remaining [resend cooldown](08-security.md#otp-rate-limits) in seconds. Disable resend
 during the countdown and respect the server’s `Retry-After` response. Announce resend availability
@@ -261,26 +332,31 @@ Create every account, including the application owner, with the temporary displa
 derive it from the email address. Ask for a display name after the first successful sign-in. Allow
 later edits at `/settings/profile`.
 
+Keep the profile `Card` and use `FormLayout` with a labelled `TextInput` and explicit saving. Place
+the [avatar](#avatars) and email in an `HStack` with a flexible `StackItem` for long addresses.
+Apply the [unsaved changes guard](#shared-interface-states) during onboarding and profile editing.
+
 Trim surrounding whitespace and require 1–100 characters. Support Unicode, including Hebrew. Allow
 duplicates and the literal name `User`.
 
 ### Avatars
 
-For the MVP, derive initials from the display name with Unicode support, including Hebrew. Derive a
-consistent background color from the user ID so renaming does not change it. Use no uploads or
-external avatar services.
+Use [Astryx Avatar](https://astryx.atmeta.com/components/Avatar) with the display name, `size="lg"`
+and the standard Neutral background for all users. Use its built-in Unicode initials and fallback
+icon. In onboarding and profile settings, the labelled name field identifies the user. Keep the
+preview decorative with `aria-hidden="true"` and `tooltip={false}`. Use no uploads or external
+avatar services.
 
 ### Recovery code setup
 
 After the [display name](#display-name) step, explain
-[recovery codes](08-security.md#regular-user-recovery) and require **Generate recovery codes** for
-regular users without a set. Show each set once. Require **I've saved my recovery codes** to finish
-onboarding. If a complete set already exists when setup resumes, offer **I've already saved my
-recovery codes** or **Generate new recovery codes**. Skip this step and hide regeneration for the
-application owner.
+[recovery codes](08-security.md#regular-user-recovery) and require **Generate codes** for regular
+users without a set. Show each set once. Require **I've saved my codes** to finish onboarding. If a
+complete set already exists when setup resumes, offer **I have my codes** or **Replace codes**. Skip
+this step and hide regeneration for the application owner.
 
-Use the same regeneration confirmation in setup and at `/settings/security`. Capture the
-[set version](03-architecture.md#recovery-code-contracts) when opening confirmation. Preserve it
+Use **Replace codes** to open the same confirmation in setup and at `/settings/security`. Capture
+the [set version](03-architecture.md#recovery-code-contracts) when opening confirmation. Preserve it
 through reauthentication and require explicit confirmation again. Never silently replace it with a
 newer version. Bind saved-code confirmation to the displayed set or the existing set identified when
 resuming setup. On `RECOVERY_CODES_CHANGED`, discard the stale prompt and codes and require a new
@@ -315,12 +391,17 @@ Show set integrity information only to the authenticated account holder. Offer
 initiating session when opening the confirmation. Use the regeneration display and interruption
 messages for repair according to the confirmed outcome.
 
+Use a labelled, read-only [TextArea](https://astryx.atmeta.com/components/TextArea) with ten rows,
+standard wrapping and no custom styling. Disable autocomplete and spell checking. Select all on
+keyboard focus. Keep individual codes distinguishable on narrow screens. Preserve exactly one code
+per line when copying or downloading, regardless of visual wrapping.
+
 For every set, provide explicit **Copy** and **Download** actions. Keep manual selection available
 when [clipboard access](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) fails.
-Download plain text as `taskimum-recovery-codes.txt` with one code per line and no email or account
-identifiers. Never overwrite the clipboard automatically or persist codes in browser storage. Clear
-the display on exit, sign-out or account change. Prevent redisplay through reload, browser history
-and back/forward cache restoration.
+Download plain text as `taskimum-recovery-codes.txt` with no email or account identifiers. Never
+overwrite the clipboard automatically or persist codes in browser storage. Clear the display on
+exit, sign-out or account change. Prevent redisplay through reload, browser history and back/forward
+cache restoration.
 
 ### Recovery completion
 
@@ -364,44 +445,32 @@ mismatched deployments are visible. Restrict the page to the
 
 ## Styles
 
-Use CSS logical properties such as `margin-inline-start` to prepare for right-to-left layouts.
-Follow the [internationalization settings](04-configuration.md#internationalization) and introduce a
-language selector with the second supported language.
+Use standard [Astryx Neutral](#theme-registration) colors, accent, Figtree typography, spacing,
+component density and focus indicators. Use Astryx components, responsive props and tokens without a
+custom theme extension. Reserve plain CSS for an approved product or accessibility need that Astryx
+cannot meet. Follow the [Astryx workflow](11-ai-agents.md#astryx-workflow) for exceptions. Use
+logical properties for right-to-left layouts. Follow the
+[internationalization settings](04-configuration.md#internationalization) and introduce a language
+selector with the second supported language.
 
-| Area               | Plan                                             |
-| ------------------ | ------------------------------------------------ |
-| Styling            | Plain CSS                                        |
-| Organization       | Global styles + colocated component CSS          |
-| Cascade management | Native CSS layers                                |
-| Class naming       | Component-prefixed kebab-case                    |
-| Component states   | Native selectors and data attributes             |
-| Design tokens      | Astryx first, application-specific extensions    |
-| Themes             | System by default, with Light and Dark overrides |
-| Theme management   | [Astryx Neutral](#theme-registration)            |
-| Responsive layouts | Media and container queries                      |
-| Component library  | Astryx UI                                        |
-| CSS preprocessing  | None initially                                   |
-| CSS-in-JS          | None                                             |
+Import [globals.css](../../apps/web/src/styles/globals.css) in both `app/layout.tsx` and
+`app/global-error.tsx` because the
+[global error screen](https://nextjs.org/docs/app/api-reference/file-conventions/error#global-error)
+replaces the root layout. Keep only these imports in the stylesheet, in this order.
 
-| File            | Responsibility                                   |
-| --------------- | ------------------------------------------------ |
-| `globals.css`   | Global CSS entry point                           |
-| `layers.css`    | CSS cascade layer ordering                       |
-| `tokens.css`    | Application-specific design tokens               |
-| `themes.css`    | Light and dark theme overrides                   |
-| `base.css`      | Global element styles and defaults               |
-| `utilities.css` | Small collection of genuinely reusable utilities |
-| Component CSS   | Component-specific styling                       |
+```css
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+```
+
+Let Astryx order its cascade layers. Remove `layers.css`, `tokens.css`, `themes.css` and `base.css`
+after migrating their consumers.
 
 ### Theme registration
 
 From `apps/web`, run `pnpm exec astryx theme add neutral` to register the installed
 [Neutral theme](https://astryx.atmeta.com/docs/theme). Use the generated
-`apps/web/src/astryx-themes.ts` for the built theme, stylesheet and fonts. Remove duplicate Neutral
-imports. Keep `@astryxdesign/core/reset.css`, `@astryxdesign/core/astryx.css`, cascade layer order
-and application styles in `globals.css`. Verify
-[production CSS order](https://nextjs.org/docs/app/getting-started/css#ordering-and-merging), fonts
-and branding in both light and dark modes, including the standalone global error screen.
+`apps/web/src/astryx-themes.ts` as the single source for the built theme, stylesheet and fonts.
 
 Commit the module exactly as generated and regenerate it through the Astryx CLI. Apply the
 [Biome exclusions](05-coding-conventions.md#biome-file-scope) and add
@@ -409,13 +478,6 @@ Commit the module exactly as generated and regenerate it through the Astryx CLI.
 [generated-file policy](10-development-workflow.md#spell-checking). Keep TypeScript checks enabled.
 Verify that saving and running checks leave the file unchanged and Astryx recognizes both CSS
 imports.
-
-Keep the indigo accent, default typography and comfortable density. Prefer Astryx tokens that match
-the design and preserve Taskimum-specific branding. If built-in tokens cannot express the design,
-extend Neutral with `defineTheme` and build the extension with `pnpm exec astryx theme build <file>`
-after each edit. Register the built theme with `pnpm exec astryx theme add <slug>` and select it
-with `pnpm exec astryx theme use <slug>`. The initial setup needs no extra dependency or custom
-theme build.
 
 ### Appearance preferences
 
@@ -477,16 +539,45 @@ only when splitting a task into steps helps the user.
 
 ### Layout and typography
 
-Use [Astryx layout components](https://astryx.atmeta.com/docs/layout) inside `AppFrame`. Let
-`AppShell` provide the main landmark and skip link. Keep the Taskimum brand and appearance selector
-in the header. Add the [sidebar and mobile navigation](#navigation-and-discovery) at M2.
+Use [Astryx layout components](https://astryx.atmeta.com/docs/layout) inside `AppFrame`. Keep the
+`AppShell` main landmark and skip link. Set `mobileNav={false}` to allow the header to wrap until
+[sidebar and mobile navigation](#navigation-and-discovery) arrive in M2.
+
+Use [TopNav](https://astryx.atmeta.com/components/TopNav) with standard Astryx typography, spacing
+and logo styling. Remove `app-frame.css`. Give `TopNavHeading` the Taskimum name, a `NavIcon` with
+the decorative built-in `check` icon and only `headingHref="/"` so the logo and name share one link.
+Keep the labelled appearance `SegmentedControl` and the [save warning](#appearance-preferences).
 
 Prefer `HStack` and `VStack` for rows and columns, `Grid` for responsive grids and `Section` for
-content groups. Use `Heading` with the correct level and `Text` with `as="p"` for paragraphs. Keep
-custom CSS for the project illustration. Preserve the current design and responsive behavior. Verify
-heading order, a single main landmark and keyboard focus after using the skip link. Keep the
-appearance selector labelled, preserve error alerts and hide decorative art from assistive
-technologies. Retain native elements where needed for semantics.
+content groups. Use `Heading` with the correct level and `Text` with `as="p"` for paragraphs. Verify
+heading order and a single main landmark. Preserve error alerts and hide decorative art from
+assistive technologies. Retain native elements where needed for semantics.
+
+Keep the standard `AppShell` [skip link](https://www.w3.org/WAI/WCAG22/Techniques/general/G1). It
+must show keyboard focus, move focus to main on activation and let the next Tab reach a visibly
+focused control. Ordinary non-interactive content needs no outline around the entire page.
+Independently scrollable regions must have
+[identifiable keyboard focus](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html),
+including immediately after a skip. Resolve any failure before acceptance. Accessibility takes
+priority over the Doctor target. Follow the [exception process](11-ai-agents.md#astryx-workflow) if
+a conflict remains.
+
+### All projects empty state
+
+Keep authentication and workspace loading in the All projects Server Component. Preserve the
+workspace and account controls. Use a labelled `VStack` section with `gap={6}`, `padding={4}` and
+the standard theme. Stretch the workspace stack so long names wrap. Keep the settings link at
+`width="fit-content"`.
+
+Replace the custom illustration and empty message with
+[EmptyState](https://astryx.atmeta.com/components/EmptyState) at `headingLevel={2}` below the page's
+level-one heading. Keep the translated title and description. Add project creation in M2. Remove
+`project-illustration.tsx`, `project-illustration.css` and `projects.css`.
+
+Follow the [icon policy](#icons). If no built-in icon fits, render Lucide `ListChecks` inside Astryx
+`Icon` in a small
+[Client Component](https://nextjs.org/docs/app/api-reference/directives/use-client) so the component
+reference stays on the client. Use the decorative icon slot.
 
 ### Icons
 
@@ -519,6 +610,31 @@ Conceal sensitive views before suspension using [`pagehide`](https://web.dev/art
 restoration from the back/forward cache, use `pageshow` to revalidate the browser's actual
 credential before revealing any private content. Keep it hidden throughout reconciliation, even
 during an outage. Never renew or poll as part of restoration.
+
+#### Authentication boundary
+
+Use [Section](https://astryx.atmeta.com/components/Section) with `ref={container}`, `height="100%"`,
+`hidden={hidden}`, `padding={0}` and `variant="transparent"`. Preserve the existing readiness check.
+Capture focus before concealment and set the DOM element's `hidden` property immediately through the
+ref, before waiting for React or session verification. Remove the custom boundary CSS and delete
+`form.css` once all consumers migrate.
+
+On an initial page load failure, **Try again** reloads the page. During a temporary verification
+outage, keep ordinary drafts mounted and hidden. Close private dialogs and overlays so
+[modal behavior](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal)
+cannot block recovery. **Try again** uses the existing
+[session coordinator](03-architecture.md#browser-session-renewal) for read-only verification without
+reloading. Respect its cooldown and request limits. Keep back/forward cache restoration separate.
+Never automatically reopen dismissed dialogs or replay interrupted writes.
+
+Reveal drafts only after confirming the same session.
+[Restore focus](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) with `preventScroll: true`
+only if the target is still available and the user has not moved focus elsewhere. Use a visible
+alternative such as **Try again** when the original target is unavailable. On invalidation or
+account switch, close dialogs, discard previous-account state, confirmations and focus references,
+then redirect.
+
+#### Sign-out outcomes
 
 Report local success only after receiving the cleanup response and clearing private client state.
 After an interrupted request, reconcile before offering a deliberate retry if still authorized.

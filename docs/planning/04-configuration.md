@@ -242,7 +242,7 @@ experimental: {
 
 Leave
 [`experimental.globalNotFound`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found)
-disabled and omit it from configuration. Revisit if the root layout prevents the standard 404 page
+disabled and omit it from configuration. Revisit if the root layout prevents `app/not-found.tsx`
 from handling unmatched URLs.
 
 Use [Next.js error boundaries](https://nextjs.org/docs/app/getting-started/error-handling), Astryx
@@ -299,8 +299,10 @@ at their definition, for example `const projectsRoute = "/" satisfies Route;`.
 
 Inspect rendered links for the extra `to` attribute and verify keyboard navigation and external
 links. Between regular pages, verify that the document and appearance selection survive navigation.
-For an unknown URL, keep the standard Next.js 404 page. Verify the HTTP 404 status and keyboard
-navigation back to Projects, including [appearance persistence](07-ui-ux.md#appearance-preferences)
+
+Keep standard Next.js routing for unmatched URLs. Use `app/not-found.tsx` to render the
+[custom Astryx 404 page](07-ui-ux.md#notifications-and-errors). Verify the HTTP 404 status, keyboard
+navigation back to All projects and [appearance persistence](07-ui-ux.md#appearance-preferences)
 when Next.js reloads the document.
 
 ### Appearance cookie
