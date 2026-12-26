@@ -1,5 +1,0 @@
-@layer base {
-  [data-astryx-theme="neutral"] {
-    --gutter: clamp(1.25rem, 5vw, 5rem);
-  }
-}

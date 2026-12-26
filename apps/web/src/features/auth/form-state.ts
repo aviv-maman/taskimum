@@ -15,6 +15,8 @@ export function normalizeEmail(input: string) {
 export function useFormState() {
   const t = useTranslations("Auth");
   const [message, setMessage] = useState("");
+  const [warning, setWarning] = useState(false);
+  const [codeError, setCodeError] = useState("");
   const [pending, setPending] = useState(false);
   const running = useRef(false);
   const [seconds, setSeconds] = useState(0);
@@ -45,7 +47,7 @@ export function useFormState() {
       setMessage(t("limited", { seconds: result.wait || 30 }));
     } else if (result.code === "SESSION_CHANGED" || result.status === 401) setMessage(t("stale"));
     else if (result.code === "RECOVERY_CODES_CHANGED") setMessage(t("staleSet"));
-    else if (result.code === "INVALID_VERIFICATION_CODE") setMessage(t("invalid"));
+    else if (result.code === "INVALID_VERIFICATION_CODE") setCodeError(t("invalid"));
     else if (result.status === 409) setMessage(t("changed"));
     else setMessage(unknown);
   }
@@ -54,6 +56,8 @@ export function useFormState() {
     if (running.current) return;
     running.current = true;
     setPending(true);
+    setWarning(false);
+    setCodeError("");
     setMessage("");
     try {
       await work();
@@ -64,5 +68,18 @@ export function useFormState() {
       setPending(false);
     }
   }
-  return { cancelWait, error, message, pending, run, seconds, setMessage, wait };
+  return {
+    cancelWait,
+    codeError,
+    error,
+    message,
+    pending,
+    run,
+    seconds,
+    setCodeError,
+    setMessage,
+    setWarning,
+    wait,
+    warning,
+  };
 }

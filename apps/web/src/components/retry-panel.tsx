@@ -1,18 +1,22 @@
 "use client";
 
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
-import { StatusPanel } from "./status-panel";
 
 export function RetryPanel({ retry }: { retry: () => void }) {
   const t = useTranslations();
   return (
-    <StatusPanel
-      detail={t("Errors.unavailableDetail")}
+    <Banner
+      collapsible={false}
+      description={t("Errors.unavailableDetail")}
+      isDismissable={false}
       role="alert"
-      title={t("Errors.unavailable")}
+      status="error"
+      title={<Heading level={1}>{t("Errors.unavailable")}</Heading>}
     >
       <Button label={t("Common.retry")} onClick={retry} />
-    </StatusPanel>
+    </Banner>
   );
 }

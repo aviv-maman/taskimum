@@ -1,7 +1,10 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import type { GetCurrentSessionResponse as Session } from "@/lib/api/generated/types.gen";
+import type {
+  GetCurrentSessionResponse as Session,
+  RecoveryCodeStatusResponse as Status,
+} from "@/lib/api/generated/types.gen";
 import { current } from "@/lib/api/session-paths";
 import { destination } from "./destination";
 
@@ -173,10 +176,39 @@ export async function confirmBrowser(expected?: string) {
   const result = await observeBrowser();
   return result !== undefined && (result?.sessionId ?? undefined) === expected;
 }
-export const Private = createContext<Session | null>(null);
+
+export type ReviewedCodes = { sessionId: string; target: Status };
+
+export const RecoveryReview = createContext<{
+  target: Status | undefined;
+  update: (value: ReviewedCodes | undefined) => void;
+} | null>(null);
+
+export const Private = createContext<{
+  session: Session | null;
+  overlayVersion: number;
+  dismissed: () => boolean;
+  retry: () => void;
+} | null>(null);
+
+export function useBoundary() {
+  const boundary = useContext(Private);
+  if (!boundary) throw new Error("Missing session boundary");
+  return boundary;
+}
+
+// Responses begun before a failed verification cannot reopen a private overlay.
+export function usePrivateOverlay<T>(closed: T) {
+  const { overlayVersion: version } = useBoundary();
+  const [state, setState] = useState({ value: closed, version });
+  return [
+    state.version === version ? state.value : closed,
+    (value: T) => setState({ value, version }),
+  ] as const;
+}
 
 export function useSession() {
-  const session = useContext(Private);
+  const { session } = useBoundary();
   if (!session) throw new Error("Missing authenticated layout");
   return session;
 }
@@ -186,23 +218,50 @@ export function useBrowserSession(
   serverTime: number,
   verifyWorkspace: boolean,
 ) {
-  const container = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retry = useRef<() => void>(() => {});
+  const [overlayVersion, dismissOverlays] = useState(0);
+  const dismissedVersion = useRef(0);
+  const [discarded, setDiscarded] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [ready, setReady] = useState(!verifyWorkspace);
 
+  const restoreRetry = useRef(false);
+  const sessionId = session?.sessionId;
+
   useEffect(() => {
-    if (identity !== session?.sessionId) {
-      reset(session?.sessionId);
+    if (identity !== sessionId) {
+      reset(sessionId);
     }
     scheduleRenewal(session?.renewAfter ?? null, serverTime);
-  }, [session, serverTime]);
+  }, [sessionId, session?.renewAfter, serverTime]);
 
   useEffect(() => {
     let active = true;
     const root = container.current;
 
+    let previous: HTMLElement | undefined;
+
     function hide() {
-      if (root) root.hidden = true;
+      if (!root || root.hidden) return;
+      const focused = document.activeElement;
+      previous = focused instanceof HTMLElement && root.contains(focused) ? focused : undefined;
+      root.hidden = true;
+    }
+
+    function discard() {
+      dismissedVersion.current++;
+      suspend();
+      previous = undefined;
+      active = false;
+      setDiscarded(true);
+    }
+
+    function canRestore() {
+      return (
+        document.activeElement === document.body || document.activeElement === retryButton.current
+      );
     }
 
     function suspend() {
@@ -215,11 +274,17 @@ export function useBrowserSession(
       const result = ready ? await coordinate() : await observeBrowser();
       if (!active) return;
       if (result === undefined) {
+        const focused = document.activeElement;
+        restoreRetry.current = focused === document.body || !!root?.contains(focused);
+        // A hidden modal can still make the recovery button inert.
+        for (const dialog of root?.querySelectorAll<HTMLDialogElement>("dialog[open]") ?? [])
+          dialog.close();
+        dismissOverlays(++dismissedVersion.current);
         setHidden(true);
         return;
       }
-      if (result?.sessionId !== session?.sessionId) {
-        reset();
+      if (result?.sessionId !== sessionId) {
+        discard();
         if (result) location.replace("/");
         else location.reload();
         return;
@@ -228,6 +293,10 @@ export function useBrowserSession(
         root.hidden = false;
         setHidden(false);
         setReady(true);
+        if (canRestore() && previous?.isConnected && !previous.closest("dialog:not([open])")) {
+          previous.focus({ preventScroll: true });
+        }
+        previous = undefined;
       }
     }
 
@@ -242,7 +311,8 @@ export function useBrowserSession(
 
     function interact(event: Event) {
       if (
-        !session ||
+        root?.hidden ||
+        !sessionId ||
         !event.isTrusted ||
         document.visibilityState !== "visible" ||
         busy ||
@@ -250,9 +320,8 @@ export function useBrowserSession(
       )
         return;
       void coordinate(true).then((result) => {
-        if (active && result !== undefined && result?.sessionId !== session.sessionId) {
-          reset();
-          hide();
+        if (active && result !== undefined && result?.sessionId !== sessionId) {
+          discard();
           if (result) location.replace("/");
           else location.reload();
         }
@@ -262,7 +331,7 @@ export function useBrowserSession(
       channel = new BroadcastChannel(channelName);
       channel.onmessage = (event) => {
         if (!signals.some((type) => event.data === type)) return;
-        suspend();
+        discard();
         if (event.data === "sign-out") location.replace("/sign-in");
         else location.replace("/");
       };
@@ -270,6 +339,7 @@ export function useBrowserSession(
       /* Server validation remains authoritative. */
     }
     // A delayed page response may belong to the account that just signed out.
+    retry.current = reconcile;
     if (!ready) void reconcile();
     window.addEventListener("pagehide", suspend);
     window.addEventListener("pageshow", restored);
@@ -289,6 +359,18 @@ export function useBrowserSession(
       for (const intent of ["pointerdown", "keydown", "submit"])
         document.removeEventListener(intent, interact, true);
     };
-  }, [session, ready]);
-  return { container, hidden, ready };
+  }, [sessionId, ready]);
+  useEffect(() => {
+    if (hidden && restoreRetry.current) retryButton.current?.focus({ preventScroll: true });
+    restoreRetry.current = false;
+  }, [hidden]);
+  return {
+    container,
+    dismissed: () => dismissedVersion.current !== overlayVersion,
+    hidden,
+    overlayVersion,
+    ready: ready && !discarded,
+    retry: () => retry.current(),
+    retryButton,
+  };
 }

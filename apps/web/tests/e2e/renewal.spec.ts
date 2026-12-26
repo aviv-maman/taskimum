@@ -1,10 +1,10 @@
 import { expect } from "@playwright/test";
 import { authTest } from "./auth-test";
-import { register } from "./registration";
+import { browserAccount } from "./browser-account";
 
 authTest("renewal ignores fast, slow and changing browser clocks", async ({ page }) => {
   authTest.setTimeout(60000);
-  await register(page);
+  await browserAccount(page);
   const now = Date.now();
   const skew = 48 * 3600 * 1000;
   await page.clock.install({ time: now + skew });
@@ -15,7 +15,13 @@ authTest("renewal ignores fast, slow and changing browser clocks", async ({ page
   });
   await page.goto("/");
   const dark = page.getByRole("radio", { name: "Dark" });
+  // Let the appearance action finish its server render before simulating a new renewal time.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/",
+  );
   await dark.click();
+  await (await saved).finished();
   await expect(dark).toBeChecked();
 
   const interact = () => page.keyboard.press("Shift");
@@ -57,7 +63,7 @@ authTest(
   "interrupted renewal waits, reconciles and only then recovers the cookie",
   async ({ page }) => {
     authTest.setTimeout(60000);
-    await register(page);
+    await browserAccount(page);
     await page.clock.install();
     await page.goto("/");
     const appearance = page.getByRole("radio", { name: "Dark" });

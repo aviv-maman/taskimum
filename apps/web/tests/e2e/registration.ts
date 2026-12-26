@@ -29,7 +29,7 @@ export async function inboxCode(email: string) {
   throw new Error("Expected an isolated verification message");
 }
 
-export async function beginRegistration(page: Page, path = "/sign-in") {
+export async function waitForDeliverySlot() {
   // Give real SMTP reservations time to expire between browser projects.
   const inbox = z
     .object({ messages: z.array(z.object({ Created: z.string() })) })
@@ -40,6 +40,10 @@ export async function beginRegistration(page: Page, path = "/sign-in") {
       .filter((time) => time > Date.now() - 20000);
     if (recent.length >= 4) await delay(Math.max(0, Math.max(...recent) + 20100 - Date.now()));
   }
+}
+
+export async function beginRegistration(page: Page, path = "/sign-in") {
+  await waitForDeliverySlot();
   const email = `${randomUUID()}@example.invalid`;
   await page.goto(path);
   await page.getByRole("button", { exact: true, name: "Create an account" }).click();
@@ -57,7 +61,7 @@ export async function register(page: Page, target?: "/settings/profile" | "/sett
   await page.getByRole("heading", { name: "Set up your account" }).waitFor();
   await fillPrivate(page.getByRole("textbox", { name: "Display name" }), "Synthetic");
   await page.getByRole("button", { exact: true, name: "Continue" }).click();
-  await page.getByRole("button", { exact: true, name: "Generate recovery codes" }).click();
+  await page.getByRole("button", { exact: true, name: "Generate codes" }).click();
   let first = "";
   await checkPrivate(async () => {
     const codes = page.getByRole("textbox", { name: "Recovery codes" });
@@ -85,7 +89,7 @@ export async function register(page: Page, target?: "/settings/profile" | "/sett
       value.split("\n").every((line) => /^[0-9A-F]{4}(?:-[0-9A-F]{4}){7}$/.test(line))
     );
   });
-  await page.getByRole("button", { name: "I've saved my recovery codes" }).click();
+  await page.getByRole("button", { name: "I've saved my codes" }).click();
   await page
     .getByRole("heading", {
       name:

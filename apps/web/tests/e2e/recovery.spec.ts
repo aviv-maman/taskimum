@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { expect } from "@playwright/test";
 import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { inboxCode, register } from "./registration";
 
@@ -18,13 +19,69 @@ authTest(
     await field.waitFor();
     await checkPrivate(async () => (await saved.inputValue()) === "");
     await fillPrivate(saved, first);
-    await fillPrivate(field, await inboxCode(replacement));
+    const code = await inboxCode(replacement);
+    await fillPrivate(
+      field,
+      code.replace(/^./, (digit) => (digit === "0" ? "1" : "0")),
+    );
+    await page.getByRole("button", { exact: true, name: "Confirm" }).click();
+    await page.getByText(/We couldn't verify your recovery details/).waitFor();
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await expect(field).toHaveAccessibleDescription("");
+    await fillPrivate(saved, first);
+    await fillPrivate(field, code);
     await page.getByRole("button", { exact: true, name: "Confirm" }).click();
     await checkPrivate(async () => {
       const codes = await page.getByRole("textbox", { name: "Recovery codes" }).inputValue();
       return !codes.includes(first) && codes.split("\n").length === 10;
     });
-    await page.getByRole("button", { name: "I've saved my recovery codes" }).click();
+    await page.setViewportSize({ height: 640, width: 320 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+      let copied = false;
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            if (!copied && text === document.querySelector("textarea")?.value) {
+              copied = true;
+              return;
+            }
+            throw new Error("Denied");
+          },
+        },
+      });
+    });
+    await page.getByRole("button", { name: "Copy codes" }).click();
+    await page.getByText("Codes copied").waitFor();
+    await page.getByRole("button", { name: "Copy codes" }).click();
+    await page.getByText(/Select and copy them manually/).waitFor();
+    await checkPrivate(async () => {
+      const codes = page.getByRole("textbox", { name: "Recovery codes" });
+      await codes.focus();
+      await page.waitForFunction(() => {
+        const field = document.activeElement;
+        return (
+          field instanceof HTMLTextAreaElement &&
+          field.selectionStart === 0 &&
+          field.selectionEnd === field.value.length
+        );
+      });
+      const pending = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download codes" }).click();
+      const download = await pending;
+      try {
+        const stream = await download.createReadStream();
+        let text = "";
+        for await (const chunk of stream) text += chunk;
+        return (
+          text === (await codes.inputValue()) &&
+          (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        );
+      } finally {
+        await download.delete();
+      }
+    });
+    await page.getByRole("button", { name: "I've saved my codes" }).click();
     await page.getByRole("heading", { exact: true, name: "Sign in" }).waitFor();
     await checkPrivate(
       async () => (await page.getByRole("button", { name: "Create an account" }).count()) === 0,

@@ -230,9 +230,9 @@ application shell, sidebar and project management remain at M2.
 
 ### Astryx UI cleanup
 
-Require separate authorization before starting checkpoint 1. Preserve the previous cleanup until its
-replacement is verified. Keep Astryx at `0.7.36`. Exclude new dependencies, database changes,
-unrelated refactoring and changes to authentication or backend architecture.
+Preserve the previous cleanup until its replacement is verified. Keep Astryx at `0.7.36`. Exclude
+new dependencies, database changes, unrelated refactoring and changes to authentication or backend
+architecture.
 
 Follow the [Astryx workflow](11-ai-agents.md#astryx-workflow). Verify each checkpoint before
 advancing. The counts estimate remaining Doctor findings. Review each finding individually and

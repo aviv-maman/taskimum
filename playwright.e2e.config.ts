@@ -13,6 +13,7 @@ if (webPort === apiPort) throw new Error("E2E ports must be different");
 const baseURL = `http://test.taskimum.localhost:${webPort}`;
 const apiURL = `http://127.0.0.1:${apiPort}`;
 const sharedInboxTests = [
+  "**/fresh.spec.ts",
   "**/owner.spec.ts",
   "**/email.spec.ts",
   "**/recovery.spec.ts",

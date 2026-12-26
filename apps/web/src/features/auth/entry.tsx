@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { VStack } from "@astryxdesign/core/Stack";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import { requestCode, verifyCode } from "./actions";
@@ -36,6 +36,7 @@ export function Entry({
   function start(mode: "sign-in" | "register") {
     setCode("");
     state.cancelWait();
+    state.setCodeError("");
     setSent(false);
     setIntent(mode);
     state.setMessage("");
@@ -63,7 +64,7 @@ export function Entry({
 
   async function verify() {
     if (!/^[0-9]{6}$/.test(code)) {
-      state.setMessage(t("badCode"));
+      state.setCodeError(t("badCode"));
       return;
     }
     const result = await verifyCode({
@@ -112,13 +113,13 @@ export function Entry({
           void state.run(sent ? verify : send, sent ? uncertain : undefined);
         }}
       >
-        <VStack gap={4}>
+        <FormLayout>
           {sent ? (
-            <Otp change={setCode} value={code} />
+            <Otp change={setCode} state={state} value={code} />
           ) : (
             <Email change={setEmail} label={t("email")} value={email} />
           )}
-          <Notice message={state.message} />
+          <Notice message={state.message} warning={unknown} />
           {unknown ? (
             <Button
               label={t("check")}
@@ -154,7 +155,7 @@ export function Entry({
               />
             </>
           ) : null}
-        </VStack>
+        </FormLayout>
       </form>
       {registering ? (
         <Button isDisabled={state.pending} label={t("existing")} onClick={() => start("sign-in")} />

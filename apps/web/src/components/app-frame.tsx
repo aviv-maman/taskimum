@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Icon } from "@astryxdesign/core/Icon";
+import { NavIcon } from "@astryxdesign/core/NavIcon";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { HStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
+import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { useTranslations } from "next-intl";
-import "./app-frame.css";
 
 const modes = ["system", "light", "dark"] as const;
 export type Appearance = (typeof modes)[number];
@@ -20,34 +21,51 @@ export function AppFrame({ children, mode, onModeChange, warning }: AppFrameProp
   const t = useTranslations("Common");
   const appearance = useTranslations("Appearance");
   const header = (
-    <HStack align="center" className="app-frame-header" gap={4} justify="between" wrap="wrap">
-      <a className="app-frame-brand" href="/">
-        <span aria-hidden="true" className="app-frame-mark" />
-        {t("appName")}
-      </a>
-      <SegmentedControl
-        label={appearance("name")}
-        onChange={(value) => {
-          const chosen = modes.find((choice) => choice === value);
-          if (chosen) onModeChange(chosen);
-        }}
-        size="md"
-        value={mode}
-      >
-        {modes.map((choice) => (
-          <SegmentedControlItem key={choice} label={appearance(choice)} value={choice} />
-        ))}
-      </SegmentedControl>
-      {warning ? (
-        <Text as="p" role="status">
-          {appearance("failed")}
-        </Text>
-      ) : null}
-    </HStack>
+    <TopNav
+      endContent={
+        <SegmentedControl
+          label={appearance("name")}
+          onChange={(value) => {
+            const chosen = modes.find((choice) => choice === value);
+            if (chosen) onModeChange(chosen);
+          }}
+          size="md"
+          value={mode}
+        >
+          {modes.map((choice) => (
+            <SegmentedControlItem key={choice} label={appearance(choice)} value={choice} />
+          ))}
+        </SegmentedControl>
+      }
+      heading={
+        <TopNavHeading
+          heading={t("appName")}
+          headingHref="/"
+          logo={<NavIcon icon={<Icon icon="check" size="sm" />} />}
+        />
+      }
+      label={t("navigation")}
+    />
   );
 
   return (
-    <AppShell topNav={header} variant="surface">
+    <AppShell
+      banner={
+        warning ? (
+          <Banner
+            collapsible={false}
+            isDismissable={false}
+            role="status"
+            status="warning"
+            title={appearance("failed")}
+          />
+        ) : null
+      }
+      height="auto"
+      mobileNav={false}
+      topNav={header}
+      variant="surface"
+    >
       {children}
     </AppShell>
   );

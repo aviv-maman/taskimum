@@ -1,23 +1,72 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Section } from "@astryxdesign/core/Section";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
+import { Heading, Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import type { GetCurrentSessionResponse as Session } from "@/lib/api/generated/types.gen";
 import { cleanupPath } from "@/lib/api/session-paths";
 import { signOut, signOutAll } from "./actions";
-import { broadcast, confirmBrowser, Private, reset, useBrowserSession } from "./browser-session";
+import {
+  broadcast,
+  confirmBrowser,
+  isCurrentSession,
+  observeBrowser,
+  Private,
+  RecoveryReview,
+  type ReviewedCodes,
+  reset,
+  useBoundary,
+  useBrowserSession,
+  usePrivateOverlay,
+  useSession,
+} from "./browser-session";
 import { useCompletion } from "./completion-state";
-import { Notice, Panel } from "./form";
+import { Notice } from "./form";
 
-export function Unavailable() {
+export function Unavailable({
+  retry = () => location.reload(),
+  button,
+}: {
+  retry?: () => void;
+  button?: Ref<HTMLButtonElement>;
+}) {
   const t = useTranslations("Auth");
   return (
-    <Panel title={t("unavailable")}>
-      <Button label={t("retry")} onClick={() => location.reload()} />
-    </Panel>
+    <Banner
+      collapsible={false}
+      isDismissable={false}
+      role="alert"
+      status="error"
+      title={<Heading level={1}>{t("unavailable")}</Heading>}
+    >
+      <Button ref={button ?? null} label={t("retry")} onClick={retry} />
+    </Banner>
+  );
+}
+
+// A cookie replacement remounts the session subtree. Only a verified recovery
+// target may cross that reset, and only within this account and page.
+export function AccountBoundary(props: {
+  children: ReactNode;
+  session: Session;
+  serverTime: number;
+  verifyWorkspace: boolean;
+}) {
+  const [review, update] = useState<ReviewedCodes>();
+  return (
+    <RecoveryReview
+      value={{
+        target: review?.sessionId === props.session.sessionId ? review.target : undefined,
+        update,
+      }}
+    >
+      <Boundary key={props.session.sessionId} {...props} />
+    </RecoveryReview>
   );
 }
 
@@ -32,20 +81,23 @@ export function Boundary({
   serverTime?: number;
   verifyWorkspace?: boolean;
 }) {
-  const { container, hidden, ready } = useBrowserSession(session, serverTime, verifyWorkspace);
+  const { container, hidden, ready, dismissed, overlayVersion, retryButton, retry } =
+    useBrowserSession(session, serverTime, verifyWorkspace);
   return (
-    <Private value={session}>
-      {hidden ? <Unavailable /> : null}
-      <div ref={container} className="auth-boundary" hidden={hidden}>
+    <Private value={{ dismissed, overlayVersion, retry, session }}>
+      {hidden ? <Unavailable button={retryButton} retry={retry} /> : null}
+      <Section ref={container} height="100%" hidden={hidden} padding={0} variant="transparent">
         {ready ? children : null}
-      </div>
+      </Section>
     </Private>
   );
 }
 
 export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: boolean }) {
   const t = useTranslations("Auth");
-  const [confirm, setConfirm] = useState(false);
+  const { sessionId } = useSession();
+  const { retry } = useBoundary();
+  const [confirm, setConfirm] = usePrivateOverlay(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const show = useCompletion();
@@ -53,18 +105,17 @@ export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: bo
 
   async function leave() {
     if (pending) return;
-    if (!confirm && (all || dirty)) {
-      setConfirm(true);
-      return;
-    }
+    setConfirm(false);
     setPending(true);
-    reset();
+    reset(sessionId);
     try {
       const result = await (all ? signOutAll : signOut)({ confirmed: true });
+      if (!isCurrentSession(sessionId)) return;
       if (!result.ok && (result.status === 403 || result.status === 400)) {
         setMessage(t("outFailed"));
         return;
       }
+      reset();
       broadcast("sign-out");
       if (!(await confirmBrowser())) {
         location.reload();
@@ -80,6 +131,7 @@ export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: bo
               : "outUnknown",
         });
     } catch {
+      if (!isCurrentSession(sessionId)) return;
       // Proxy can reject an ambiguous cookie before the action reaches the server.
       const cleanup = await fetch(cleanupPath, {
         body: JSON.stringify({ confirmed: true }),
@@ -88,7 +140,15 @@ export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: bo
         redirect: "error",
         signal: AbortSignal.timeout(10000),
       }).catch(() => undefined);
-      if (!(await confirmBrowser())) setMessage(t("outFailed"));
+      const observed = await observeBrowser();
+      if (!isCurrentSession(sessionId)) return;
+      if (observed === undefined || observed?.sessionId === sessionId) {
+        if (observed === undefined) retry();
+        setMessage(t("outFailed"));
+        return;
+      }
+      reset();
+      if (observed) location.replace("/");
       else if (cleanup?.ok) {
         broadcast("sign-out");
         show({ kind: all ? "allUnknown" : "outUnknown" });
@@ -99,19 +159,28 @@ export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: bo
   }
   return (
     <VStack gap={2}>
-      {confirm ? (
-        <Text as="p">
-          {t("confirmSignOut")} {dirty ? t("unsaved") : ""} {t("tabs")}
-        </Text>
-      ) : null}
-      {!confirm ? <Text as="p">{t("tabs")}</Text> : null}
+      <Text as="p">{t("tabs")}</Text>
       <HStack gap={2} wrap="wrap">
-        <Button isLoading={pending} label={label} onClick={leave} />
-        {confirm ? (
-          <Button isDisabled={pending} label={t("cancel")} onClick={() => setConfirm(false)} />
-        ) : null}
+        <Button
+          isLoading={pending}
+          label={label}
+          onClick={() => {
+            if (all || dirty) setConfirm(true);
+            else void leave();
+          }}
+        />
       </HStack>
-      {message ? <Notice message={message} /> : null}
+      <AlertDialog
+        actionLabel={label}
+        actionVariant="destructive"
+        cancelLabel={t("cancel")}
+        description={[dirty ? t("unsaved") : "", t("tabs")].filter(Boolean).join(" ")}
+        isOpen={confirm}
+        onAction={() => void leave()}
+        onOpenChange={setConfirm}
+        title={t("confirmSignOut")}
+      />
+      {message ? <Notice message={message} warning /> : null}
     </VStack>
   );
 }
