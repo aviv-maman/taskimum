@@ -57,12 +57,6 @@ export function registrationStore(tx: Transaction, budget: Budget) {
         .returning({ authVersion: users.authVersion, userId: users.id });
       return user;
     },
-    async insertWorkspace(userId: string, slug: string, timeZone: string) {
-      await before();
-      await tx
-        .insert(workspaces)
-        .values({ name: "Personal workspace", ownerUserId: userId, slug, timeZone });
-    },
     async saveOwner(userId: string, mode: "open" | "disabled") {
       await before();
       // The application role may insert only these two columns.

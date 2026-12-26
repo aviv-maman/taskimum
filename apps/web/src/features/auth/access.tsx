@@ -10,7 +10,12 @@ export async function Protected({
   path,
 }: {
   children: ReactNode;
-  path: "/" | "/onboarding" | "/settings/profile" | "/settings/security";
+  path:
+    | "/"
+    | "/onboarding"
+    | "/settings/profile"
+    | "/settings/security"
+    | `/workspaces/${string}/settings`;
 }) {
   const session = await currentSession();
   if (!session.ok) {
@@ -21,7 +26,12 @@ export async function Protected({
     redirect(withDestination("/onboarding", path));
   if (path === "/onboarding" && session.data.user.onboardingComplete) redirect("/");
   return (
-    <Boundary key={session.data.user.id} serverTime={Date.now()} session={session.data}>
+    <Boundary
+      key={session.data.sessionId}
+      serverTime={Date.now()}
+      session={session.data}
+      verifyWorkspace={path === "/" || path.startsWith("/workspaces/")}
+    >
       {children}
     </Boundary>
   );

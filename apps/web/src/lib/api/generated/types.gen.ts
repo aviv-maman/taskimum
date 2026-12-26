@@ -16,6 +16,12 @@ export type ProblemInput = {
   type: 'about:blank';
 };
 
+export type WorkspaceInput = {
+  name: string;
+  slug: string;
+  timeZone: string;
+};
+
 export type Problem = {
   code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR';
   errors?: Array<{
@@ -26,6 +32,12 @@ export type Problem = {
   status: number;
   title: string;
   type: 'about:blank';
+};
+
+export type Workspace = {
+  name: string;
+  slug: string;
+  timeZone: string;
 };
 
 export type GetLivenessData = {
@@ -1946,3 +1958,171 @@ export type CreateSessionResponses = {
 };
 
 export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];
+
+export type GetPersonalWorkspaceData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/workspaces/personal';
+};
+
+export type GetPersonalWorkspaceErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetPersonalWorkspaceError = GetPersonalWorkspaceErrors[keyof GetPersonalWorkspaceErrors];
+
+export type GetPersonalWorkspaceResponses = {
+  /**
+   * Default Response
+   */
+  200: Workspace;
+};
+
+export type GetPersonalWorkspaceResponse = GetPersonalWorkspaceResponses[keyof GetPersonalWorkspaceResponses];
+
+export type GetWorkspaceData = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/workspaces/{slug}';
+};
+
+export type GetWorkspaceErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetWorkspaceError = GetWorkspaceErrors[keyof GetWorkspaceErrors];
+
+export type GetWorkspaceResponses = {
+  /**
+   * Default Response
+   */
+  200: Workspace;
+};
+
+export type GetWorkspaceResponse = GetWorkspaceResponses[keyof GetWorkspaceResponses];
+
+export type UpdateWorkspaceData = {
+  body: {
+    name?: {
+      original: string;
+      value: string;
+    };
+    timeZone?: {
+      original: string;
+      value: string;
+    };
+  };
+  path: {
+    slug: string;
+  };
+  query?: never;
+  url: '/api/v1/workspaces/{slug}';
+};
+
+export type UpdateWorkspaceErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Conflict
+   */
+  409: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type UpdateWorkspaceError = UpdateWorkspaceErrors[keyof UpdateWorkspaceErrors];
+
+export type UpdateWorkspaceResponses = {
+  /**
+   * Default Response
+   */
+  200: Workspace;
+};
+
+export type UpdateWorkspaceResponse = UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses];

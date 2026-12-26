@@ -53,7 +53,7 @@ export function createSessionService(db: SessionDatabase) {
     digest: Buffer,
     expectedSessionId: string | undefined,
     budget: Budget,
-  ): Promise<SessionContext> {
+  ): Promise<SessionContext & { onboardingComplete: boolean }> {
     try {
       const row = await lookupSession(db, digest, budget);
       if (!row) throw new SessionRejected();
@@ -62,6 +62,7 @@ export function createSessionService(db: SessionDatabase) {
       return {
         authVersion: row.authVersion,
         email: row.email,
+        onboardingComplete: row.onboardingComplete,
         sessionId: row.sessionId,
         userId: row.id,
       };

@@ -58,7 +58,7 @@ function isolated(
     env: production ? { APP_URL: env.APP_URL, NODE_ENV: "production" } : env,
     events,
     fromNext: () => trusted,
-    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET),
+    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET, assert.fail),
     service: operations,
     sessions: sessionService,
   });
@@ -410,7 +410,7 @@ test("eligible and suppressed bursts share availability and public responses", a
     env: { APP_URL: env.APP_URL, NODE_ENV: "production" },
     events: authEvents(database.db, () => {}),
     fromNext: () => true,
-    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET),
+    registration: createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET, assert.fail),
     service,
     sessions: createSessionService(database.db),
   });

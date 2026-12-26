@@ -19,6 +19,7 @@ import { createRegistrationService } from "../../src/modules/auth/registration.s
 import { createSessionService } from "../../src/modules/auth/session.service.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
 import { lostCommit } from "./lost-commit.ts";
+import { forceSlugCollision } from "./slug-collision.ts";
 
 const env = readEnv(testSettings());
 const database = createDatabase(env);
@@ -81,8 +82,63 @@ test("intent mismatches spend a valid code without charging a wrong guess", asyn
   assert.equal((await pool`select id from users where email=${unknown}`).length, 0);
 });
 
+test("a slug collision rolls back registration without replaying the consumed code", async () => {
+  const address = email();
+  const message = await first.issue(address, "register", "192.0.2.124", budget());
+  assert(message);
+  const proof = await first.consume(address, "register", message.code, budget());
+  assert(proof?.kind === "registration");
+  const warnings: string[] = [];
+  const service = createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET, (value) =>
+    warnings.push(value),
+  );
+  await forceSlugCollision(database.db, () =>
+    assert.rejects(service.register(proof, "UTC", budget()), AuthUnavailable),
+  );
+  assert.deepEqual(warnings, ["Workspace slug collision"]);
+  assert.equal((await pool`select 1 from users where email=${address}`).length, 0);
+  assert(!(await first.consume(address, "register", message.code, budget())));
+});
+
+test("a lost registration acknowledgement observes both original IDs once and withholds access", async () => {
+  const address = email();
+  const message = await first.issue(address, "register", "192.0.2.125", budget());
+  assert(message);
+  const proof = await first.consume(address, "register", message.code, budget());
+  assert(proof?.kind === "registration");
+  const fault = await lostCommit(env);
+  const check = budget();
+  const reconcile = check.reconcile;
+  const observations: (boolean | undefined)[] = [];
+  check.reconcile = async (...args) => {
+    const result = await reconcile(...args);
+    observations.push(result);
+    return result;
+  };
+  try {
+    const service = createRegistrationService(fault.db, env.OTP_RATE_LIMIT_SECRET, assert.fail);
+    await assert.rejects(service.register(proof, "UTC", check), { uncertain: true });
+  } finally {
+    await fault.close();
+  }
+  assert.deepEqual(observations, [true]);
+  const accounts = await pool`select s.id from users u join workspaces w on w.owner_user_id=u.id
+    left join sessions s on s.user_id=u.id where u.email=${address}`;
+  assert(accounts.length === 1 && accounts[0]?.id === null);
+  await cooldown(address);
+  const fresh = await first.issue(address, "sign-in", "192.0.2.125", budget());
+  assert(fresh);
+  const identity = await first.consume(address, "sign-in", fresh.code, budget());
+  assert(identity?.kind === "sign-in");
+  assert(await createSessionService(database.db).signIn(identity, {}, budget()));
+});
+
 test("registration serializes claims and hands the inserted version to sign-in", async () => {
-  const registration = createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET);
+  const registration = createRegistrationService(
+    database.db,
+    env.OTP_RATE_LIMIT_SECRET,
+    assert.fail,
+  );
   const signIn = createSessionService(database.db);
   for (const [zone, expected] of [
     ["Asia/Jerusalem", "Asia/Jerusalem"],
@@ -123,7 +179,11 @@ test("registration serializes claims and hands the inserted version to sign-in",
 });
 
 test("locked registration rejects a disabled mode or a superseding resend", async () => {
-  const registration = createRegistrationService(database.db, env.OTP_RATE_LIMIT_SECRET);
+  const registration = createRegistrationService(
+    database.db,
+    env.OTP_RATE_LIMIT_SECRET,
+    assert.fail,
+  );
   const address = email();
   const ip = "192.0.2.187";
   const message = await first.issue(address, "register", ip, budget());

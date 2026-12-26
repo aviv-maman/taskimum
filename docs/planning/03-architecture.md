@@ -72,6 +72,7 @@ apps/web/
 │   ├── components/
 │   ├── features/
 │   ├── i18n/
+│   ├── instrumentation-client.ts
 │   ├── instrumentation.ts
 │   ├── lib/
 │   │   ├── api/

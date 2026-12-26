@@ -1,5 +1,7 @@
 export function destination(value: unknown) {
   if (value === "/settings/profile" || value === "/settings/security") return value;
+  if (typeof value === "string" && /^\/workspaces\/ws-[0-9a-f]{24}\/settings$/.test(value))
+    return value as `/workspaces/${string}/settings`;
   return "/" as const;
 }
 

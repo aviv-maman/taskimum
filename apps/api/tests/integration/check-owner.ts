@@ -6,6 +6,7 @@ import { createOtpService } from "../../src/modules/auth/auth.service.ts";
 import { initializeOwner } from "../../src/modules/auth/index.ts";
 import { createSessionService } from "../../src/modules/auth/session.service.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
+import { forceSlugCollision } from "./slug-collision.ts";
 
 const env = readEnv(testSettings());
 const db = createDatabase(env);
@@ -35,6 +36,17 @@ try {
     INITIAL_OWNER_EMAIL: "  OWNER@EXAMPLE.TEST ",
     INITIAL_REGISTRATION_MODE: "disabled" as const,
   };
+  const messages: string[] = [];
+  await forceSlugCollision(db.db, () =>
+    assert.rejects(
+      initializeOwner(db.db, setup, (message) => messages.push(message)),
+      EnvironmentError,
+    ),
+  );
+  assert.deepEqual(messages, ["Workspace slug collision"]);
+  for (const table of ["users", "workspaces", "application_settings"]) {
+    assert.equal((await pool`select 1 from ${pool(table)}`).length, 0);
+  }
   await Promise.all([initializeOwner(db.db, setup, warn), initializeOwner(other.db, setup, warn)]);
   await initializeOwner(db.db, { ...env, INITIAL_OWNER_EMAIL: undefined }, warn);
   assert.equal(warnings, 0);

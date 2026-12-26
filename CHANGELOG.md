@@ -4,7 +4,9 @@
 
 ### Added
 
-- View the All projects empty state and switch between system, light and dark appearance.
+- Open your personal workspace settings from All projects. Rename your workspace, change its time
+  zone and review conflicting edits before saving.
+- Choose System, Light or Dark. Your browser remembers the choice across visits and sign-out.
 - Return to projects from a missing page or retry a page that failed to load.
 - Sign in with an emailed code or create an account when registration is open. Choose a display name
   and save recovery codes during setup.

@@ -1,6 +1,7 @@
 {
   "Appearance": {
     "dark": "Dark",
+    "failed": "Your appearance has changed, but we couldn't save your preference.",
     "light": "Light",
     "name": "Appearance",
     "system": "System"
@@ -128,5 +129,27 @@
     "empty": "No projects yet",
     "emptyDetail": "Projects you create or join will appear here.",
     "title": "All projects"
+  },
+  "Workspace": {
+    "bytes": "Use at most 2,048 UTF-8 bytes.",
+    "conflict": "Someone else changed this field. The saved value is {value}.",
+    "control": "Remove line breaks and control characters.",
+    "empty": "No matching time zones",
+    "hint": "This time zone determines when a task becomes overdue at midnight.",
+    "keep": "Keep my change",
+    "leave": "Leave without saving your changes?",
+    "length": "Use at most 100 characters.",
+    "name": "Workspace name",
+    "required": "Enter a workspace name.",
+    "review": "Review the conflicting fields, then save any remaining changes.",
+    "save": "Save changes",
+    "saved": "Changes saved.",
+    "saving": "Saving changes...",
+    "search": "Search time zones",
+    "timeZone": "Time zone",
+    "title": "Workspace settings",
+    "unavailable": "Your workspace is unavailable. You can still manage your account or sign out.",
+    "use": "Use saved value",
+    "zoneError": "Choose a valid time zone."
   }
 }

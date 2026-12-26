@@ -6,6 +6,7 @@ import { getWebEnv } from "../config/env";
 import { authenticationHeaders } from "./auth-headers";
 import type * as Api from "./generated/types.gen";
 import { sessionCredential, sessionScope } from "./session-cookie";
+import { workspaceErrors } from "./workspace-errors";
 
 const schedule = z.strictObject({ renewAfter: z.iso.datetime().nullable() });
 export const sessionSchema = schedule.extend({
@@ -53,10 +54,12 @@ const safeError = z.object({
     "NOT_FOUND",
     "BAD_REQUEST",
   ]),
+  errors: z.unknown().optional(),
   status: z.number(),
 });
 type Failure = {
   ok: false;
+  errors?: ReturnType<typeof workspaceErrors>;
   status: number;
   code: z.infer<typeof safeError>["code"] | "UNAVAILABLE";
   wait: number;
@@ -180,7 +183,11 @@ export async function callApi<T>(
         (response.status === 401 && error.data.code !== "UNAUTHORIZED")
       )
         return { ...failure(), wait: Number.isFinite(wait) ? Math.max(0, wait) : 0 };
-      return { ...error.data, ok: false, wait: 0 };
+      const { errors, ...safe } = error.data;
+      const details = path.startsWith("/api/v1/workspaces/")
+        ? workspaceErrors(safe.status, safe.code, errors)
+        : [];
+      return { ...safe, ...(details.length ? { errors: details } : {}), ok: false, wait: 0 };
     }
     const result = schema.safeParse(data);
     if (!result.success) return failure();

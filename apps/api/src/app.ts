@@ -13,6 +13,7 @@ import type { ApiEnv } from "./config/env.ts";
 import type { createDatabase } from "./db/client.ts";
 import { handlerTimeout, requestBudget } from "./db/request.ts";
 import { registerAuthentication } from "./modules/auth/index.ts";
+import { workspaceRoutes } from "./modules/workspaces/index.ts";
 import { errorStatus, problem, sendProblem } from "./plugins/errors.ts";
 import { ApiLogController, logCompletion, loggerOptions } from "./plugins/logging.ts";
 
@@ -159,7 +160,8 @@ export function buildApi(
 ) {
   const app = buildApp(env, database.check, registerSpec);
   // No production sender is trusted until the deployment enforces isolation between hops.
-  registerAuthentication(app, database.db, env, () => false);
+  const auth = registerAuthentication(app, database.db, env, () => false);
+  app.register(workspaceRoutes, { auth, db: database.db });
   app.addHook("onClose", database.close);
   return app;
 }

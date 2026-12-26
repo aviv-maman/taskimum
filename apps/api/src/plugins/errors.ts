@@ -28,7 +28,12 @@ export const problem = z
   })
   .meta({ id: "Problem" });
 
-export function sendProblem(reply: FastifyReply, status: number, error?: unknown) {
+export function sendProblem(
+  reply: FastifyReply,
+  status: number,
+  error?: unknown,
+  conflicts?: ("name" | "timeZone")[],
+) {
   const errors = hasZodFastifySchemaValidationErrors(error)
     ? error.validation.map((issue) => ({
         code: issue.keyword,
@@ -42,7 +47,7 @@ export function sendProblem(reply: FastifyReply, status: number, error?: unknown
     .type("application/problem+json")
     .send({
       code: errors ? "VALIDATION_ERROR" : codes.get(status),
-      errors,
+      errors: errors ?? conflicts?.map((field) => ({ code: "FIELD_CONFLICT", field })),
       requestId: reply.request.id,
       status,
       title: STATUS_CODES[status],

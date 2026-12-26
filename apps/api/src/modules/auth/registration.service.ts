@@ -1,27 +1,17 @@
-import { randomBytes } from "node:crypto";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { type ApiEnv, EnvironmentError } from "../../config/env.ts";
 import { requestBudget, statementFailure } from "../../db/request.ts";
+import { createPersonalWorkspace, isSlugCollision } from "../workspaces/index.ts";
 import type { Budget } from "./auth.repository.ts";
 import { emailAddress } from "./auth.schemas.ts";
 import { AuthUnavailable } from "./auth.service.ts";
 import { accountKey } from "./otp.ts";
 import { registrationAvailable, registrationStore } from "./registration.repository.ts";
+import type { SessionDatabase } from "./session.repository.ts";
 
-function slug() {
-  return `ws-${randomBytes(12).toString("hex")}`;
-}
+type Warn = (message: "Workspace slug collision" | "Initial owner setting ignored") => void;
 
-function workspaceZone(value: string | undefined) {
-  if (!value || /^[+-]/.test(value)) return "UTC";
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone;
-  } catch {
-    return "UTC";
-  }
-}
-
-export async function initializeOwner(db: PostgresJsDatabase, env: ApiEnv, warn: () => void) {
+export async function initializeOwner(db: PostgresJsDatabase, env: ApiEnv, warn: Warn) {
   const budget = requestBudget(new AbortController().signal, 0);
   try {
     const changed = await db.transaction(
@@ -39,15 +29,16 @@ export async function initializeOwner(db: PostgresJsDatabase, env: ApiEnv, warn:
         await store.clearMarker(key);
         const owner = await store.insertUser(supplied.data, false);
         if (!owner) throw new EnvironmentError("INITIAL_OWNER_EMAIL is unavailable");
-        await store.insertWorkspace(owner.userId, slug(), "UTC");
+        await createPersonalWorkspace(tx, owner.userId, undefined, budget);
         await store.saveOwner(owner.userId, env.INITIAL_REGISTRATION_MODE);
         budget.check();
         return false;
       },
       { isolationLevel: "read committed" },
     );
-    if (changed) warn();
+    if (changed) warn("Initial owner setting ignored");
   } catch (error) {
+    if (isSlugCollision(error)) warn("Workspace slug collision");
     if (error instanceof EnvironmentError) throw error;
     throw new EnvironmentError("Initial owner setup failed");
   }
@@ -55,7 +46,7 @@ export async function initializeOwner(db: PostgresJsDatabase, env: ApiEnv, warn:
 
 type Proof = { kind: "registration"; email: string; verificationId: string };
 
-export function createRegistrationService(db: PostgresJsDatabase, secret: Buffer) {
+export function createRegistrationService(db: SessionDatabase, secret: Buffer, warn: Warn) {
   async function available(budget: Budget) {
     try {
       budget.check();
@@ -69,8 +60,7 @@ export function createRegistrationService(db: PostgresJsDatabase, secret: Buffer
 
   async function register(proof: Proof, timeZone: string | undefined, budget: Budget) {
     const key = accountKey(secret, "email", proof.email);
-    const zone = workspaceZone(timeZone);
-    let committing = false;
+    let pending: { userId: string; workspaceId: string; pid: number } | undefined;
     try {
       budget.check();
       return await db.transaction(
@@ -79,16 +69,30 @@ export function createRegistrationService(db: PostgresJsDatabase, secret: Buffer
           if (!(await store.eligible(key, proof.verificationId))) return;
           const user = await store.insertUser(proof.email, true);
           if (!user) return;
-          await store.insertWorkspace(user.userId, slug(), zone);
+          const workspace = await createPersonalWorkspace(tx, user.userId, timeZone, budget);
           await store.clearMarker(key);
           budget.check();
-          committing = true;
+          pending = { userId: user.userId, ...workspace };
           return { ...user, email: proof.email, kind: "registered" as const };
         },
         { isolationLevel: "read committed" },
       );
     } catch (error) {
-      throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
+      if (isSlugCollision(error)) {
+        warn("Workspace slug collision");
+        throw new AuthUnavailable(false);
+      }
+      if (!pending || statementFailure(error) === "aborted") throw new AuthUnavailable(false);
+      const pool = db.$client;
+      // Observing both rows cannot authorize sign-in after losing the COMMIT reply.
+      await budget.reconcile(
+        pool,
+        pending.pid,
+        pool`select 1 from users u
+        join workspaces w on w.owner_user_id=u.id
+        where u.id=${pending.userId} and w.id=${pending.workspaceId}`,
+      );
+      throw new AuthUnavailable(true);
     }
   }
   return { available, register };
