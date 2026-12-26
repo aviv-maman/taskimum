@@ -2,9 +2,11 @@
 
 ## Target versions
 
-Follow the [version selection policy](decisions.md#dependency-selection) at M0.1 and when each
-dependency is introduced. Version numbers in upstream references are evidence for specific behavior
-only.
+Follow the [dependency selection policy](decisions.md#dependency-selection) when adding or upgrading
+packages. The [root](../../package.json), [web](../../apps/web/package.json) and
+[API](../../apps/api/package.json) manifests define allowed version ranges. The
+[lockfile](../../pnpm-lock.yaml) records the exact versions. Document compatibility requirements
+here.
 
 | Technology                                                          | Selection and usage                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,9 +15,9 @@ only.
 | TypeScript                                                          | One version across the monorepo. Preserve the [compiler settings](04-configuration.md#typescript) during [compatibility checks](12-implementation-plan.md#declaration-checks).                                                                                        |
 | Next.js                                                             | Use with [App Router and Turbopack](https://nextjs.org/docs/app/getting-started/installation)                                                                                                                                                                         |
 | React / React DOM                                                   | Match versions for both packages                                                                                                                                                                                                                                      |
-| `@astryxdesign/core`, `@astryxdesign/theme-neutral`                 | `^0.7.35` in the web app. Resolve both and the CLI together.                                                                                                                                                                                                          |
-| `@astryxdesign/cli`                                                 | Web development dependency, `^0.7.35`                                                                                                                                                                                                                                 |
-| `@stylexjs/stylex`                                                  | `^0.19.2` in `apps/web/package.json`, within [Astryx core’s peer range](https://registry.npmjs.org/@astryxdesign/core/0.7.35) of `^0.19.0`.                                                                                                                           |
+| `@astryxdesign/core`, `@astryxdesign/theme-neutral`                 | Web dependencies. Upgrade Core, Neutral and the CLI together to the same release.                                                                                                                                                                                     |
+| `@astryxdesign/cli`                                                 | Web development dependency for setup, migrations and Doctor checks.                                                                                                                                                                                                   |
+| `@stylexjs/stylex`                                                  | Use a version compatible with Astryx Core’s peer dependency range in the web app.                                                                                                                                                                                     |
 | next-intl                                                           | Use with the [internationalization settings](04-configuration.md#internationalization) and [RTL layout guidance](07-ui-ux.md#styles).                                                                                                                                 |
 | Fastify                                                             | API server and Taskimum’s [passwordless authentication](08-security.md#account-lifecycle)                                                                                                                                                                             |
 | Zod                                                                 | Validation                                                                                                                                                                                                                                                            |
@@ -27,11 +29,11 @@ only.
 | [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-generate)   | `drizzle-kit` in API devDependencies                                                                                                                                                                                                                                  |
 | [Postgres.js](https://github.com/porsager/postgres)                 | Provisional `postgres` dependency with built-in TypeScript declarations and [pooling](04-configuration.md#postgresql-pool)                                                                                                                                            |
 | Hey API                                                             | [Types-only generator using the `next` release channel](#tooling-constraints)                                                                                                                                                                                         |
-| `@playwright/test`                                                  | `^1.66.1` in root, web and API development dependencies. Resolve the [sole MVP test runner](09-testing.md#test-runner-and-methodology) to one version.                                                                                                                |
+| `@playwright/test`                                                  | Use one version of the [sole MVP test runner](09-testing.md#test-runner-and-methodology) across root, web and API development dependencies.                                                                                                                           |
 | `@biomejs/biome`                                                    | Use the [root development dependency and local schema](04-configuration.md#biome-schema). Follow the [Biome conventions](05-coding-conventions.md#biome) and use [markdownlint](10-development-workflow.md#markdown-linting) for Markdown diagnostics.                |
 
-Use native Node TypeScript execution for Fastify, native fetch and generated types. Align Astryx
-packages. Let pnpm resolve the openapi-types peer. Use
+Use native Node TypeScript execution for Fastify, native fetch and generated types. Let pnpm resolve
+the openapi-types peer. Use
 [Astryx prebuilt CSS](https://github.com/meta/astryx/blob/main/packages/core/README.md) and plain
 CSS for application styles. Use Fastify for the independent backend. Validate route data with Zod
 through [@fastify/type-provider-zod](https://www.npmjs.com/package/%40fastify/type-provider-zod).
@@ -76,10 +78,10 @@ At first use, recheck the newest eligible stable releases under the
 [dependency policy](decisions.md#dependency-selection). Limit authentication additions to these
 runtime dependencies.
 
-| Candidate                                                                   | Scope                                                                                                                                                                              |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`cookie`](https://github.com/jshttp/cookie) `^2.0.2`                       | Declare directly in the API at first import for [session cookies](08-security.md#session-cookies).                                                                                 |
-| [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) `^11.2.0` | API dependency for [SMTP](04-configuration.md#email-configuration). Repeat [delivery checks](deferred-decisions.md#open-planning-questions) on upgrades. Use bundled declarations. |
+| Candidate                                                         | Scope                                                                                                                                                    |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`cookie`](https://github.com/jshttp/cookie)                      | Declare directly in the API at first import for [session cookies](08-security.md#session-cookies).                                                       |
+| [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) | API dependency for [SMTP](04-configuration.md#email-configuration). Repeat [delivery checks](deferred-decisions.md#open-planning-questions) on upgrades. |
 
 Before installing `cookie`, repeat the stable release, license, compatibility and advisory checks.
 Keep [strict 480-minute release age enforcement](04-configuration.md#workspace-toolchain) even for a
@@ -87,8 +89,8 @@ transitive lockfile entry. After dependency changes run a frozen installation, p
 and TypeScript verification. M1.3 adds no authentication framework, cryptographic package,
 persistent cache or workflow dependency.
 
-Keep [Nodemailer's own types](https://nodemailer.com/) without `@types/nodemailer`. Version `11.2.0`
-is MIT-0 licensed, requires Node.js 20 or later and has no runtime or peer dependencies.
+Use [Nodemailer's bundled types](https://nodemailer.com/) without `@types/nodemailer`. On upgrades,
+recheck its license, Node.js requirements and runtime and peer dependencies.
 
 Use Node.js `crypto`, existing Zod, Drizzle and Postgres.js, PostgreSQL
 [authentication limits](08-security.md#otp-rate-limits), the existing general API limiter and
@@ -123,11 +125,11 @@ general product notifications and large background imports and exports.
 - Select compatible stable versions of Drizzle ORM, Drizzle Kit and Postgres.js together under the
   [dependency policy](decisions.md#dependency-selection).
 - Generate OpenAPI 3.1 offline using
-  [`@fastify/swagger`](https://github.com/fastify/fastify-swagger) `^9.10.0` in API development
-  dependencies. Register it before routes only in the generator.
-- Use `@hey-api/openapi-ts` `^0.0.0-next-20260930190945` in web development dependencies for
-  [TypeScript compatibility](https://github.com/hey-api/hey-api/issues/4235). Recheck the `next`
-  channel exception against stable releases on upgrades. Verify the lockfile and
+  [`@fastify/swagger`](https://github.com/fastify/fastify-swagger) in API development dependencies.
+  Register it before routes only in the generator.
+- Use the `next` release channel of `@hey-api/openapi-ts` in web development dependencies for
+  [TypeScript compatibility](https://github.com/hey-api/hey-api/issues/4235). Reassess this
+  exception against stable releases on upgrades. Verify the lockfile and
   [contract checks](09-testing.md#foundation-acceptance-checks).
 - Use only the
   [`@hey-api/typescript` plugin](https://heyapi.dev/docs/openapi/typescript/plugins/typescript) to
