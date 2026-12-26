@@ -8,20 +8,24 @@ check() {
 }
 
 validator=
-case ${SCOPE:-full} in
+scope=${SCOPE:-full}
+case $scope in
   renovate) exec bash scripts/check-workflows.sh renovate ;;
-  docs|docs-env)
-    if [[ $SCOPE == docs ]]; then
-      check pnpm --filter taskimum install --frozen-lockfile
-    else
+  editor|docs|docs-env|docs-editor|docs-env-editor)
+    if [[ $scope == docs-env* ]]; then
       check pnpm install --frozen-lockfile
       check pnpm env:check
+    else
+      check pnpm --filter taskimum install --frozen-lockfile
     fi
-    check pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" ".github/*.md"
-    check pnpm exec cspell --no-progress "**/*.md"
+    if [[ $scope == *editor && -d .vscode ]]; then check pnpm exec biome check .vscode; fi
+    if [[ $scope == docs* ]]; then
+      check pnpm exec markdownlint-cli2 "*.md" "docs/**/*.md" ".github/*.md"
+      check pnpm exec cspell --no-progress "**/*.md"
+    fi
     exit 0
     ;;
-  app|api-tests|web|hooks) ;;
+  app|api-tests|web|quality|hooks) ;;
   *)
     # Overlap the large validator download with independent checks. Keep its logs separate.
     log=$(mktemp)
@@ -33,19 +37,18 @@ esac
 
 check pnpm install --frozen-lockfile
 check pnpm quality
-if [[ ${SCOPE:-full} != hooks ]]; then
-  check pnpm peers check
-  check pnpm audit
-  check pnpm check:types
-  check git ls-files --error-unmatch apps/web/src/astryx-themes.ts
-  check pnpm --filter @taskimum/web exec astryx theme add neutral
-  check git diff --exit-code -- apps/web/src/astryx-themes.ts
-fi
-check pnpm typecheck:ci
-if [[ ${SCOPE:-full} == hooks ]]; then
+if [[ $scope == hooks || $scope == quality ]]; then
+  if [[ $scope == hooks ]]; then check pnpm typecheck:ci; fi
   check pnpm check:hooks --committed
   exit 0
 fi
+check pnpm peers check
+check pnpm audit
+check pnpm check:types
+check git ls-files --error-unmatch apps/web/src/astryx-themes.ts
+check pnpm --filter @taskimum/web exec astryx theme add neutral
+check git diff --exit-code -- apps/web/src/astryx-themes.ts
+check pnpm typecheck:ci
 check pnpm test:unit
 if [[ -n $validator ]]; then
   check bash scripts/check-ci-scope.sh

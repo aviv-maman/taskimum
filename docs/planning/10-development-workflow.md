@@ -548,13 +548,23 @@ integration tests. Never depend on external SMTP. Clean up fixtures after succes
 [credential-safe diagnostics](09-testing.md#playwright-diagnostics-and-reports).
 
 On PRs compare the checked-out merge with its verified base parent. Include both sides of renames
-and deletions. Run all checks for unknown, mixed or uncertain changes. Keep the
+and deletions. Combine the repository checks below when those files change together. Run all checks
+for other mixed changes, unknown paths or an uncertain comparison. Keep the
 [required workflow active](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
 and skip irrelevant steps before downloads.
 
-- For documentation-only changes, including the root `CHANGELOG.md`, check spelling and Markdown.
-  Include environment validation for `docs/planning/04-configuration.md`.
-- For hooks or Renovate configuration alone check the affected tooling without application tests.
+For these repository changes, use only `verify` after checkout and scope selection.
+
+- Check Markdown and spelling for documentation, including the root `CHANGELOG.md`. Include
+  environment validation for `docs/planning/04-configuration.md`.
+- Check `.vscode/settings.json` and `.vscode/extensions.json` with Biome when either changes.
+- For `cspell.config.jsonc`, `.markdownlint-cli2.jsonc` or `biome.json`, run `pnpm quality` and
+  `pnpm check:hooks --committed`. These cover the checks above and exercise the changed rules
+  against the repository and staged fixtures. For Git hook changes, also run `pnpm typecheck:ci`.
+
+For other changes, select checks by their effect on the application.
+
+- Validate Renovate configuration alone without application tests.
 - For web presentation alone skip integration. For API tests alone skip browser tests.
 - Cover runtime, contracts, database, dependencies and shared configuration with all application
   checks. Run all checks for workflow changes.
