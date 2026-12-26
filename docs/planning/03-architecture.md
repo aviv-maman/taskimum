@@ -524,8 +524,6 @@ the [browser messages](07-ui-ux.md#otp-resend) by code.
 
 ### Reauthentication contracts
 
-<!-- cspell:words reauthentications -->
-
 Use Next.js Server Actions to call these authenticated Fastify routes. Apply the
 [sign-in safeguards](#sign-in-contracts) for strict JSON, origin, CSRF, trusted IP, delivery,
 accounting and non-cacheable responses. Reject query parameters and extra fields.

@@ -5,7 +5,6 @@ import { migrationSettings } from "../../src/config/env.ts";
 import { connectDatabase, verifyIdentity } from "../../src/db/client.ts";
 import { provision, verifyDefaults, verifyPermissions } from "../../src/db/permissions.ts";
 
-// cspell:words savepoint tablename schemaname pkey
 // Only the empty, freshly created integration database carries this independent probe.
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_JOB, "integration");

@@ -8,13 +8,6 @@ import { securityEvents } from "./schema/security-events.ts";
 import { workspaces } from "./schema/workspaces.ts";
 import { verifySchema } from "./schema-invariants.ts";
 
-// PostgreSQL catalog identifiers.
-// cspell:words aclexplode attacl attisdropped attname attnotnull attnum attrelid defaclacl
-// cspell:words atthasdef atttypid atttypmod
-// cspell:words defaclnamespace defaclobjtype defaclrole nspname regnamespace regrole relacl
-// cspell:words relkind relname relnamespace relowner rolbypassrls rolcanlogin rolcreatedb
-// cspell:words rolcreaterole rolname rolreplication rolsuper
-
 type Access = {
   table: Table;
   insert: boolean | string[];

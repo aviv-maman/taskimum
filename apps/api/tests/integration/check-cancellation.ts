@@ -9,7 +9,6 @@ import { readEnv, testSettings } from "../../src/config/env.ts";
 import { connectDatabase, createDatabase, verifyIdentity } from "../../src/db/client.ts";
 import { requestBudget, statementFailure } from "../../src/db/request.ts";
 
-// cspell:words nowait
 // Only point the loopback fault fixture at the freshly created CI container.
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_JOB, "integration");

@@ -5,7 +5,6 @@ import { users, verifications } from "../../db/schema/auth.ts";
 import type { accountKey, StoredProof } from "./otp.ts";
 
 export type Budget = ReturnType<typeof requestBudget>;
-// cspell:words savepoint
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 
 function one<T>(rows: readonly T[]) {

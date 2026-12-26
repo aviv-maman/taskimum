@@ -10,7 +10,6 @@ import { otpLimits } from "../../src/db/schema/otp-limits.ts";
 import { securityEvents } from "../../src/db/schema/security-events.ts";
 import { workspaces } from "../../src/db/schema/workspaces.ts";
 
-// cspell:words savepoint
 const database = createDatabase(readEnv(testSettings()));
 const { db } = database;
 const pool = db.$client;

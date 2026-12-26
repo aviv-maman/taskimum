@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 import { check, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import { binary, id, instant } from "../columns.ts";
 
-// cspell:words ndims
 // array_position requires a single dimension. CASE prevents evaluation on malformed input.
 function history(name: "request_times" | "failure_times") {
   const column = sql.identifier(name);

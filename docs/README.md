@@ -4,8 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Personal workspaces and appearance preferences.** Local implementation is approved under the
-[plan](planning/12-implementation-plan.md#m14-personal-workspace-integration-and-isolation).
+**Centralized spelling.** Local [CSpell cleanup](planning/10-development-workflow.md#spell-checking)
+is approved. [Astryx work](planning/12-implementation-plan.md#spelling-and-astryx-cleanup) is
+paused.
 
 ## Local development
 

@@ -9,7 +9,6 @@ import { z } from "zod";
 import { migrationSettings } from "../../src/config/env.ts";
 import { connectDatabase, verifyIdentity } from "../../src/db/client.ts";
 
-// PostgreSQL function names below. cspell:words xact pids
 assert.equal(process.env.CI, "true");
 assert.equal(process.env.GITHUB_JOB, "integration");
 const { connection } = migrationSettings("migrate-test");

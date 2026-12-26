@@ -467,7 +467,6 @@ test("eligible and suppressed bursts share availability and public responses", a
   }
 });
 
-// cspell:words reauthentications
 test("reauthentication checks session continuity before accounting and replaces only the initiating session", async () => {
   const { app, post, sent } = isolated(true);
   const email = address();

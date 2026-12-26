@@ -515,8 +515,6 @@ data and sensitive forms across [open tabs](03-architecture.md#cross-tab-authent
 non-sensitive preferences such as appearance. Clear private state on confirmed remote revocation.
 Never let a delayed sign-out response apply the previous account's state to a new account.
 
-<!-- cspell:words pagehide pageshow -->
-
 Conceal sensitive views before suspension using [`pagehide`](https://web.dev/articles/bfcache). On
 restoration from the back/forward cache, use `pageshow` to revalidate the browser's actual
 credential before revealing any private content. Keep it hidden throughout reconciliation, even

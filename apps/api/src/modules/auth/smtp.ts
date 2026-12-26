@@ -1,5 +1,4 @@
 import nodemailer from "nodemailer";
-// cspell:words EDNS EAUTH ETLS EMAXRECIPIENTS EHLO HELO
 import { z } from "zod";
 import type { EmailSettings } from "../../config/env.ts";
 import { emailAddress, otp } from "./auth.schemas.ts";

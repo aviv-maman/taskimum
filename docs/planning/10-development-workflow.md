@@ -361,9 +361,11 @@ Use `cspell` as a root development dependency. Configure
 `language: "en-US"` and a shared project dictionary. Recommend Code Spell Checker in
 `.vscode/extensions.json`. Keep automatic corrections disabled.
 
-Keep the shared dictionary in the configuration’s alphabetically sorted `words` array. Add
-legitimate project names, technical terms and identifiers. Correct misspellings and prefer narrowly
-scoped exceptions over global exclusions.
+Keep all vocabulary in `cspell.config.jsonc`. Add project names, technical terms and identifiers to
+the alphabetically sorted `words` array. Use
+[file overrides](https://cspell.org/docs/Configuration/overrides) for exceptional strings such as
+test data and regular expression fragments. Correct misspellings. Do not use inline CSpell
+directives or exclude files to silence errors.
 
 Use the same rules in the editor, pre-commit hook and CI. Check Markdown including inline code and
 fenced code blocks, TypeScript, TSX, CSS, English translations and tests. Exclude generated files,

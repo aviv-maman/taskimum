@@ -35,7 +35,6 @@ type Options = {
 };
 
 const invalid = "INVALID_VERIFICATION_CODE";
-// cspell:words reauthentications
 const reauthCodes = "/api/v1/auth/reauthentication-codes";
 const reauthSessions = "/api/v1/auth/reauthentications";
 const failure = problem.extend({ code: z.union([problem.shape.code, z.literal(invalid)]) });

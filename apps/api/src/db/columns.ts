@@ -21,7 +21,6 @@ export const device = () => ({
   osFamily: text("os_family"),
 });
 
-// cspell:words masklen
 export const deviceChecks = (table: string) => [
   check(
     `${table}_host`,
