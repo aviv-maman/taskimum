@@ -9,8 +9,8 @@ reports, logs and screenshots.
 
 Use the Node.js version in `.node-version` and the pnpm version in `package.json`. Run
 `pnpm install --frozen-lockfile` and `pnpm peers check`. Follow the
-[development guide](docs/README.md#current-topic) for PostgreSQL, environment files and browsers.
-Project skills are optional.
+[development guide](docs/README.md#local-development) for PostgreSQL, environment files and
+browsers. Project skills are optional.
 
 ### Missing installed versions in VS Code on Windows
 

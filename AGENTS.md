@@ -1,8 +1,9 @@
 # Taskimum working rules
 
-Taskimum is an open-source project management application. Keep changes local and uncommitted during
-implementation review. Require independent review before opening a PR. Start each session with the
-[planning index](docs/README.md), [policy guide](docs/planning/decisions.md),
+Taskimum is an open-source project management application. Keep changes local, unstaged and
+uncommitted during implementation review. Require independent review and explicit approval before
+opening a PR. Start each session with the [project overview](docs/README.md),
+[policy guide](docs/planning/decisions.md),
 [deferred decisions](docs/planning/deferred-decisions.md) and relevant topic documents.
 
 ## Scope and approval
@@ -61,22 +62,34 @@ expense, introducing a paid dependency or enabling billing. Reassess costs whene
 or scale changes. Use only free skills. Exclude paid skills from consideration, installation and
 use.
 
-## Maintaining the plan
+## Documentation conventions
 
 Keep Markdown concise. State each rule once. Explain it when the reason affects a choice, clarifies
 an exception or prevents a mistake.
+
+- Write in English and use UTF-8 without a BOM and LF line endings.
+- Use lowercase kebab-case filenames except established names such as `README.md` and `AGENTS.md`.
+- Use relative Markdown links and repository-relative paths with forward slashes.
+- Cite official documentation for technical claims.
+- Use placeholders for secrets. Never record actual credentials.
+
+## Maintaining the plan
 
 Use PlayRadix only to discover ideas. Assess each setting independently against Taskimum’s
 requirements, trade-offs and official documentation. Never treat an existing PlayRadix choice as
 evidence of correctness or approval.
 
 1. Immediately save each approval in the authoritative Markdown document in this repository. Create
-   topic files as reached using the [index](docs/README.md). Preserve exact settings, versions,
-   names, file locations and implementation preferences.
+   topic files as reached using the [index](docs/README.md#documentation). Preserve exact settings,
+   versions, names, file locations and implementation preferences.
 2. Maintain current specifications in place. Document what Taskimum will use. Omit lists of rejected
    tools, review histories, session notes, approval timestamps and superseded choices. Keep active
    safeguards and genuine open decisions.
 3. Keep open questions with reasons, dependencies and revisit conditions. Remove resolved entries
    once the specification is updated.
-4. Update progress and the current topic in the index. Follow its documentation conventions. Verify
-   saved text, formatting and links, then tell the user which files changed before continuing.
+4. Keep [Current topic](docs/README.md#current-topic) brief. State the active scope and approval
+   status in plain English. Replace the entry when the focus changes. Use Git history and merged PRs
+   for completed work and the [implementation plan](docs/planning/12-implementation-plan.md) for
+   milestone details.
+5. Verify saved text, formatting and links, then tell the user which files changed before
+   continuing.
