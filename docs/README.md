@@ -4,9 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Personal workspaces and appearance preferences.** The
-[plan](planning/12-implementation-plan.md#m14-personal-workspace-integration-and-isolation) is
-agreed. Implementation is paused.
+**Personal workspaces and appearance preferences.** Local implementation is approved under the
+[plan](planning/12-implementation-plan.md#m14-personal-workspace-integration-and-isolation).
 
 ## Local development
 

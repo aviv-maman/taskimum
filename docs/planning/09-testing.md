@@ -102,6 +102,11 @@ keyboard open, check focused fields, scrolling, submit and cancel actions. Check
 after dismissal. Report any missing coverage. Reassess browser support before the first public
 release and before expanding it, using actual usage and compatibility issues.
 
+Once a Raspberry Pi deployment is available, test workspace settings on an iPhone in Safari. With an
+unsaved edit, try Back, Forward and a jump across several history entries. Dismiss the warning and
+check that the draft, URL and history position are preserved. Repeat and accept the warning to
+confirm navigation reaches the chosen destination.
+
 ### Browser test defaults
 
 Follow the [Playwright coding conventions](05-coding-conventions.md#playwright) for element

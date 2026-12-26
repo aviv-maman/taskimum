@@ -5,6 +5,11 @@
     background: var(--canvas);
   }
 
+  .projects p {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .projects-empty {
     flex: 1;
     padding-block: 1rem clamp(2rem, 14svh, 10rem);

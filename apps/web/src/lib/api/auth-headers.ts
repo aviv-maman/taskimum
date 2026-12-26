@@ -2,12 +2,16 @@ import "server-only";
 import { isIP } from "node:net";
 import { getWebEnv } from "../config/env";
 
+export function sameOrigin(incoming: Headers, origin: string) {
+  const site = incoming.get("sec-fetch-site");
+  return incoming.get("origin") === origin && (site === null || site === "same-origin");
+}
+
 // The production proxy must replace every inbound copy and be the only permitted sender.
 export function authenticationHeaders(incoming: Headers, env = getWebEnv()) {
   const origin = incoming.get("origin");
   const site = incoming.get("sec-fetch-site");
-  if (origin !== env.APP_URL || (site !== null && site !== "same-origin"))
-    return { status: 403 } as const;
+  if (!origin || !sameOrigin(incoming, env.APP_URL)) return { status: 403 } as const;
   const ip = env.NODE_ENV === "production" ? incoming.get("x-taskimum-client-ip") : "127.0.0.1";
   if (!ip || ip.includes("%") || !isIP(ip)) return { status: 503 } as const;
   const headers = new Headers({

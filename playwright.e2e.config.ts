@@ -19,6 +19,7 @@ const sharedInboxTests = [
   "**/renewal.spec.ts",
   "**/sign-out.spec.ts",
   "**/entry.spec.ts",
+  "**/workspace.spec.ts",
 ];
 const server = { reuseExistingServer: false, timeout: 120_000 };
 

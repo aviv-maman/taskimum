@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import "./app-frame.css";
 
@@ -10,11 +11,12 @@ export type Appearance = (typeof modes)[number];
 
 interface AppFrameProps {
   children: ReactNode;
+  warning: boolean;
   mode: Appearance;
   onModeChange: (mode: Appearance) => void;
 }
 
-export function AppFrame({ children, mode, onModeChange }: AppFrameProps) {
+export function AppFrame({ children, mode, onModeChange, warning }: AppFrameProps) {
   const t = useTranslations("Common");
   const appearance = useTranslations("Appearance");
   const header = (
@@ -36,6 +38,11 @@ export function AppFrame({ children, mode, onModeChange }: AppFrameProps) {
           <SegmentedControlItem key={choice} label={appearance(choice)} value={choice} />
         ))}
       </SegmentedControl>
+      {warning ? (
+        <Text as="p" role="status">
+          {appearance("failed")}
+        </Text>
+      ) : null}
     </HStack>
   );
 

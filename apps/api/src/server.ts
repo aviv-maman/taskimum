@@ -26,7 +26,7 @@ async function start() {
     await database.initialize();
     if (closing) return;
     if (env.NODE_ENV !== "test") {
-      await initializeOwner(database.db, env, () => app.log.warn("Initial owner setting ignored"));
+      await initializeOwner(database.db, env, (message) => app.log.warn(message));
     }
     if (closing) return;
     await app.listen({ host: env.HOST, listenTextResolver: () => "API listening", port: env.PORT });

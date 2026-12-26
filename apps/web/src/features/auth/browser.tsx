@@ -25,17 +25,19 @@ export function Boundary({
   session,
   children,
   serverTime = 0,
+  verifyWorkspace = false,
 }: {
   session: Session | null;
   children: ReactNode;
   serverTime?: number;
+  verifyWorkspace?: boolean;
 }) {
-  const { container, hidden } = useBrowserSession(session, serverTime);
+  const { container, hidden, ready } = useBrowserSession(session, serverTime, verifyWorkspace);
   return (
     <Private value={session}>
       {hidden ? <Unavailable /> : null}
       <div ref={container} className="auth-boundary" hidden={hidden}>
-        {children}
+        {ready ? children : null}
       </div>
     </Private>
   );

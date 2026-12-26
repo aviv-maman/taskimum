@@ -44,6 +44,10 @@ let recovery: "reconcile" | "cookie-only" | undefined;
 let generation = 0;
 let identity: string | undefined;
 
+export function isCurrentSession(sessionId: string) {
+  return identity === sessionId;
+}
+
 export function reset(nextIdentity?: string) {
   ++generation;
   identity = nextIdentity;
@@ -152,7 +156,7 @@ async function coordinate(renew = false): Promise<Observation | undefined> {
   return busy;
 }
 
-async function observeBrowser() {
+export async function observeBrowser() {
   // A read started before the mutation cannot confirm its outcome.
   if (busy) await busy;
   return coordinate();
@@ -177,15 +181,23 @@ export function useSession() {
   return session;
 }
 
-export function useBrowserSession(session: Session | null, serverTime: number) {
+export function useBrowserSession(
+  session: Session | null,
+  serverTime: number,
+  verifyWorkspace: boolean,
+) {
   const container = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(false);
+  const [ready, setReady] = useState(!verifyWorkspace);
 
   useEffect(() => {
     if (identity !== session?.sessionId) {
       reset(session?.sessionId);
     }
     scheduleRenewal(session?.renewAfter ?? null, serverTime);
+  }, [session, serverTime]);
+
+  useEffect(() => {
     let active = true;
     const root = container.current;
 
@@ -200,13 +212,14 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
 
     async function reconcile() {
       hide();
-      const result = await coordinate();
+      const result = ready ? await coordinate() : await observeBrowser();
       if (!active) return;
       if (result === undefined) {
         setHidden(true);
         return;
       }
       if (result?.sessionId !== session?.sessionId) {
+        reset();
         if (result) location.replace("/");
         else location.reload();
         return;
@@ -214,6 +227,7 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
       if (root && document.visibilityState === "visible") {
         root.hidden = false;
         setHidden(false);
+        setReady(true);
       }
     }
 
@@ -237,6 +251,7 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
         return;
       void coordinate(true).then((result) => {
         if (active && result !== undefined && result?.sessionId !== session.sessionId) {
+          reset();
           hide();
           if (result) location.replace("/");
           else location.reload();
@@ -254,6 +269,8 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
     } catch {
       /* Server validation remains authoritative. */
     }
+    // A delayed page response may belong to the account that just signed out.
+    if (!ready) void reconcile();
     window.addEventListener("pagehide", suspend);
     window.addEventListener("pageshow", restored);
     window.addEventListener("focus", focus);
@@ -272,6 +289,6 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
       for (const intent of ["pointerdown", "keydown", "submit"])
         document.removeEventListener(intent, interact, true);
     };
-  }, [session, serverTime]);
-  return { container, hidden };
+  }, [session, ready]);
+  return { container, hidden, ready };
 }
