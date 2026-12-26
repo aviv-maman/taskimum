@@ -14,8 +14,8 @@ export async function recoverOwner(
   signal: AbortSignal,
   ask: (label: string) => Promise<string>,
   report: (text: string) => void,
-) {
-  const budget = () => requestBudget(signal, 0);
+): Promise<boolean> {
+  const budget = (): ReturnType<typeof requestBudget> => requestBudget(signal, 0);
 
   const database = createDatabase(env);
   const events = authEvents(database.db, () => {
@@ -24,7 +24,10 @@ export async function recoverOwner(
   const service = createIdentityService(database.db, env);
   const send = smtpSender(env.smtp);
 
-  const record = (outcome: "blocked" | "failure" | "success", userId: string | null = null) =>
+  const record = (
+    outcome: "blocked" | "failure" | "success",
+    userId: string | null = null,
+  ): Promise<void> =>
     events.record(
       {
         browserFamily: null,
@@ -58,6 +61,7 @@ export async function recoverOwner(
       const confirmation = await ask(
         `Change the owner email to ${replacementEmail} and end all sessions? Type CHANGE to confirm: `,
       );
+
       return confirmation === "CHANGE";
     });
     if (!updated) throw new Error("Recovery incomplete");
@@ -68,6 +72,7 @@ export async function recoverOwner(
       AbortSignal.any([signal, AbortSignal.timeout(20000)]),
     );
     if (notified !== "accepted") report("Owner notification unconfirmed.\n");
+
     return true;
   } catch (error) {
     if (error instanceof AuthUnavailable && error.uncertain)
@@ -80,6 +85,7 @@ export async function recoverOwner(
           : "Owner recovery did not complete.\n",
       );
     }
+
     return false;
   } finally {
     events.close();

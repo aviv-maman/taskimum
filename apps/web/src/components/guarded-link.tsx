@@ -1,8 +1,10 @@
 "use client";
-import type { ComponentProps } from "react";
+import type { ComponentProps, FC } from "react";
 import Link from "next/link";
 
-export function GuardedLink({ onNavigate, ...props }: ComponentProps<typeof Link>) {
+type GuardedLinkProps = Readonly<ComponentProps<typeof Link>>;
+
+export const GuardedLink: FC<GuardedLinkProps> = ({ onNavigate, ...props }) => {
   return (
     <Link
       {...props}
@@ -13,4 +15,4 @@ export function GuardedLink({ onNavigate, ...props }: ComponentProps<typeof Link
       }}
     />
   );
-}
+};

@@ -80,7 +80,7 @@ async function acceptCookie(
   origin: string,
   existing: string | undefined,
   renew: boolean,
-) {
+): Promise<boolean> {
   const fields = response.headers.getSetCookie();
   const field = fields[0];
   if (!field || fields.length !== 1) return false;
@@ -101,6 +101,7 @@ async function acceptCookie(
   )
     return false;
   (await cookies()).set({ ...scope, expires: new Date(expires), value });
+
   return true;
 }
 
@@ -137,6 +138,7 @@ export async function callApi<T>(
   if (!forwarded.headers) {
     if (action?.cookie === "sign-out" && forwarded.status === 503)
       (await cookies()).set({ ...scope, maxAge: 0, value: "" });
+
     return failure(forwarded.status);
   }
   if (value) forwarded.headers.set("cookie", `${scope.name}=${value}`);
@@ -160,6 +162,7 @@ export async function callApi<T>(
           error.data.status === 503
         )
           return { code: "SESSION_STILL_ACTIVE", ok: false, status: 503, wait: 0 };
+
         return failure();
       }
       const delay = response.headers.get("retry-after");
@@ -187,6 +190,7 @@ export async function callApi<T>(
       const details = path.startsWith("/api/v1/workspaces/")
         ? workspaceErrors(safe.status, safe.code, errors)
         : [];
+
       return { ...safe, ...(details.length ? { errors: details } : {}), ok: false, wait: 0 };
     }
     const result = schema.safeParse(data);
@@ -197,6 +201,7 @@ export async function callApi<T>(
     )
       return failure();
     if (action?.cookie === "remove") (await cookies()).set({ ...scope, maxAge: 0, value: "" });
+
     return { data: result.data, ok: true };
   } catch {
     return failure();
@@ -207,29 +212,31 @@ export async function callApi<T>(
 export const currentSession = cache(async () => {
   const value = sessionCredential((await headers()).get("cookie"), getWebEnv().APP_URL);
   if (!value) return failure(value === null ? 400 : 401);
+
   return callApi(
     "/api/v1/sessions/current" satisfies Api.GetCurrentSessionData["url"],
     sessionSchema,
   );
 });
 
-export const registrationAvailable = () =>
+export const registrationAvailable = (): Promise<Result<Api.GetRegistrationAvailabilityResponse>> =>
   callApi(
     "/api/v1/auth/registration-availability" satisfies Api.GetRegistrationAvailabilityData["url"],
     available,
   );
 
-export const recoveryStatus = () =>
+export const recoveryStatus = (): Promise<Result<Api.RecoveryCodeStatusResponse>> =>
   callApi("/api/v1/recovery-codes/status" satisfies Api.RecoveryCodeStatusData["url"], status);
 
-export const listSessions = () =>
+export const listSessions = (): Promise<Result<Api.ListSessionsResponse>> =>
   callApi("/api/v1/sessions" satisfies Api.ListSessionsData["url"], list);
 
 export const registrationSetting = z.strictObject({
   registrationMode: z.enum(["open", "disabled"]),
 }) satisfies z.ZodType<Api.GetRegistrationModeResponse>;
 export const adminPath = "/api/v1/admin/registration" satisfies Api.GetRegistrationModeData["url"];
-export const adminAbout = () =>
+
+export const adminAbout = (): Promise<Result<Api.GetAdminAboutResponse>> =>
   callApi(
     "/api/v1/admin/about" satisfies Api.GetAdminAboutData["url"],
     z.strictObject({
@@ -266,10 +273,12 @@ const activity = z.strictObject({
   retentionDays: z.int().min(1).max(365),
 }) satisfies z.ZodType<Api.ListSecurityEventsResponse>;
 
-export const securityActivity = () =>
+export const securityActivity = (): Promise<Result<Api.ListSecurityEventsResponse>> =>
   callApi("/api/v1/users/me/security-events" satisfies Api.ListSecurityEventsData["url"], activity);
 
-export function renewSession(body: Api.RenewSessionData["body"]) {
+export function renewSession(
+  body: Api.RenewSessionData["body"],
+): Promise<Result<Api.RenewSessionResponse>> {
   return callApi("/api/v1/sessions/current/renew" satisfies Api.RenewSessionData["url"], schedule, {
     body,
     cookie: "renew",

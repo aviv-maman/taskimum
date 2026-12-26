@@ -1,5 +1,5 @@
 import type { Budget } from "./auth.repository.ts";
-import { lockAccount, lockSessions } from "./session.repository.ts";
+import { type Account, lockAccount, lockSessions } from "./session.repository.ts";
 
 export type SessionContext = Readonly<{
   userId: string;
@@ -20,7 +20,11 @@ export async function lockIdentity(
   tx: Parameters<Budget["beforeStatement"]>[0],
   original: SessionContext,
   budget: Budget,
-) {
+): Promise<{
+  fresh: boolean;
+  stamp: string;
+  user: Account;
+}> {
   const user = await lockAccount(tx, original.userId, budget);
   if (
     !user?.emailVerified ||
@@ -30,9 +34,10 @@ export async function lockIdentity(
     throw new SessionRejected();
   const [row] = await lockSessions(tx, user.id, [original.sessionId], budget);
   if (!row) throw new SessionRejected();
+
   return { fresh: row.fresh, stamp: row.stamp, user };
 }
 
-export function requireFresh(fresh: boolean) {
+export function requireFresh(fresh: boolean): void {
   if (!fresh) throw new SessionRejected("REAUTHENTICATION_REQUIRED");
 }

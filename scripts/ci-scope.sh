@@ -19,7 +19,7 @@ if [[ $GITHUB_EVENT_NAME == pull_request && -n ${BASE_SHA:-} && -n ${HEAD_SHA:-}
         docs/*.md|README.md|CHANGELOG.md|CONTRIBUTING.md|AGENTS.md|SECURITY.md|.github/*.md) kind=repo; docs=${docs:-docs} ;;
         .vscode/settings.json|.vscode/extensions.json) kind=repo; editor=true ;;
         biome.json|cspell.config.jsonc|.markdownlint-cli2.jsonc) kind=repo; quality=true ;;
-        .githooks/*|scripts/check-hooks.mts|scripts/check-staged.mts|scripts/check-subject.mts|scripts/install-hooks.mts) kind=repo; hooks=true ;;
+        .githooks/*|scripts/check-hooks.mts|scripts/check-staged.mts|scripts/check-conventions.mts|scripts/check-subject.mts|scripts/install-hooks.mts) kind=repo; hooks=true ;;
         .github/renovate.jsonc) kind=renovate ;;
         apps/web/src/app/*.tsx|apps/web/src/app/*.css|apps/web/src/components/*|apps/web/src/styles/*|apps/web/src/messages/*) kind=web ;;
         apps/api/tests/*.ts) kind=api-tests ;;

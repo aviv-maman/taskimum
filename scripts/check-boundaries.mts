@@ -7,11 +7,17 @@ mkdirSync(".tmp-review", { recursive: true });
 const cwd = mkdtempSync(resolve(".tmp-review", "boundaries-"));
 const biome = resolve("node_modules/@biomejs/biome/bin/biome");
 
-function fixture(file: string, source: string) {
+function fixture(file: string, source: string): void {
   writeFileSync(join(cwd, file), `${source}\n`);
 }
 
-function verify(file: string, source: string, rule?: string, gap = false, configured = false) {
+function verify(
+  file: string,
+  source: string,
+  rule?: string,
+  gap = false,
+  configured = false,
+): void {
   fixture(file, source);
   const result = spawnSync(
     process.execPath,
@@ -21,6 +27,7 @@ function verify(file: string, source: string, rule?: string, gap = false, config
   const output = result.stdout + result.stderr;
   if (gap && result.status === 0) {
     process.stdout.write(`Manual review required for ${source}\n`);
+
     return;
   }
   assert.equal(result.status, rule ? 1 : 0, output);

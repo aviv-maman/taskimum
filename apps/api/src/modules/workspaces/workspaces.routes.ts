@@ -31,7 +31,7 @@ const response = {
 };
 const path = "/api/v1/workspaces";
 
-export async function workspaceRoutes(app: FastifyInstance, { auth, db }: Options) {
+export async function workspaceRoutes(app: FastifyInstance, { auth, db }: Options): Promise<void> {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const service = createWorkspaceService(db);
   api.addHook("onRequest", async (request, reply) => {
@@ -42,7 +42,11 @@ export async function workspaceRoutes(app: FastifyInstance, { auth, db }: Option
     }
   });
 
-  async function read(request: FastifyRequest, reply: FastifyReply, slug?: string) {
+  async function read(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    slug?: string,
+  ): Promise<{ name: string; slug: string; timeZone: string }> {
     const budget = requestBudget(request.signal, reply.elapsedTime);
     try {
       const actor = await auth.authenticate(request.raw.headers.cookie, budget);
@@ -50,6 +54,7 @@ export async function workspaceRoutes(app: FastifyInstance, { auth, db }: Option
       if (row) return row;
       if (slug) return sendProblem(reply, 404);
       request.log.warn("Personal workspace missing");
+
       return sendProblem(reply, 500);
     } catch (error) {
       return sendProblem(reply, auth.failure(error));
@@ -91,6 +96,7 @@ export async function workspaceRoutes(app: FastifyInstance, { auth, db }: Option
         const result = await service.save(actor, budget, request.params.slug, request.body);
         if (!result) return sendProblem(reply, 404);
         if ("conflicts" in result) return sendProblem(reply, 409, undefined, result.conflicts);
+
         return result;
       } catch (error) {
         return sendProblem(reply, auth.failure(error));

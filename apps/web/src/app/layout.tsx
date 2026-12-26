@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { getLocaleDirection } from "@astryxdesign/core/i18n";
@@ -12,14 +12,18 @@ import "../styles/globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Common");
+
   return { title: { default: t("appName"), template: `%s · ${t("appName")}` } };
 }
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+type RootLayoutProps = Readonly<{ children: ReactNode }>;
+
+export default async function RootLayout({ children }: RootLayoutProps): Promise<ReactElement> {
   const locale = await getLocale();
   const preferences = await cookies();
   const scope = appearanceScope(getWebEnv().APP_URL);
   const initialMode = storedAppearance(preferences.get(scope.name)?.value);
+
   return (
     <html
       data-theme={initialMode === "system" ? undefined : initialMode}

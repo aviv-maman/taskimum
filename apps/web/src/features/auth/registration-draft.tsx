@@ -1,8 +1,11 @@
 "use client";
-import { type ReactNode, useState } from "react";
-import { type Draft, DraftContext, type Mode } from "./registration-context";
+import { type FC, type ReactNode, useState } from "react";
+import { type Draft, type Mode, RegistrationDraftContext } from "./registration-context";
 
-export function RegistrationDraft({ children, initial }: { children: ReactNode; initial: Mode }) {
+type RegistrationDraftProps = Readonly<{ children: ReactNode; initial: Mode }>;
+
+export const RegistrationDraft: FC<RegistrationDraftProps> = ({ children, initial }) => {
   const [draft, update] = useState<Draft>({ saved: initial, selection: initial });
-  return <DraftContext value={{ draft, update }}>{children}</DraftContext>;
-}
+
+  return <RegistrationDraftContext value={{ draft, update }}>{children}</RegistrationDraftContext>;
+};

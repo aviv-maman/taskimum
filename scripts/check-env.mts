@@ -18,7 +18,7 @@ const problems: string[] = [];
 const guide = readFileSync("docs/planning/04-configuration.md", "utf8");
 
 // Compare names, blank lines and standalone comments without printing private content.
-function structure(file: string, text: string, names: readonly string[]) {
+function structure(file: string, text: string, names: readonly string[]): (string | null)[] {
   if (text.startsWith("\uFEFF") || text.includes("\r") || text.includes("\uFFFD")) {
     problems.push(`${file}: expected UTF-8 without BOM and LF line endings`);
   }
@@ -26,6 +26,7 @@ function structure(file: string, text: string, names: readonly string[]) {
     problems.push(`${file}: expected one final newline`);
   }
   const seen = new Set<string>();
+
   return text
     .replace(/\n$/, "")
     .split("\n")
@@ -34,12 +35,14 @@ function structure(file: string, text: string, names: readonly string[]) {
       if (/\s$/.test(line)) problems.push(`${location}: trailing whitespace`);
       if (!line || line.startsWith("#")) {
         if (/^#\s*\w+\s*=/.test(line)) problems.push(`${location}: commented-out setting`);
+
         return line;
       }
       const assignment = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
       const key = names.find((name) => name === assignment?.[1]);
       if (!key) {
         problems.push(`${location}: invalid or unknown setting`);
+
         return null;
       }
       if (seen.has(key)) problems.push(`${location}: duplicate ${key}`);
@@ -48,6 +51,7 @@ function structure(file: string, text: string, names: readonly string[]) {
       if (!/^(?:[^#'"`]*|"[^"]*"|'[^']*'|`[^`]*`)$/.test(value)) {
         problems.push(`${location}: ${key} contains an inline comment or invalid quoting`);
       }
+
       return key;
     });
 }

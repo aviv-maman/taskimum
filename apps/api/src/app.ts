@@ -19,7 +19,7 @@ import { ApiLogController, logCompletion, loggerOptions } from "./plugins/loggin
 
 type AppSettings = Pick<ApiEnv, "GIT_COMMIT_SHA" | "LOG_LEVEL">;
 
-export function buildInfo(env: AppSettings) {
+export function buildInfo(env: AppSettings): { commit: string | null; version: string } {
   return { commit: env.GIT_COMMIT_SHA?.slice(0, 12) ?? null, version: manifest.version };
 }
 
@@ -27,12 +27,12 @@ export function buildApp(
   env: AppSettings,
   checkReady?: (signal: AbortSignal) => Promise<void>,
   registerSpec?: (app: FastifyInstance) => void,
-) {
+): FastifyInstance {
   const app = Fastify({
     bodyLimit: 1_048_576,
     connectionTimeout: 60_000,
     // Router errors bypass Fastify's usual error and response hooks.
-    async frameworkErrors(error, request, reply) {
+    async frameworkErrors(error, request, reply): Promise<void> {
       const start = performance.now();
       reply.raw.once("finish", () => {
         drainAfterResponse(request.raw);
@@ -43,6 +43,7 @@ export function buildApp(
       } catch (limitError) {
         return sendProblem(reply, errorStatus(limitError));
       }
+
       return sendProblem(reply, errorStatus(error));
     },
     genReqId: () => randomUUID(),
@@ -58,11 +59,11 @@ export function buildApp(
     trustProxy: false,
   });
 
-  function closeIdleOnShutdown() {
+  function closeIdleOnShutdown(): void {
     if (!app.server.listening) app.server.closeIdleConnections();
   }
 
-  function drainAfterResponse(request: IncomingMessage) {
+  function drainAfterResponse(request: IncomingMessage): void {
     // Shutdown can begin between an early response and the last request body chunk.
     if (request.complete) closeIdleOnShutdown();
     else request.once("end", closeIdleOnShutdown);
@@ -99,13 +100,24 @@ export function buildApp(
     const querystring = z.strictObject({});
     const failures = { 400: problem, 500: problem, 503: problem };
 
-    const probe = (operationId: string) => ({
+    const healthResponse = z.strictObject({ status: z.literal("ok") }).describe("Healthy");
+
+    const probe = (
+      operationId: string,
+    ): {
+      config: { rateLimit: false };
+      schema: {
+        operationId: string;
+        querystring: typeof querystring;
+        response: typeof failures & { 200: typeof healthResponse };
+      };
+    } => ({
       config: { rateLimit: false },
       schema: {
         operationId,
         querystring,
         response: {
-          200: z.strictObject({ status: z.literal("ok") }).describe("Healthy"),
+          200: healthResponse,
           ...failures,
         },
       },
@@ -120,8 +132,10 @@ export function buildApp(
         budget.check();
       } catch {
         sendProblem(reply, 503);
+
         return reply;
       }
+
       return healthy;
     });
     api.get(
@@ -148,11 +162,12 @@ export function buildApi(
   env: ApiEnv,
   database: ReturnType<typeof createDatabase>,
   registerSpec?: (app: FastifyInstance) => void,
-) {
+): FastifyInstance {
   const app = buildApp(env, database.check, registerSpec);
   // No production sender is trusted until the deployment enforces isolation between hops.
   const auth = registerAuthentication(app, database.db, env, () => false, buildInfo(env));
   app.register(workspaceRoutes, { auth, db: database.db });
   app.addHook("onClose", database.close);
+
   return app;
 }

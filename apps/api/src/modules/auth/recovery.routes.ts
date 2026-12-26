@@ -16,17 +16,18 @@ import { AuthUnavailable } from "./auth.service.ts";
 import { deliverySignal, header, trustedAddress } from "./auth-http.ts";
 import type { Delivery } from "./delivery.ts";
 import { errors, protectedHttp } from "./protected-http.ts";
-import { type CodeAction, CodesChanged, type createRecoveryService } from "./recovery.service.ts";
+import type { IssuedCodes } from "./recovery.repository.ts";
+import { type CodeAction, CodesChanged, type RecoveryService } from "./recovery.service.ts";
 import { type authEvents, deviceLabels } from "./security-events.ts";
-import type { createSessionService } from "./session.service.ts";
+import type { AuthenticatedSession, SessionService } from "./session.service.ts";
 import { readSessionCookie } from "./session-cookie.ts";
 import { SessionRejected } from "./session-guard.ts";
 
 type Options = {
   env: Pick<ApiEnv, "APP_URL" | "NODE_ENV">;
   events: ReturnType<typeof authEvents>;
-  sessions: ReturnType<typeof createSessionService>;
-  service: ReturnType<typeof createRecoveryService>;
+  sessions: SessionService;
+  service: RecoveryService;
   delivery: Delivery;
   fromNext: (request: FastifyRequest) => boolean;
 };
@@ -36,16 +37,24 @@ const response = { 200: recoverySet, ...errors };
 export async function recoveryRoutes(
   app: FastifyInstance,
   { env, events, sessions, service, delivery, fromNext }: Options,
-) {
+): Promise<void> {
   const api = app.withTypeProvider<ZodTypeProvider>();
   api.addHook("onClose", async () => events.close());
   protectedHttp(app, env.APP_URL);
 
-  async function authenticate(request: FastifyRequest, reply: FastifyReply, expected?: string) {
+  async function authenticate(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    expected?: string,
+  ): Promise<{
+    budget: ReturnType<typeof requestBudget>;
+    context: AuthenticatedSession;
+  }> {
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     if (!token) throw new SessionRejected();
     const budget = requestBudget(request.signal, reply.elapsedTime);
     const context = await sessions.authenticate(token.digest, expected, budget);
+
     return { budget, context };
   }
 
@@ -60,6 +69,7 @@ export async function recoveryRoutes(
     },
     async (request, reply) => {
       const { context, budget } = await authenticate(request, reply);
+
       return service.status(context, budget);
     },
   );
@@ -69,11 +79,11 @@ export async function recoveryRoutes(
     reply: FastifyReply,
     action: CodeAction,
     expected?: string,
-  ) {
+  ): Promise<IssuedCodes> {
     const { context, budget } = await authenticate(request, reply, expected);
     if (action.kind === "issue") return service.write(context, action, budget);
 
-    const record = (outcome: "blocked" | "success" | "failure") =>
+    const record = (outcome: "blocked" | "success" | "failure"): Promise<void> =>
       events.record(
         {
           ...deviceLabels(header(request, "user-agent") ?? ""),
@@ -100,6 +110,7 @@ export async function recoveryRoutes(
       );
     else request.log.warn("Recovery notification unavailable");
     await record("success");
+
     return result;
   }
   api.post(
@@ -153,6 +164,7 @@ export async function recoveryRoutes(
         reply,
         request.body.expectedSessionId,
       );
+
       return service.rename(context, request.body.name, budget);
     },
   );
@@ -172,6 +184,7 @@ export async function recoveryRoutes(
         reply,
         request.body.expectedSessionId,
       );
+
       return service.confirm(
         context,
         "expectedSetVersion" in request.body ? request.body.expectedSetVersion : undefined,

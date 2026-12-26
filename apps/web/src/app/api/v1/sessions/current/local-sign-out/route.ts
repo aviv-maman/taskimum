@@ -5,7 +5,7 @@ import { getWebEnv } from "@/lib/config/env";
 
 const headers = { "Cache-Control": "no-store" };
 
-export async function POST(request: Request) {
+export async function POST(request: Request): Promise<NextResponse<unknown>> {
   const origin = getWebEnv().APP_URL;
   const site = request.headers.get("sec-fetch-site");
   if (
@@ -24,5 +24,6 @@ export async function POST(request: Request) {
     return new NextResponse(null, { headers, status: 400 });
   const response = NextResponse.json({ revocation: "unconfirmed" }, { headers });
   response.cookies.set({ ...sessionScope(origin), maxAge: 0, value: "" });
+
   return response;
 }

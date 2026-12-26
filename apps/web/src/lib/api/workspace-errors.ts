@@ -10,7 +10,7 @@ const validation = z.object({
 });
 type Detail = z.infer<typeof conflict> | z.infer<typeof validation>;
 
-export function workspaceErrors(status: number, code: string, errors: unknown) {
+export function workspaceErrors(status: number, code: string, errors: unknown): Detail[] {
   const schema =
     status === 409 && code === "CONFLICT"
       ? conflict
@@ -24,5 +24,6 @@ export function workspaceErrors(status: number, code: string, errors: unknown) {
       if (result.success) details.push(result.data);
     }
   }
+
   return details;
 }

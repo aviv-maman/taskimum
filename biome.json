@@ -119,6 +119,37 @@
   },
   "overrides": [
     {
+      "includes": [
+        "apps/{api,web}/src/**/*.{ts,tsx,mts}",
+        "scripts/**/*.mts",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/*.d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useExplicitReturnType": {
+              "level": "error",
+              "options": { "allowExpressions": true }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentTypeDefinitions": { "level": "error", "options": { "style": "type" } }
+          }
+        }
+      }
+    },
+    {
       "assist": {
         "actions": {
           "source": {

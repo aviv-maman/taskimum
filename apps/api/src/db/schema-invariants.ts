@@ -142,7 +142,7 @@ END)`,
   ],
 };
 
-export async function verifySchema(sql: TransactionSql) {
+export async function verifySchema(sql: TransactionSql): Promise<void> {
   const rows = await sql`with tables as (
     select oid,relname from pg_class where relnamespace='public'::regnamespace
       and relname in ${sql(Object.keys(required))}

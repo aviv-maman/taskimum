@@ -1,5 +1,5 @@
 "use client";
-import { useContext } from "react";
+import type { FC } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
@@ -7,26 +7,25 @@ import { HStack } from "@astryxdesign/core/Stack";
 import { useTranslations } from "next-intl";
 import { Administration } from "./administration";
 import { isCurrentSession, usePrivateOverlay, useSession } from "./browser-session";
-import { Notice } from "./form";
 import { useFormState } from "./form-state";
 import { Fresh } from "./fresh";
-import { DraftContext } from "./registration-context";
+import { Notice } from "./notice";
+import { useRegistrationDraft } from "./registration-context";
 import { readRegistration, saveRegistration } from "./settings-actions";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
-export function Registration() {
+export const Registration: FC = () => {
   const t = useTranslations("Admin");
   const auth = useTranslations("Auth");
   const { sessionId } = useSession();
   const state = useFormState();
   const [fresh, setFresh] = usePrivateOverlay(false);
-  const context = useContext(DraftContext);
-  if (!context) throw new Error("Missing registration draft");
-  const { draft, update } = context;
+  const { draft, update } = useRegistrationDraft();
   const { selection, saved } = draft;
   const dirty = selection !== saved || !!draft.conflict;
   useUnsavedChanges(dirty);
-  async function save() {
+
+  async function handleSave(): Promise<void> {
     if (!dirty || !saved || !selection) return;
     const result = await saveRegistration(sessionId, {
       registrationMode: { original: saved, value: selection },
@@ -48,12 +47,13 @@ export function Registration() {
       });
     } else state.error(result);
   }
+
   return (
     <Administration page="registration">
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void state.run(save);
+          void state.run(handleSave);
         }}
       >
         <FormLayout>
@@ -78,8 +78,8 @@ export function Registration() {
             />
           </RadioList>
           <Notice
+            isWarning={!saved || !!draft.conflict || !!state.message}
             message={saved ? state.message || draft.notice || "" : t("conflictUnavailable")}
-            warning={!saved || !!draft.conflict || !!state.message}
           />
           <HStack gap={2} wrap="wrap">
             <Button
@@ -103,7 +103,7 @@ export function Registration() {
       </form>
       {fresh ? (
         <Fresh
-          close={(outcome) => {
+          onClose={(outcome) => {
             setFresh(false);
             if (outcome)
               update({ ...draft, notice: outcome === "fresh" ? t("review") : auth(outcome) });
@@ -112,4 +112,4 @@ export function Registration() {
       ) : null}
     </Administration>
   );
-}
+};

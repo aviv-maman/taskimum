@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { FC, ReactNode } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -10,14 +10,14 @@ import { useTranslations } from "next-intl";
 const modes = ["system", "light", "dark"] as const;
 export type Appearance = (typeof modes)[number];
 
-interface AppFrameProps {
+type AppFrameProps = Readonly<{
   children: ReactNode;
-  warning: boolean;
+  hasWarning: boolean;
   mode: Appearance;
   onModeChange: (mode: Appearance) => void;
-}
+}>;
 
-export function AppFrame({ children, mode, onModeChange, warning }: AppFrameProps) {
+export const AppFrame: FC<AppFrameProps> = ({ children, mode, onModeChange, hasWarning }) => {
   const t = useTranslations("Common");
   const appearance = useTranslations("Appearance");
   const header = (
@@ -51,7 +51,7 @@ export function AppFrame({ children, mode, onModeChange, warning }: AppFrameProp
   return (
     <AppShell
       banner={
-        warning ? (
+        hasWarning ? (
           <Banner
             collapsible={false}
             isDismissable={false}
@@ -69,4 +69,4 @@ export function AppFrame({ children, mode, onModeChange, warning }: AppFrameProp
       {children}
     </AppShell>
   );
-}
+};

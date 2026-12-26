@@ -4,27 +4,64 @@ import { applicationSettings } from "../../db/schema/application-settings.ts";
 import { users, verifications } from "../../db/schema/auth.ts";
 import type { accountKey, StoredProof } from "./otp.ts";
 
+type OtpRepository = {
+  account(email: string): Promise<{ authVersion: bigint; userId: string } | undefined>;
+  chargeFailure(
+    addressId: string,
+    stamp: string,
+    verificationId: string | undefined,
+  ): Promise<void>;
+  chargeRequests(
+    addressId: string,
+    ipId: string,
+    stamp: string,
+    marker?: string | null,
+  ): Promise<void>;
+  consume(id: string): Promise<boolean>;
+  consumeRegistration(id: string, addressId: string, eligible: boolean): Promise<boolean>;
+  current(identifier: string): Promise<StoredProof | undefined>;
+  insertEligible(proof: StoredProof | undefined, stamp: string): Promise<void>;
+  lock(
+    scope: Parameters<typeof accountKey>[1],
+    key: Buffer,
+  ): Promise<{ id: string; marker: string | null }>;
+  registrationOpen(): Promise<boolean>;
+  remove(id: string): Promise<void>;
+  window(
+    addressId: string,
+    ipId?: string,
+    failurePeer?: string,
+  ): Promise<{ stamp: string; wait: number; id: string }>;
+};
+
 export type Budget = ReturnType<typeof requestBudget>;
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 
-function one<T>(rows: readonly T[]) {
+function one<T>(rows: readonly T[]): NonNullable<T> {
   const row = rows[0];
   if (rows.length !== 1 || !row) throw new Error("Expected one row");
+
   return row;
 }
 
-export function repository(tx: Transaction, budget: Budget) {
-  const before = () => budget.beforeStatement(tx);
+export function repository(tx: Transaction, budget: Budget): OtpRepository {
+  const before = (): Promise<void> => budget.beforeStatement(tx);
+
   return {
-    async account(email: string) {
+    async account(email: string): Promise<{ authVersion: bigint; userId: string } | undefined> {
       await before();
       const [account] = await tx
         .select({ authVersion: users.authVersion, userId: users.id })
         .from(users)
         .where(eq(users.email, email));
+
       return account;
     },
-    async chargeFailure(addressId: string, stamp: string, verificationId: string | undefined) {
+    async chargeFailure(
+      addressId: string,
+      stamp: string,
+      verificationId: string | undefined,
+    ): Promise<void> {
       if (verificationId) {
         await before();
         await tx
@@ -48,7 +85,12 @@ export function repository(tx: Transaction, budget: Budget) {
           where id = ${addressId} returning id`),
       );
     },
-    async chargeRequests(addressId: string, ipId: string, stamp: string, marker?: string | null) {
+    async chargeRequests(
+      addressId: string,
+      ipId: string,
+      stamp: string,
+      marker?: string | null,
+    ): Promise<void> {
       await before();
       // Identity challenges charge the same histories without replacing a registration.
       const registration =
@@ -66,7 +108,7 @@ export function repository(tx: Transaction, budget: Budget) {
         where id in (${addressId}::uuid, ${ipId}::uuid) returning id`);
       if (rows.length !== 2) throw new Error("Incomplete OTP accounting");
     },
-    async consume(id: string) {
+    async consume(id: string): Promise<boolean> {
       await before();
       const deleted = await tx
         .delete(verifications)
@@ -78,9 +120,10 @@ export function repository(tx: Transaction, budget: Budget) {
           ),
         )
         .returning({ id: verifications.id });
+
       return deleted.length === 1;
     },
-    async consumeRegistration(id: string, addressId: string, eligible: boolean) {
+    async consumeRegistration(id: string, addressId: string, eligible: boolean): Promise<boolean> {
       await before();
       const rows = await tx.execute(sql`
         with spent as (
@@ -93,6 +136,7 @@ export function repository(tx: Transaction, budget: Budget) {
           registration_expires_at = case when ${eligible} then spent.consumed + interval '45 seconds' end
         from spent where otp_limits.id=${addressId} and registration_verification_id=spent.id
         returning spent.id`);
+
       return rows.length === 1;
     },
     async current(identifier: string): Promise<StoredProof | undefined> {
@@ -119,7 +163,7 @@ export function repository(tx: Transaction, budget: Budget) {
       }
       throw new Error("Invalid verification state");
     },
-    async insertEligible(proof: StoredProof | undefined, stamp: string) {
+    async insertEligible(proof: StoredProof | undefined, stamp: string): Promise<void> {
       // Keep the same round trip for suppressed requests without storing a dummy code.
       await before();
       const rows = await tx.execute(sql`
@@ -131,8 +175,12 @@ export function repository(tx: Transaction, budget: Budget) {
         where ${proof !== undefined}::boolean returning id`);
       if (rows.length !== (proof ? 1 : 0)) throw new Error("Unexpected verification count");
     },
-    async lock(scope: Parameters<typeof accountKey>[1], key: Buffer) {
+    async lock(
+      scope: Parameters<typeof accountKey>[1],
+      key: Buffer,
+    ): Promise<{ id: string; marker: string | null }> {
       await before();
+
       return one(
         await tx.execute<{
           id: string;
@@ -143,7 +191,7 @@ export function repository(tx: Transaction, budget: Budget) {
           returning id, registration_verification_id as marker`),
       );
     },
-    async registrationOpen() {
+    async registrationOpen(): Promise<boolean> {
       // Postgres.js rethrows the original error only after rolling back its savepoint.
       // A different error means recovery itself failed. Never continue on that connection.
       let lookupError: unknown;
@@ -156,6 +204,7 @@ export function repository(tx: Transaction, budget: Budget) {
               .select({ mode: applicationSettings.registrationMode })
               .from(applicationSettings)
               .where(eq(applicationSettings.id, 1));
+
             return settings?.mode === "open";
           } catch (error) {
             lookupError = error;
@@ -167,10 +216,11 @@ export function repository(tx: Transaction, budget: Budget) {
           throw error;
         await before();
         await tx.execute(sql`select 1`);
+
         return false;
       }
     },
-    async remove(id: string) {
+    async remove(id: string): Promise<void> {
       await before();
       one(
         await tx
@@ -179,11 +229,16 @@ export function repository(tx: Transaction, budget: Budget) {
           .returning({ id: verifications.id }),
       );
     },
-    async window(addressId: string, ipId?: string, failurePeer?: string) {
+    async window(
+      addressId: string,
+      ipId?: string,
+      failurePeer?: string,
+    ): Promise<{ stamp: string; wait: number; id: string }> {
       // Issuance checks IP and email limits. Consumption checks only failed attempts by email.
       const issuing = ipId !== undefined;
       const history = issuing ? sql`request_times` : sql`failure_times`;
       await before();
+
       return one(
         await tx.execute<{ stamp: string; wait: number; id: string }>(sql`
           with sample as materialized (select clock_timestamp() as t),

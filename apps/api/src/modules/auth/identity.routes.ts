@@ -16,18 +16,18 @@ import {
 import { AuthUnavailable } from "./auth.service.ts";
 import { deliverySignal, header, trustedAddress } from "./auth-http.ts";
 import type { Delivery } from "./delivery.ts";
-import type { createIdentityService } from "./identity.service.ts";
+import type { IdentityService } from "./identity.service.ts";
 import { errors, protectedHttp } from "./protected-http.ts";
 import { type authEvents, deviceLabels } from "./security-events.ts";
-import type { createSessionService } from "./session.service.ts";
+import type { SessionService } from "./session.service.ts";
 import { readSessionCookie, removeCookie } from "./session-cookie.ts";
 import { SessionRejected } from "./session-guard.ts";
 
 type Options = {
   env: Pick<ApiEnv, "APP_URL" | "NODE_ENV">;
   events: ReturnType<typeof authEvents>;
-  sessions: ReturnType<typeof createSessionService>;
-  service: ReturnType<typeof createIdentityService>;
+  sessions: SessionService;
+  service: IdentityService;
   delivery: Delivery;
   fromNext: (request: FastifyRequest) => boolean;
 };
@@ -47,7 +47,7 @@ const confirmation = {
 export async function identityRoutes(
   app: FastifyInstance,
   { env, events, sessions, service, delivery, fromNext }: Options,
-) {
+): Promise<void> {
   const api = app.withTypeProvider<ZodTypeProvider>();
   protectedHttp(app, env.APP_URL);
   api.addHook("onClose", async () => events.close());
@@ -58,7 +58,7 @@ export async function identityRoutes(
     input: Input,
     step: "current" | "new" | "finish",
     code?: string,
-  ) {
+  ): Promise<void> {
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     const change = "expectedSessionId" in input;
     if (token === null || (!token && change)) return sendProblem(reply, change ? 401 : 400);
@@ -70,7 +70,7 @@ export async function identityRoutes(
     const eventType = change ? "email_change" : "account_recovery";
     let userId: string | null = null;
 
-    const record = (outcome: "success" | "failure" | "blocked") =>
+    const record = (outcome: "success" | "failure" | "blocked"): Promise<void> =>
       events.record(
         {
           ...deviceLabels(header(request, "user-agent") ?? ""),
@@ -83,8 +83,9 @@ export async function identityRoutes(
         budget,
       );
 
-    async function reject() {
+    async function reject(): Promise<void> {
       await record("failure");
+
       return reply.code(400).type("application/problem+json").send({
         code: invalid,
         requestId: request.id,
@@ -96,6 +97,7 @@ export async function identityRoutes(
     try {
       if (!change && token && (await sessions.current(token.digest, budget))) {
         slot?.release();
+
         return sendProblem(reply, 409);
       }
       const { replacementEmail } = input;
@@ -128,10 +130,12 @@ export async function identityRoutes(
         );
         if (message === null) {
           slot.release();
+
           return reject();
         }
         if (message) slot.deliver(message, budget.remaining(), deliverySignal(request, reply));
         else slot.hold();
+
         return reply.code(202).send({ resendAfterSeconds: 60, status: "accepted" });
       }
       if (!code) throw new Error("Missing identity proof");
@@ -152,6 +156,7 @@ export async function identityRoutes(
         else request.log.warn("Email change notification unavailable");
       }
       await record("success");
+
       return reply.send(confirmation[200].parse({ changed: true, recovery: result.recovery }));
     } catch (error) {
       if (error instanceof AuthUnavailable && error.uncertain) slot?.hold();

@@ -1,8 +1,7 @@
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { applicationSettings } from "../../db/schema/application-settings.ts";
 import { sessions, users, verifications } from "../../db/schema/auth.ts";
-import type { Budget } from "./auth.repository.ts";
-import { repository } from "./auth.repository.ts";
+import { type Budget, repository } from "./auth.repository.ts";
 import type { StoredIdentity } from "./identity-otp.ts";
 import { accountKey, type IdentityKind } from "./otp.ts";
 import type { SessionDatabase } from "./session.repository.ts";
@@ -10,12 +9,13 @@ import type { SessionDatabase } from "./session.repository.ts";
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 type Scope = Parameters<typeof accountKey>[1];
 
-export async function ownerAddress(db: SessionDatabase) {
+export async function ownerAddress(db: SessionDatabase): Promise<string> {
   const [owner] = await db
     .select({ email: users.email })
     .from(users)
     .innerJoin(applicationSettings, eq(applicationSettings.ownerUserId, users.id));
   if (!owner) throw new Error("Missing owner");
+
   return owner.email;
 }
 
@@ -26,7 +26,7 @@ export async function lockAccounting(
   addresses: string[],
   recovery?: { email: string; ip: string },
   client?: { ip: string | null },
-) {
+): Promise<(name: string) => { id: string; key: Buffer }> {
   const store = repository(tx, budget);
   const required: { scope: Scope; subject: string; group: number }[] = [...new Set(addresses)].map(
     (subject) => ({ group: 0, scope: "email", subject }),
@@ -48,9 +48,11 @@ export async function lockAccounting(
   const rows = new Map<string, { id: string; key: Buffer }>();
   for (const { scope, key, subject } of ordered)
     rows.set(scope === "email" ? subject : scope, { ...(await store.lock(scope, key)), key });
+
   return (name: string) => {
     const row = rows.get(name);
     if (!row) throw new Error("Missing accounting lock");
+
     return row;
   };
 }
@@ -80,6 +82,7 @@ export async function lockVerification(
     !authorizationExpiresAt
   )
     throw new Error("Invalid identity verification");
+
   return { ...row, addressChangeDigest, authorizationExpiresAt, authVersion, kind, userId };
 }
 
@@ -89,7 +92,7 @@ export async function deadline(
   stamp: string,
   sessionId: string | null,
   previous?: string,
-) {
+): Promise<{ authorizationExpiresAt: string; micros: string; validMs: number } | undefined> {
   await budget.beforeStatement(tx);
   const [row] = await tx.execute<{
     authorizationExpiresAt: string;
@@ -101,6 +104,7 @@ export async function deadline(
   (select least(created_at+interval '900 seconds',expires_at,created_at+interval '720 hours') from sessions where id=${sessionId}::uuid)) as end_at from input)
  select end_at::text as "authorizationExpiresAt",(extract(epoch from end_at)*1000000)::bigint::text as micros,
  floor(extract(epoch from least(end_at-t, interval '300 seconds'))*1000)::int as "validMs" from limits where t<end_at`);
+
   return row;
 }
 
@@ -109,7 +113,7 @@ export async function insertVerification(
   budget: Budget,
   record: StoredIdentity,
   stamp: string,
-) {
+): Promise<void> {
   const { micros, ...proof } = record;
   await budget.beforeStatement(tx);
   const [row] = await tx
@@ -135,7 +139,7 @@ export async function changeAddress(
   original: string,
   replacement: string,
   expiresAt: string,
-) {
+): Promise<boolean> {
   await budget.beforeStatement(tx);
   const [result] = await tx
     .update(users)
@@ -148,10 +152,15 @@ export async function changeAddress(
       ),
     )
     .returning({ id: users.id });
+
   return result !== undefined;
 }
 
-export async function lockAllSessions(tx: Transaction, budget: Budget, userId: string) {
+export async function lockAllSessions(
+  tx: Transaction,
+  budget: Budget,
+  userId: string,
+): Promise<void> {
   await budget.beforeStatement(tx);
   await tx
     .select({ id: sessions.id })

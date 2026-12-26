@@ -9,7 +9,7 @@ export type IdentityKind = Exclude<VerificationContext["kind"], "registration" |
 export type Proof = SignIn & { id: string; identifier: string };
 export type StoredProof = Proof & { codeDigest: Buffer };
 
-export function identifier(email: string, purpose: IdentityKind | "sign-in" = "sign-in") {
+export function identifier(email: string, purpose: IdentityKind | "sign-in" = "sign-in"): string {
   return createHash("sha256")
     .update(JSON.stringify(["taskimum.verification-identifier.v1", purpose, email]))
     .digest("hex");
@@ -19,13 +19,13 @@ export function accountKey(
   secret: Buffer,
   scope: typeof otpLimits.$inferSelect.scope,
   subject: string,
-) {
+): Buffer<ArrayBuffer> {
   return createHmac("sha256", secret)
     .update(JSON.stringify(["taskimum.otp-limit.v1", scope, subject]))
     .digest();
 }
 
-export function digest(secret: Buffer, proof: Proof, code: string) {
+export function digest(secret: Buffer, proof: Proof, code: string): Buffer<ArrayBuffer> {
   return createHmac("sha256", secret)
     .update(
       JSON.stringify([
@@ -42,7 +42,7 @@ export function digest(secret: Buffer, proof: Proof, code: string) {
     .digest();
 }
 
-export function matches(secret: Buffer, proof: StoredProof, code: string) {
+export function matches(secret: Buffer, proof: StoredProof, code: string): boolean {
   return (
     Buffer.isBuffer(proof.codeDigest) &&
     proof.codeDigest.length === 32 &&
@@ -54,10 +54,11 @@ export function newCode(
   secret: Buffer,
   previous: StoredProof | undefined,
   draw = () => randomInt(0, 1_000_000),
-) {
+): string {
   let code: string;
   do {
     code = String(draw()).padStart(6, "0");
   } while (previous && matches(secret, previous, code));
+
   return code;
 }

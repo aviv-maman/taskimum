@@ -19,6 +19,18 @@ import { readSessionCookie } from "./session-cookie.ts";
 import { lockIdentity, SessionRejected } from "./session-guard.ts";
 import { smtpSender } from "./smtp.ts";
 
+type Authentication = {
+  authenticate(cookie: string | undefined, budget: Budget): Promise<Actor>;
+  failure: (error: unknown) => 401 | 403 | 503;
+  mutationError: (request: FastifyRequest) => 403 | 415 | undefined;
+};
+
+type Actor = {
+  lock(tx: Parameters<Budget["beforeStatement"]>[0]): Promise<void>;
+  recheck(tx: Parameters<Budget["beforeStatement"]>[0]): Promise<void>;
+  userId: string;
+};
+
 export { backendBuild } from "./auth.schemas.ts";
 export { initializeOwner } from "./registration.service.ts";
 
@@ -28,7 +40,7 @@ export function registerAuthentication(
   env: ApiEnv,
   fromNext: (request: FastifyRequest) => boolean,
   build: { version: string; commit: string | null },
-) {
+): Authentication {
   const delivery = createDelivery(smtpSender(env.smtp), (outcome) => {
     if (outcome !== "accepted") app.log.warn(`authentication_email_${outcome}`);
   });
@@ -68,18 +80,20 @@ export function registerAuthentication(
     service: createOtpService(db, env),
     sessions,
   });
+
   return {
-    async authenticate(cookie: string | undefined, budget: Budget) {
+    async authenticate(cookie: string | undefined, budget: Budget): Promise<Actor> {
       const token = readSessionCookie(env.APP_URL, cookie);
       if (!token) throw new SessionRejected();
       const context = await sessions.authenticate(token.digest, undefined, budget);
       if (!context.onboardingComplete) throw new SessionRejected("FORBIDDEN");
+
       return {
-        async lock(tx: Parameters<Budget["beforeStatement"]>[0]) {
+        async lock(tx: Parameters<Budget["beforeStatement"]>[0]): Promise<void> {
           const { user } = await lockIdentity(tx, context, budget);
           if (!user.onboardingComplete) throw new SessionRejected("FORBIDDEN");
         },
-        async recheck(tx: Parameters<Budget["beforeStatement"]>[0]) {
+        async recheck(tx: Parameters<Budget["beforeStatement"]>[0]): Promise<void> {
           // Identity and onboarding are locked. Both expiry deadlines can still pass.
           const [active] = await sessionTiming(tx, context.userId, [context.sessionId], budget);
           if (!active) throw new SessionRejected();

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type FC, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Text } from "@astryxdesign/core/Text";
@@ -19,11 +19,17 @@ import {
 import { broadcast, confirmBrowser, reset, usePrivateOverlay } from "./browser-session";
 import { Codes } from "./codes";
 import { useCompletion } from "./completion-state";
-import { Email, Notice, Otp, Panel, Resend } from "./form";
+import { Email } from "./email";
 import { normalizeEmail, useFormState } from "./form-state";
 import { Fresh } from "./fresh";
+import { Notice } from "./notice";
+import { Otp } from "./otp";
+import { Panel } from "./panel";
+import { Resend } from "./resend";
 
-export function Identity({ session, onReturn }: { session?: Session; onReturn: () => void }) {
+type IdentityProps = Readonly<{ session?: Session; onReturn: () => void }>;
+
+export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
   const t = useTranslations("Auth");
   const show = useCompletion();
   const [original, setOriginal] = useState(session?.user.email ?? "");
@@ -52,12 +58,13 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           : steps.length - 1;
   const submitting = step === "new";
 
-  const existing = () => location.replace("/sign-in?existing=1");
+  const handleSignIn = (): void => location.replace("/sign-in?existing=1");
 
-  function unknown() {
+  function unknown(): void {
     state.cancelWait();
     if (session) {
       show({ kind: "unknown" });
+
       return;
     }
     setStep("unknown");
@@ -66,17 +73,20 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
     state.setMessage(t("unknown"));
   }
 
-  async function submit(resend = false) {
+  async function handleSubmit(resend = false): Promise<void> {
     if (!email || !replacementEmail || replacementEmail === email) {
       state.setMessage(t("badEmail"));
+
       return;
     }
     if (!session && !/^(?:[\da-f]{32}|[\da-f]{4}(?:-[\da-f]{4}){7})$/i.test(saved)) {
       state.setMessage(t("recoveryFailed"));
+
       return;
     }
     if (step !== "details" && !resend && !/^\d{6}$/.test(code)) {
       state.setCodeError(t("badCode"));
+
       return;
     }
     const recovery = { email, recoveryCode: saved, replacementEmail };
@@ -90,6 +100,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
       setCode("");
       if (!result || (!result.ok && result.status >= 500)) {
         unknown();
+
         return;
       }
       if (!result.ok) {
@@ -97,26 +108,31 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           state.cancelWait();
           setStep("details");
           setFresh(true);
+
           return;
         }
         if (!session && result.code === "INVALID_VERIFICATION_CODE")
           state.setMessage(t("recoveryFailed"));
         else state.error(result, t("recoveryFailed"));
+
         return;
       }
       reset();
       broadcast("account-change");
       if (!(await confirmBrowser())) {
         unknown();
+
         return;
       }
       if (session) {
         show({ kind: "updated", set: result.data.recovery });
+
         return;
       }
       setCodes(result.data.recovery);
       state.cancelWait();
       setStep("complete");
+
       return;
     }
     const result = await (!session
@@ -132,9 +148,11 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
         setStep("details");
         setCode("");
         setFresh(true);
+
         return;
       }
       state.error(result);
+
       return;
     }
     setCode("");
@@ -142,6 +160,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
     state.wait();
     state.setMessage(t(!session ? "requestHelp" : resend ? "latest" : "checkEmail"));
   }
+
   return (
     <Panel step={index} steps={steps} title={title}>
       {step === "complete" ? (
@@ -149,21 +168,21 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           <Text as="p">{t("complete")}</Text>
           {set ? (
             <Codes
-              pending={false}
-              save={() => {
+              isPending={false}
+              onSave={() => {
                 setCodes(null);
-                existing();
+                handleSignIn();
               }}
               set={set}
             />
           ) : (
-            <Button label={t("signIn")} onClick={existing} />
+            <Button label={t("signIn")} onClick={handleSignIn} />
           )}
         </>
       ) : step === "unknown" ? (
         <>
-          <Notice message={state.message} warning />
-          <Button label={t("existing")} onClick={existing} />
+          <Notice isWarning message={state.message} />
+          <Button label={t("existing")} onClick={handleSignIn} />
           <Button
             label={t("returnRecovery")}
             onClick={() => location.replace("/sign-in?recovery=1")}
@@ -174,26 +193,26 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void state.run(() => submit());
+            void state.run(() => handleSubmit());
           }}
         >
           <FormLayout>
             {step === "details" ? (
               <>
                 {!session ? (
-                  <Email change={setOriginal} label={t("original")} value={original} />
+                  <Email label={t("original")} onChange={setOriginal} value={original} />
                 ) : null}
                 <Email
-                  change={setAddress}
                   label={t("newEmail")}
                   name="replacementEmail"
+                  onChange={setAddress}
                   value={address}
                 />
               </>
             ) : (
               <Otp
-                change={setCode}
                 label={t(step === "current" ? "currentCode" : "newCode")}
+                onChange={setCode}
                 state={state}
                 value={code}
               />
@@ -221,7 +240,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
                 )}
               </Text>
             ) : null}
-            <Notice message={state.message} warning={state.warning} />
+            <Notice isWarning={state.warning} message={state.message} />
             <Button
               isLoading={state.pending}
               label={t(submitting ? "confirm" : step === "current" ? "verify" : "sendVerification")}
@@ -229,7 +248,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
               variant="primary"
             />
             {step !== "details" ? (
-              <Resend onClick={() => state.run(() => submit(true))} state={state} />
+              <Resend onClick={() => state.run(() => handleSubmit(true))} state={state} />
             ) : null}
             <Button
               isDisabled={state.pending}
@@ -242,7 +261,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
       )}
       {fresh ? (
         <Fresh
-          close={(outcome) => {
+          onClose={(outcome) => {
             setFresh(false);
             if (outcome) {
               setAddress("");
@@ -255,4 +274,4 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
       ) : null}
     </Panel>
   );
-}
+};

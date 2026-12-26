@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { type FC, type ReactElement, useMemo, useRef, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -9,7 +9,6 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/guarded-link";
-import { Exit } from "@/features/auth/browser";
 import {
   isCurrentSession,
   observeBrowser,
@@ -17,8 +16,10 @@ import {
   useBoundary,
   useSession,
 } from "@/features/auth/browser-session";
-import { Notice, Panel } from "@/features/auth/form";
+import { Exit } from "@/features/auth/exit";
 import { useFormState } from "@/features/auth/form-state";
+import { Notice } from "@/features/auth/notice";
+import { Panel } from "@/features/auth/panel";
 import { useUnsavedChanges } from "@/features/auth/use-unsaved-changes";
 import type { UpdateWorkspaceData, Workspace } from "@/lib/api/generated/types.gen";
 import { readWorkspace, saveWorkspace } from "./actions";
@@ -27,14 +28,17 @@ import { nameIssue } from "./validation";
 type Field = "name" | "timeZone";
 const fields = ["name", "timeZone"] as const;
 
-function zones(saved: string, draft: string, conflict?: string) {
+function zones(saved: string, draft: string, conflict?: string): string[] {
   const values = new Set(["UTC", saved, draft, ...Intl.supportedValuesOf("timeZone")]);
   if (conflict) values.add(conflict);
   for (let i = -14; i <= 12; i++) if (i) values.add(`Etc/GMT${i > 0 ? "+" : ""}${i}`);
+
   return [...values].sort();
 }
 
-export function WorkspaceSettings({ initial }: { initial: Workspace }) {
+type WorkspaceSettingsProps = Readonly<{ initial: Workspace }>;
+
+export const WorkspaceSettings: FC<WorkspaceSettingsProps> = ({ initial }) => {
   const t = useTranslations("Workspace");
   const auth = useTranslations("Auth");
   const projects = useTranslations("Projects");
@@ -58,7 +62,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
 
   useUnsavedChanges(dirty || unresolved);
 
-  function restore(value: Workspace) {
+  function handleRestore(value: Workspace): void {
     setDraft(value);
     setOriginal(value);
     setConflicts({});
@@ -66,17 +70,17 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
     state.setMessage("");
   }
 
-  function edit(field: Field, value: string) {
+  function handleEdit(field: Field, value: string): void {
     setDraft({ ...draft, [field]: value });
     if (field === "timeZone") setZoneError(false);
     state.setMessage("");
   }
 
-  function review(field: Field) {
+  function review(field: Field): ReactElement | null {
     const value = conflicts[field];
     if (value === undefined) return null;
 
-    function resolve(keep: boolean) {
+    function handleResolve(keep: boolean): void {
       setOriginal({ ...original, [field]: value });
       if (!keep) setDraft({ ...draft, [field]: value });
       const remaining = { ...conflicts };
@@ -97,14 +101,14 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
         title={t("conflict", { value })}
       >
         <HStack gap={2} wrap="wrap">
-          <Button label={t("use")} onClick={() => resolve(false)} type="button" />
-          <Button label={t("keep")} onClick={() => resolve(true)} type="button" />
+          <Button label={t("use")} onClick={() => handleResolve(false)} type="button" />
+          <Button label={t("keep")} onClick={() => handleResolve(true)} type="button" />
         </HStack>
       </Banner>
     );
   }
 
-  async function save(body: UpdateWorkspaceData["body"]) {
+  async function handleSave(body: UpdateWorkspaceData["body"]): Promise<void> {
     const result = await saveWorkspace(sessionId, initial.slug, body);
     if (!isCurrentSession(sessionId)) return;
     const latest =
@@ -117,20 +121,23 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
     if (observed === undefined) {
       retry();
       state.setMessage(auth("unavailable"));
+
       return;
     }
     if (observed?.sessionId !== sessionId) {
       reset();
       if (observed) location.replace("/");
       else location.reload();
+
       return;
     }
     if (result.ok) {
-      restore(result.data);
+      handleRestore(result.data);
       state.setMessage(t("saved"));
     } else if (latest) {
       if (!latest.ok) {
         state.error(latest);
+
         return;
       }
       const incoming: Partial<Record<Field, string>> = {};
@@ -160,7 +167,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
           }
           if (event.currentTarget.contains(document.activeElement))
             event.currentTarget.focus({ preventScroll: true });
-          void state.run(() => save(changes));
+          void state.run(() => handleSave(changes));
         }}
         tabIndex={-1}
       >
@@ -172,7 +179,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
               isDisabled={state.pending}
               isRequired
               label={t("name")}
-              onChange={(value) => edit("name", value)}
+              onChange={(value) => handleEdit("name", value)}
               value={draft.name}
               {...(issue ? { status: { message: t(issue), type: "error" as const } } : {})}
             />
@@ -188,7 +195,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
               isDisabled={state.pending}
               label={t("timeZone")}
               onChange={(value) => {
-                if (value) edit("timeZone", value);
+                if (value) handleEdit("timeZone", value);
               }}
               options={options}
               searchPlaceholder={t("search")}
@@ -205,7 +212,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
             <Button
               isDisabled={state.pending}
               label={auth("cancel")}
-              onClick={() => restore(original)}
+              onClick={() => handleRestore(original)}
               type="button"
             />
           </HStack>
@@ -215,7 +222,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
       <GuardedLink href="/" prefetch={false}>
         {projects("title")}
       </GuardedLink>
-      <Exit dirty={dirty || unresolved} />
+      <Exit isDirty={dirty || unresolved} />
     </Panel>
   );
-}
+};

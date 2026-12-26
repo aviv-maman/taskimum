@@ -4,7 +4,7 @@ import { cleanup, cleanupSchedule } from "./db/cleanup.ts";
 import { createDatabase } from "./db/client.ts";
 import { initializeOwner } from "./modules/auth/index.ts";
 
-async function start() {
+async function start(): Promise<void> {
   const env = readEnv();
   const database = createDatabase(env);
   const app = buildApi(env, database);
@@ -16,7 +16,7 @@ async function start() {
   app.addHook("onClose", schedule.drain);
   let closing = false;
 
-  async function shutdown() {
+  async function shutdown(): Promise<void> {
     if (closing) return;
     closing = true;
     schedule.stop();

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { type FC, useEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -13,14 +13,16 @@ import {
   useBoundary,
   useSession,
 } from "./browser-session";
-import { Notice, Otp, Resend } from "./form";
 import { useFormState } from "./form-state";
+import { Notice } from "./notice";
+import { Otp } from "./otp";
+import { Resend } from "./resend";
 
-export function Fresh({
-  close,
-}: {
-  close: (outcome?: "fresh" | "stale" | "freshUnknown", replacement?: string) => void;
-}) {
+type FreshProps = Readonly<{
+  onClose: (outcome?: "fresh" | "stale" | "freshUnknown", replacement?: string) => void;
+}>;
+
+export const Fresh: FC<FreshProps> = ({ onClose }) => {
   const t = useTranslations("Auth");
   const session = useSession();
   const { dismissed } = useBoundary();
@@ -33,23 +35,25 @@ export function Fresh({
 
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
     };
   }, []);
 
-  function cancel() {
+  function handleCancel(): void {
     cancelled.current = true;
     setCode("");
-    close();
+    onClose();
   }
 
-  async function send() {
+  async function handleSend(): Promise<void> {
     const result = await requestFresh({ expectedSessionId });
     if (cancelled.current || !mounted.current) return;
     if (!result.ok) {
-      if (result.code === "SESSION_CHANGED") return close("stale");
+      if (result.code === "SESSION_CHANGED") return onClose("stale");
       state.error(result);
+
       return;
     }
     setSent(true);
@@ -58,17 +62,19 @@ export function Fresh({
     state.setMessage(t("accepted"));
   }
 
-  async function confirm() {
+  async function handleConfirm(): Promise<void> {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setCodeError(t("badCode"));
+
       return;
     }
     const result = await verifyFresh({ code, expectedSessionId }).catch(() => undefined);
     setCode("");
     if (result && !result.ok && result.status < 500) {
       if (cancelled.current || !mounted.current) return;
-      if (result.code === "SESSION_CHANGED") return close("stale");
+      if (result.code === "SESSION_CHANGED") return onClose("stale");
       state.error(result);
+
       return;
     }
 
@@ -86,30 +92,35 @@ export function Fresh({
     if (!result?.ok) {
       if (observed?.sessionId !== expectedSessionId) {
         location.reload();
+
         return;
       }
       if (cancelled.current || !mounted.current) return;
-      close("freshUnknown");
+      onClose("freshUnknown");
+
       return;
     }
     const replacement = result.data.sessionId;
     if (result.data.user.id !== session.user.id || observed?.sessionId !== replacement) {
       location.reload();
+
       return;
     }
     if (!isCurrentSession(replacement)) return;
     broadcast("replacement");
     if (cancelled.current || dismissed()) {
       location.reload();
+
       return;
     }
-    close("fresh", replacement);
+    onClose("fresh", replacement);
   }
+
   return (
     <Dialog
       isOpen
       onOpenChange={(open) => {
-        if (!open) cancel();
+        if (!open) handleCancel();
       }}
       padding={5}
       purpose="form"
@@ -119,11 +130,11 @@ export function Fresh({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void state.run(sent ? confirm : send);
+          void state.run(sent ? handleConfirm : handleSend);
         }}
       >
         <FormLayout>
-          {sent ? <Otp change={setCode} state={state} value={code} /> : null}
+          {sent ? <Otp onChange={setCode} state={state} value={code} /> : null}
           <Notice message={state.message} />
           <Button
             isLoading={state.pending}
@@ -131,10 +142,10 @@ export function Fresh({
             type="submit"
             variant="primary"
           />
-          {sent ? <Resend onClick={() => state.run(send)} state={state} /> : null}
-          <Button label={t("cancel")} onClick={cancel} type="button" />
+          {sent ? <Resend onClick={() => state.run(handleSend)} state={state} /> : null}
+          <Button label={t("cancel")} onClick={handleCancel} type="button" />
         </FormLayout>
       </form>
     </Dialog>
   );
-}
+};

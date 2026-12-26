@@ -33,7 +33,7 @@ export function sendProblem(
   status: number,
   error?: unknown,
   conflicts?: ("name" | "timeZone" | "registrationMode")[],
-) {
+): FastifyReply {
   const errors = hasZodFastifySchemaValidationErrors(error)
     ? error.validation.map((issue) => ({
         code: issue.keyword,
@@ -41,6 +41,7 @@ export function sendProblem(
           issue.instancePath.slice(1).replaceAll("/", ".") || error.validationContext || "request",
       }))
     : undefined;
+
   return reply
     .code(status)
     .header("cache-control", "no-store")
@@ -55,7 +56,7 @@ export function sendProblem(
     });
 }
 
-export function errorStatus(error: unknown) {
+export function errorStatus(error: unknown): number {
   if (
     error instanceof Error &&
     "statusCode" in error &&
@@ -64,5 +65,6 @@ export function errorStatus(error: unknown) {
   ) {
     return error.statusCode;
   }
+
   return 500;
 }

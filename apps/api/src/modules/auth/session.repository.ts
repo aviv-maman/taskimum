@@ -5,6 +5,18 @@ import { applicationSettings } from "../../db/schema/application-settings.ts";
 import { sessions, users } from "../../db/schema/auth.ts";
 import type { Budget } from "./auth.repository.ts";
 
+type SessionTiming = { id: string; fresh: boolean; stamp: string };
+
+export type Account = {
+  authVersion: bigint;
+  email: string;
+  emailVerified: boolean;
+  id: string;
+  name: string;
+  onboardingComplete: boolean;
+  owner: boolean;
+};
+
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 export type SessionDatabase = PostgresJsDatabase & { $client: Sql };
 export type Device = Pick<typeof sessions.$inferInsert, "browserFamily" | "osFamily" | "ipAddress">;
@@ -34,7 +46,18 @@ export async function activeSessions(
   userId: string,
   sessionId: string,
   budget: Budget,
-) {
+): Promise<
+  | {
+      browserFamily: string | null;
+      ipAddress: string | null;
+      osFamily: string | null;
+      sessionId: string;
+      createdAt: string;
+      current: boolean;
+      expiresAt: string;
+    }[]
+  | undefined
+> {
   budget.check();
   const rows = await db
     .select({
@@ -50,6 +73,7 @@ export async function activeSessions(
     .orderBy(sessions.id);
   budget.check();
   if (!rows.some((row) => row.sessionId === sessionId)) return;
+
   return rows.map((row) => ({
     ...row,
     createdAt: new Date(row.createdAt).toISOString(),
@@ -58,7 +82,12 @@ export async function activeSessions(
   }));
 }
 
-export async function lockSessions(tx: Transaction, userId: string, ids: string[], budget: Budget) {
+export async function lockSessions(
+  tx: Transaction,
+  userId: string,
+  ids: string[],
+  budget: Budget,
+): Promise<SessionTiming[]> {
   await budget.beforeStatement(tx);
   await tx
     .select({ id: sessions.id })
@@ -66,6 +95,7 @@ export async function lockSessions(tx: Transaction, userId: string, ids: string[
     .where(and(eq(sessions.userId, userId), inArray(sessions.id, ids)))
     .orderBy(sessions.id)
     .for("update");
+
   return sessionTiming(tx, userId, ids, budget);
 }
 
@@ -74,8 +104,9 @@ export async function sessionTiming(
   userId: string,
   ids: string[],
   budget: Budget,
-) {
+): Promise<SessionTiming[]> {
   await budget.beforeStatement(tx);
+
   return tx.execute<{
     id: string;
     fresh: boolean;
@@ -85,7 +116,11 @@ export async function sessionTiming(
     where user_id=${userId} and ${inArray(sessions.id, ids)} and t < ${deadline}`);
 }
 
-export async function extendSession(tx: Transaction, digest: Buffer, budget: Budget) {
+export async function extendSession(
+  tx: Transaction,
+  digest: Buffer,
+  budget: Budget,
+): Promise<{ expiresAt: string; renewAfter: string | null; sessionId: string } | undefined> {
   await budget.beforeStatement(tx);
   const [locked] = await tx
     .select({ id: sessions.id })
@@ -119,15 +154,22 @@ export async function extendSession(tx: Transaction, digest: Buffer, budget: Bud
     .where(eq(sessions.id, locked.id))
     .returning(timing);
   if (!updated) throw new Error("Session renewal failed");
+
   return updated;
 }
 
-export async function deleteSession(tx: Transaction, userId: string, id: string, budget: Budget) {
+export async function deleteSession(
+  tx: Transaction,
+  userId: string,
+  id: string,
+  budget: Budget,
+): Promise<boolean> {
   await budget.beforeStatement(tx);
   const rows = await tx
     .delete(sessions)
     .where(and(eq(sessions.userId, userId), eq(sessions.id, id)))
     .returning({ id: sessions.id });
+
   return rows.length === 1;
 }
 
@@ -136,7 +178,7 @@ export async function discardUndelivered(
   userId: string,
   sessionId: string,
   budget: Budget,
-) {
+): Promise<void> {
   const pool = db.$client;
   const available = budget.remaining() - pool.options.cancel_timeout * 1000;
   if (available <= 0 || budget.signal.aborted) return;
@@ -144,7 +186,11 @@ export async function discardUndelivered(
   await pool`delete from sessions where id=${sessionId} and user_id=${userId}`.signal(stop);
 }
 
-export async function revokeAccount(tx: Transaction, userId: string, budget: Budget) {
+export async function revokeAccount(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<void> {
   await budget.beforeStatement(tx);
   const [updated] = await tx
     .update(users)
@@ -156,10 +202,11 @@ export async function revokeAccount(tx: Transaction, userId: string, budget: Bud
   await tx.delete(sessions).where(eq(sessions.userId, userId));
 }
 
-export async function connectionId(tx: Transaction, budget: Budget) {
+export async function connectionId(tx: Transaction, budget: Budget): Promise<number> {
   await budget.beforeStatement(tx);
   const [row] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
   if (!row) throw new Error("Missing database connection");
+
   return row.pid;
 }
 
@@ -169,8 +216,9 @@ export function sessionPresent(
   userId: string,
   id: string,
   budget: Budget,
-) {
+): Promise<boolean | undefined> {
   const pool = db.$client;
+
   return budget.reconcile(
     pool,
     pid,
@@ -183,7 +231,13 @@ export function sessionPresent(
   );
 }
 
-export async function lookupSession(db: PostgresJsDatabase, digest: Buffer, budget: Budget) {
+export async function lookupSession(
+  db: PostgresJsDatabase,
+  digest: Buffer,
+  budget: Budget,
+): Promise<
+  (Account & { expiresAt: string; renewAfter: string | null; sessionId: string }) | undefined
+> {
   budget.check();
   const [row] = await db
     .select({ ...timing, ...account })
@@ -198,10 +252,15 @@ export async function lookupSession(db: PostgresJsDatabase, digest: Buffer, budg
       ),
     );
   budget.check();
+
   return row;
 }
 
-export async function lockAccount(tx: Transaction, userId: string, budget: Budget) {
+export async function lockAccount(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<Account | undefined> {
   await budget.beforeStatement(tx);
   const [user] = await tx
     .select(account)
@@ -209,6 +268,7 @@ export async function lockAccount(tx: Transaction, userId: string, budget: Budge
     .leftJoin(applicationSettings, ownerMatch)
     .where(eq(users.id, userId))
     .for("update", { of: users });
+
   return user;
 }
 
@@ -219,7 +279,7 @@ export async function insertSession(
   device: Device,
   budget: Budget,
   lockedAt?: string,
-) {
+): Promise<{ expiresAt: string; renewAfter: string | null; sessionId: string; stamp: string }> {
   let stamp = lockedAt;
   if (!stamp) {
     await budget.beforeStatement(tx);
@@ -242,10 +302,16 @@ export async function insertSession(
     })
     .returning(timing);
   if (!session) throw new Error("Session insert failed");
+
   return { ...session, stamp };
 }
 
-export async function recordLogin(tx: Transaction, userId: string, stamp: string, budget: Budget) {
+export async function recordLogin(
+  tx: Transaction,
+  userId: string,
+  stamp: string,
+  budget: Budget,
+): Promise<void> {
   await budget.beforeStatement(tx);
   const [updated] = await tx
     .update(users)
