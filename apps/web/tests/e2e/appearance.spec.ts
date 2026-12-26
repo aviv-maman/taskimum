@@ -38,6 +38,7 @@ test("appearance is present before hydration, persists on 404s and clears for Sy
   await expect(mode(page, "System")).toBeChecked();
   await expect(html).not.toHaveAttribute("data-theme", /.+/);
   const brand = page.getByRole("banner").getByRole("link", { name: "Taskimum" });
+
   const color = () => brand.evaluate((element) => getComputedStyle(element).color);
   const light = await color();
   await page.emulateMedia({ colorScheme: "dark" });
@@ -94,6 +95,18 @@ test("an appearance save failure warns once and keeps the selection and draft", 
   await expect(mode(page, "Light")).toBeChecked();
   await expect(mode(page, "Light")).toBeFocused();
   await expect(email).toHaveValue("draft");
+  await page.setViewportSize({ height: 640, width: 320 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "20px";
+  });
+  const warning = page.getByText(/Your appearance has changed/);
+  await expect(warning).toBeInViewport();
+  expect(
+    await warning.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   expect(calls).toBe(1);
 });
 

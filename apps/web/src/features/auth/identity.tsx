@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { VStack } from "@astryxdesign/core/Stack";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
@@ -17,7 +17,7 @@ import {
   verifyNew,
   verifyOriginal,
 } from "./actions";
-import { broadcast, confirmBrowser, reset } from "./browser-session";
+import { broadcast, confirmBrowser, reset, usePrivateOverlay } from "./browser-session";
 import { Codes } from "./codes";
 import { useCompletion } from "./completion-state";
 import { Email, Notice, Otp, Panel, Resend } from "./form";
@@ -31,7 +31,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [saved, setSaved] = useState("");
-  const [fresh, setFresh] = useState(false);
+  const [fresh, setFresh] = usePrivateOverlay(false);
   const [step, setStep] = useState<"details" | "current" | "new" | "unknown" | "complete">(
     "details",
   );
@@ -77,7 +77,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
       return;
     }
     if (step !== "details" && !resend && !/^\d{6}$/.test(code)) {
-      state.setMessage(t("badCode"));
+      state.setCodeError(t("badCode"));
       return;
     }
     const recovery = { email, recoveryCode: saved, replacementEmail };
@@ -100,7 +100,9 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           setFresh(true);
           return;
         }
-        state.error(result, t("recoveryFailed"));
+        if (!session && result.code === "INVALID_VERIFICATION_CODE")
+          state.setMessage(t("recoveryFailed"));
+        else state.error(result, t("recoveryFailed"));
         return;
       }
       reset();
@@ -161,7 +163,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
         </>
       ) : step === "unknown" ? (
         <>
-          <Notice message={state.message} />
+          <Notice message={state.message} warning />
           <Button label={t("existing")} onClick={existing} />
           <Button
             label={t("returnRecovery")}
@@ -176,7 +178,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
             void state.run(() => submit());
           }}
         >
-          <VStack gap={4}>
+          <FormLayout>
             {step === "details" ? (
               <>
                 {!session ? (
@@ -193,6 +195,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
               <Otp
                 change={setCode}
                 label={t(step === "current" ? "currentCode" : "newCode")}
+                state={state}
                 value={code}
               />
             )}
@@ -219,7 +222,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
                 )}
               </Text>
             ) : null}
-            <Notice message={state.message} />
+            <Notice message={state.message} warning={state.warning} />
             <Button
               isLoading={state.pending}
               label={t(submitting ? "confirm" : step === "current" ? "verify" : "sendVerification")}
@@ -235,7 +238,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
               onClick={onReturn}
               type="button"
             />
-          </VStack>
+          </FormLayout>
         </form>
       )}
       {fresh ? (
@@ -245,6 +248,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
             if (outcome) {
               setAddress("");
               setCode("");
+              state.setWarning(outcome === "freshUnknown");
               state.setMessage(t(outcome));
             }
           }}

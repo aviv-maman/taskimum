@@ -16,6 +16,11 @@
 
 ### Changed
 
+- Taskimum now uses the standard Astryx Neutral appearance throughout the application.
+- Unsaved profile, onboarding and workspace edits are protected when you leave. If a session check
+  temporarily fails, retrying it preserves your draft when the same session returns.
+- Workspace conflicts show both choices beside each affected field. Resolving a conflict returns
+  keyboard focus to that field.
 - API startup requires two independent OTP secrets and a matching database fingerprint. On new
   installations,
   [configure the keys](docs/planning/04-configuration.md#authentication-configuration) and run

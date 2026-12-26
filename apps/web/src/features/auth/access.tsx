@@ -2,7 +2,7 @@ import "server-only";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { currentSession } from "@/lib/api/client";
-import { Boundary, Unavailable } from "./browser";
+import { AccountBoundary, Unavailable } from "./browser";
 import { withDestination } from "./destination";
 
 export async function Protected({
@@ -26,13 +26,13 @@ export async function Protected({
     redirect(withDestination("/onboarding", path));
   if (path === "/onboarding" && session.data.user.onboardingComplete) redirect("/");
   return (
-    <Boundary
-      key={session.data.sessionId}
+    <AccountBoundary
+      key={session.data.user.id}
       serverTime={Date.now()}
       session={session.data}
       verifyWorkspace={path === "/" || path.startsWith("/workspaces/")}
     >
       {children}
-    </Boundary>
+    </AccountBoundary>
   );
 }

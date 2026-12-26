@@ -22,7 +22,7 @@ export function Completion({ children }: { children: ReactNode }) {
           <Codes pending={false} save={next} set={outcome.set} />
         ) : (
           <>
-            {outcome.kind !== "updated" ? <Notice message={t(outcome.kind)} /> : null}
+            {outcome.kind !== "updated" ? <Notice message={t(outcome.kind)} warning /> : null}
             <Button label={t("existing")} onClick={next} />
             {outcome.kind === "unknown" ? (
               <Button

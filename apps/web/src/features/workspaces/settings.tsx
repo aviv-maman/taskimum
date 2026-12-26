@@ -1,33 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
+import { GuardedLink } from "@/components/guarded-link";
 import { Exit } from "@/features/auth/browser";
 import {
   isCurrentSession,
   observeBrowser,
   reset,
+  useBoundary,
   useSession,
 } from "@/features/auth/browser-session";
 import { Notice, Panel } from "@/features/auth/form";
 import { useFormState } from "@/features/auth/form-state";
+import { useUnsavedChanges } from "@/features/auth/use-unsaved-changes";
 import type { UpdateWorkspaceData, Workspace } from "@/lib/api/generated/types.gen";
-import { historyPosition } from "@/lib/history";
 import { readWorkspace, saveWorkspace } from "./actions";
 import { nameIssue } from "./validation";
 
 type Field = "name" | "timeZone";
 const fields = ["name", "timeZone"] as const;
 
-function zones(current: string) {
-  const values = new Set(["UTC", current, ...Intl.supportedValuesOf("timeZone")]);
+function zones(saved: string, draft: string, conflict?: string) {
+  const values = new Set(["UTC", saved, draft, ...Intl.supportedValuesOf("timeZone")]);
+  if (conflict) values.add(conflict);
   for (let i = -14; i <= 12; i++) if (i) values.add(`Etc/GMT${i > 0 ? "+" : ""}${i}`);
   return [...values].sort();
 }
@@ -38,51 +41,23 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
   const projects = useTranslations("Projects");
   const { sessionId } = useSession();
   const state = useFormState();
+  const { overlayVersion, retry } = useBoundary();
   const [original, setOriginal] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [conflicts, setConflicts] = useState<Partial<Record<Field, string>>>({});
-  const [options] = useState(() => zones(initial.timeZone));
+  const nameInput = useRef<HTMLInputElement>(null);
+  const zoneTrigger = useRef<HTMLElement>(null);
+  const options = useMemo(
+    () => zones(original.timeZone, draft.timeZone, conflicts.timeZone),
+    [original.timeZone, draft.timeZone, conflicts.timeZone],
+  );
   const [zoneError, setZoneError] = useState(false);
   const issue = nameIssue(draft.name);
   const dirty = fields.some((field) => draft[field] !== original[field]);
   const unresolved = Object.keys(conflicts).length > 0;
   const disabled = !dirty || state.pending || unresolved || issue !== undefined || zoneError;
 
-  useEffect(() => {
-    if (!dirty && !unresolved) return;
-
-    function warn(event: BeforeUnloadEvent) {
-      if (isCurrentSession(sessionId)) event.preventDefault();
-    }
-    const path = location.pathname;
-    let index = historyPosition();
-    let restoring = false;
-
-    function traverse(event: Event) {
-      if (!isCurrentSession(sessionId)) return;
-      if (location.pathname === path) {
-        index = historyPosition();
-        if (restoring) {
-          restoring = false;
-          event.preventDefault();
-        }
-        return;
-      }
-      if (window.confirm(t("leave"))) return;
-      event.preventDefault();
-      restoring = true;
-      const current = historyPosition();
-      if (index !== current) history.go(index - current);
-      else history.forward();
-    }
-
-    window.addEventListener("beforeunload", warn);
-    window.addEventListener("taskimum:traverse", traverse);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("taskimum:traverse", traverse);
-    };
-  }, [dirty, unresolved, sessionId, t]);
+  useUnsavedChanges(dirty || unresolved);
 
   function restore(value: Workspace) {
     setDraft(value);
@@ -108,17 +83,25 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
       const remaining = { ...conflicts };
       delete remaining[field];
       setConflicts(remaining);
+      const target = field === "name" ? nameInput : zoneTrigger;
+      target.current?.focus({ preventScroll: true });
       state.setMessage("");
     }
 
     return (
-      <VStack gap={2}>
-        <Text as="p">{t("conflict", { value })}</Text>
+      <Banner
+        aria-label={t(field)}
+        collapsible={false}
+        isDismissable={false}
+        role="group"
+        status="warning"
+        title={t("conflict", { value })}
+      >
         <HStack gap={2} wrap="wrap">
           <Button label={t("use")} onClick={() => resolve(false)} type="button" />
           <Button label={t("keep")} onClick={() => resolve(true)} type="button" />
         </HStack>
-      </VStack>
+      </Banner>
     );
   }
 
@@ -133,6 +116,7 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
     const observed = await observeBrowser();
     if (!isCurrentSession(sessionId)) return;
     if (observed === undefined) {
+      retry();
       state.setMessage(auth("unavailable"));
       return;
     }
@@ -181,9 +165,10 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
         }}
         tabIndex={-1}
       >
-        <VStack gap={5}>
+        <FormLayout>
           <VStack gap={2}>
             <TextInput
+              ref={nameInput}
               htmlName="name"
               isDisabled={state.pending}
               isRequired
@@ -196,6 +181,8 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
           </VStack>
           <VStack gap={2}>
             <Selector
+              key={overlayVersion}
+              ref={zoneTrigger}
               description={t("hint")}
               emptySearchText={t("empty")}
               hasSearch
@@ -223,18 +210,12 @@ export function WorkspaceSettings({ initial }: { initial: Workspace }) {
               type="button"
             />
           </HStack>
-        </VStack>
+        </FormLayout>
       </form>
       <Divider />
-      <Link
-        href="/"
-        onNavigate={(event) => {
-          if ((dirty || unresolved) && !window.confirm(t("leave"))) event.preventDefault();
-        }}
-        prefetch={false}
-      >
+      <GuardedLink href="/" prefetch={false}>
         {projects("title")}
-      </Link>
+      </GuardedLink>
       <Exit dirty={dirty || unresolved} />
     </Panel>
   );

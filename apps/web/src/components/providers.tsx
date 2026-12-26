@@ -1,7 +1,6 @@
 "use client";
 
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { InternationalizationProvider } from "@astryxdesign/core/i18n";
 import { LinkProvider } from "@astryxdesign/core/Link";
 import { Theme } from "@astryxdesign/core/theme";
@@ -9,6 +8,7 @@ import { useLocale } from "next-intl";
 import { defaultThemeSlug, themes } from "@/astryx-themes";
 import { type Appearance, AppFrame } from "./app-frame";
 import { saveAppearance } from "./appearance-action";
+import { GuardedLink } from "./guarded-link";
 
 export function Providers({
   children,
@@ -51,7 +51,7 @@ export function Providers({
   return (
     <InternationalizationProvider locale={locale}>
       <Theme mode={mode} theme={themes[defaultThemeSlug]}>
-        <LinkProvider component={Link}>
+        <LinkProvider component={GuardedLink}>
           <AppFrame mode={mode} onModeChange={change} warning={warning}>
             {children}
           </AppFrame>

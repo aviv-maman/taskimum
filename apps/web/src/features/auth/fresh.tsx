@@ -1,23 +1,43 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { VStack } from "@astryxdesign/core/Stack";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { useTranslations } from "next-intl";
 import { requestFresh, verifyFresh } from "./actions";
-import { broadcast, confirmBrowser, reset, useSession } from "./browser-session";
+import {
+  broadcast,
+  isCurrentSession,
+  observeBrowser,
+  reset,
+  useBoundary,
+  useSession,
+} from "./browser-session";
 import { Notice, Otp, Resend } from "./form";
 import { useFormState } from "./form-state";
 
-export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void }) {
+export function Fresh({
+  close,
+}: {
+  close: (outcome?: "fresh" | "stale" | "freshUnknown", replacement?: string) => void;
+}) {
   const t = useTranslations("Auth");
   const session = useSession();
+  const { dismissed } = useBoundary();
   const [expectedSessionId] = useState(session.sessionId);
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const cancelled = useRef(false);
+  const mounted = useRef(true);
   const state = useFormState();
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   function cancel() {
     cancelled.current = true;
@@ -27,7 +47,7 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
 
   async function send() {
     const result = await requestFresh({ expectedSessionId });
-    if (cancelled.current) return;
+    if (cancelled.current || !mounted.current) return;
     if (!result.ok) {
       if (result.code === "SESSION_CHANGED") return close("stale");
       state.error(result);
@@ -41,31 +61,50 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
 
   async function confirm() {
     if (!/^[0-9]{6}$/.test(code)) {
-      state.setMessage(t("badCode"));
+      state.setCodeError(t("badCode"));
       return;
     }
     const result = await verifyFresh({ code, expectedSessionId }).catch(() => undefined);
     setCode("");
-    if (!result?.ok) {
-      if (result?.code === "SESSION_CHANGED") return close("stale");
-      if (result) state.error(result, t("freshUnknown"));
-      else state.setMessage(t("freshUnknown"));
-      if (!result || result.status >= 500) {
-        if (!(await confirmBrowser(expectedSessionId))) location.reload();
-      }
+    if (result && !result.ok && result.status < 500) {
+      if (cancelled.current || !mounted.current) return;
+      if (result.code === "SESSION_CHANGED") return close("stale");
+      state.error(result);
       return;
     }
-    reset(result.data.sessionId);
-    broadcast("replacement");
+
+    // A cookie write can remount this session while the read is in flight.
+    // Register that transition first so the new boundary won't invalidate the read.
     if (
-      cancelled.current ||
-      result.data.user.id !== session.user.id ||
-      !(await confirmBrowser(result.data.sessionId))
-    ) {
+      result?.ok &&
+      result.data.user.id === session.user.id &&
+      isCurrentSession(expectedSessionId)
+    )
+      reset(result.data.sessionId);
+
+    // A cancelled action can still have rotated the browser credential.
+    const observed = await observeBrowser();
+    if (!result?.ok) {
+      if (observed?.sessionId !== expectedSessionId) {
+        location.reload();
+        return;
+      }
+      if (cancelled.current || !mounted.current) return;
+      close("freshUnknown");
+      return;
+    }
+    const replacement = result.data.sessionId;
+    if (result.data.user.id !== session.user.id || observed?.sessionId !== replacement) {
       location.reload();
       return;
     }
-    close("fresh");
+    if (!isCurrentSession(replacement)) return;
+    broadcast("replacement");
+    if (cancelled.current || dismissed()) {
+      location.reload();
+      return;
+    }
+    close("fresh", replacement);
   }
   return (
     <Dialog
@@ -78,13 +117,14 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
     >
       <DialogHeader subtitle={t("freshInfo")} title={t("prompt")} />
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void state.run(sent ? confirm : send);
         }}
       >
-        <VStack gap={3}>
-          {sent ? <Otp change={setCode} value={code} /> : null}
+        <FormLayout>
+          {sent ? <Otp change={setCode} state={state} value={code} /> : null}
           <Notice message={state.message} />
           <Button
             isLoading={state.pending}
@@ -94,7 +134,7 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
           />
           {sent ? <Resend onClick={() => state.run(send)} state={state} /> : null}
           <Button label={t("cancel")} onClick={cancel} type="button" />
-        </VStack>
+        </FormLayout>
       </form>
     </Dialog>
   );

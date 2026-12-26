@@ -1,42 +1,29 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useContext, useEffect, useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { useFormatter, useTranslations } from "next-intl";
+import { Timestamp } from "@astryxdesign/core/Timestamp";
+import { useTranslations } from "next-intl";
+import { GuardedLink } from "@/components/guarded-link";
 import type {
   ListSessionsResponse,
   RecoveryCodeStatusResponse,
 } from "@/lib/api/generated/types.gen";
 import { finishSetup, revoke, saveName } from "./actions";
 import { Exit } from "./browser";
-import { leaveOnboarding, useSession } from "./browser-session";
+import { leaveOnboarding, RecoveryReview, usePrivateOverlay, useSession } from "./browser-session";
 import { SetupCodes } from "./codes";
 import { Notice, Panel } from "./form";
 import { useFormState } from "./form-state";
 import { Identity } from "./identity";
-
-function Avatar({ name, id }: { name: string; id: string }) {
-  const parts = name.trim().split(/\s+/);
-  const initials = parts
-    .filter((_, i) => i === 0 || i === parts.length - 1)
-    .map((p) => Array.from(p)[0])
-    .join("")
-    .toUpperCase();
-  const hue = Number.parseInt(id.slice(-5), 16) % 360;
-  return (
-    <span
-      aria-hidden="true"
-      className="auth-avatar"
-      style={{ backgroundColor: `hsl(${hue} 50% 34%)` }}
-    >
-      {initials}
-    </span>
-  );
-}
+import { useUnsavedChanges } from "./use-unsaved-changes";
 
 export function Profile({
   onboarding = false,
@@ -53,7 +40,13 @@ export function Profile({
   const [name, setName] = useState(user.name);
   const [saved, setSaved] = useState(user.name);
   const [next, setNext] = useState(false);
+  const review = useContext(RecoveryReview);
+  useEffect(() => {
+    if (onboarding && review?.target) setNext(true);
+  }, [onboarding, review]);
   const state = useFormState();
+
+  useUnsavedChanges(saved !== name);
 
   async function save() {
     const value = name.trim();
@@ -101,14 +94,23 @@ export function Profile({
             void state.run(save);
           }}
         >
-          <VStack gap={4}>
+          <FormLayout>
             <HStack align="center" gap={3}>
-              <Avatar id={user.id} name={name} />
-              <Text>{user.email}</Text>
+              <Avatar
+                aria-hidden="true"
+                data-testid="profile-avatar"
+                name={name}
+                size="lg"
+                tooltip={false}
+              />
+              <StackItem size="fill">
+                <Text>{user.email}</Text>
+              </StackItem>
             </HStack>
             <TextInput
               autoComplete="name"
               htmlName="name"
+              isDisabled={state.pending}
               isRequired
               label={t("name")}
               onChange={setName}
@@ -121,13 +123,13 @@ export function Profile({
               type="submit"
               variant="primary"
             />
-          </VStack>
+          </FormLayout>
         </form>
       )}
       {!onboarding ? (
-        <Link href="/settings/security" prefetch={false}>
+        <GuardedLink href="/settings/security" prefetch={false}>
           {t("sessionsLink")}
-        </Link>
+        </GuardedLink>
       ) : null}
       <Exit dirty={saved !== name} />
     </Panel>
@@ -138,12 +140,12 @@ export function AccountLinks() {
   const t = useTranslations("Auth");
   return (
     <HStack align="center" gap={4} wrap="wrap">
-      <Link href="/settings/profile" prefetch={false}>
+      <GuardedLink href="/settings/profile" prefetch={false}>
         {t("profile")}
-      </Link>
-      <Link href="/settings/security" prefetch={false}>
+      </GuardedLink>
+      <GuardedLink href="/settings/security" prefetch={false}>
         {t("sessionsLink")}
-      </Link>
+      </GuardedLink>
       <Exit />
     </HStack>
   );
@@ -158,16 +160,19 @@ export function Security({
 }) {
   const session = useSession();
   const t = useTranslations("Auth");
-  const format = useFormatter();
   const [change, setChange] = useState(false);
-  const [target, setTarget] = useState<string>();
+  const [target, setTarget] = usePrivateOverlay<{ id: string; device: string } | undefined>(
+    undefined,
+  );
+  const [ending, setEnding] = useState<string>();
   const state = useFormState();
 
   async function end(id: string) {
+    setTarget(undefined);
+    setEnding(id);
     const result = await revoke(id, { confirmed: true });
     if (!result.ok) {
       state.setMessage(t("revokeUnknown"));
-      setTarget(undefined);
       return;
     }
     location.reload();
@@ -185,41 +190,64 @@ export function Security({
             ? `${row.browserFamily} on ${row.osFamily}`
             : t("device");
 
-        const date = (value: string) =>
-          format.dateTime(new Date(value), {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: "UTC",
-          });
         return (
           <VStack key={row.sessionId} gap={2}>
             <Heading level={3}>{device}</Heading>
-            <Text>{row.ipAddress}</Text>
-            <Text>{t("created", { date: date(row.createdAt) })} UTC</Text>
-            <Text>{t("expires", { date: date(row.expiresAt) })} UTC</Text>
+            <MetadataList columns={1} label={{ position: "top" }}>
+              <MetadataListItem label={t("ipAddress")}>
+                {row.ipAddress ?? t("missingIp")}
+              </MetadataListItem>
+              <MetadataListItem label={t("created")}>
+                <Timestamp
+                  format="date_time"
+                  hasTooltip={false}
+                  isTimezoneShown
+                  timezoneID="UTC"
+                  value={row.createdAt}
+                />
+              </MetadataListItem>
+              <MetadataListItem label={t("expires")}>
+                <Timestamp
+                  format="date_time"
+                  hasTooltip={false}
+                  isTimezoneShown
+                  timezoneID="UTC"
+                  value={row.expiresAt}
+                />
+              </MetadataListItem>
+            </MetadataList>
             {row.current ? (
               <>
                 <Text>{t("current")}</Text>
                 <Exit />
               </>
-            ) : target === row.sessionId ? (
-              <>
-                <Text as="p">{t("selectDevice", { device })}</Text>
-                <Button
-                  isLoading={state.pending}
-                  label={t("confirm")}
-                  onClick={() => state.run(() => end(row.sessionId), t("revokeUnknown"))}
-                  variant="destructive"
-                />
-                <Button label={t("cancel")} onClick={() => setTarget(undefined)} />
-              </>
             ) : (
-              <Button label={t("revoke")} onClick={() => setTarget(row.sessionId)} />
+              <Button
+                isDisabled={!!state.message || (state.pending && ending !== row.sessionId)}
+                isLoading={state.pending && ending === row.sessionId}
+                label={t("revoke")}
+                onClick={() => setTarget({ device, id: row.sessionId })}
+              />
             )}
           </VStack>
         );
       })}
-      <Notice message={state.message} />
+      <AlertDialog
+        actionLabel={t("confirm")}
+        actionVariant="destructive"
+        cancelLabel={t("cancel")}
+        description={t("selectDevice", { device: target?.device ?? t("device") })}
+        isOpen={!!target}
+        onAction={() => {
+          if (target) void state.run(() => end(target.id), t("revokeUnknown"));
+        }}
+        onOpenChange={(open) => {
+          if (!open) setTarget(undefined);
+        }}
+        title={t("revoke")}
+      />
+      <Notice message={state.message} warning />
+      {state.message ? <Button label={t("check")} onClick={() => location.reload()} /> : null}
       <Exit all />
     </Panel>
   );

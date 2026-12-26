@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { expect } from "@playwright/test";
 import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { inboxCode, register } from "./registration";
 
@@ -14,15 +15,17 @@ authTest("change email uses separate proofs and displays replacement codes", asy
   await page.getByRole("button", { name: "Send verification code" }).click();
   const current = page.getByRole("textbox", { name: "Code sent to your current email" });
   await current.waitFor();
+  await fillPrivate(current, "12");
+  await page.getByRole("button", { exact: true, name: "Verify" }).click();
+  await expect(current).toHaveAccessibleDescription("Enter the six-digit code.");
   await fillPrivate(current, await inboxCode(email));
+  await expect(current).not.toHaveAttribute("aria-invalid");
   await page.getByRole("button", { exact: true, name: "Verify" }).click();
   const next = page.getByRole("textbox", { name: "Code sent to your new email" });
   await next.waitFor();
   await fillPrivate(next, await inboxCode(replacement));
   await page.getByRole("button", { exact: true, name: "Confirm" }).click();
-  await page
-    .getByRole("button", { name: "I've saved my recovery codes" })
-    .waitFor({ timeout: 5000 });
+  await page.getByRole("button", { name: "I've saved my codes" }).waitFor({ timeout: 5000 });
   await checkPrivate(async () => {
     const codes = await page.getByRole("textbox", { name: "Recovery codes" }).inputValue();
     return !codes.includes(first) && codes.split("\n").length === 10;

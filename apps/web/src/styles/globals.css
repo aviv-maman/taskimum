@@ -1,6 +1,2 @@
-@import "./layers.css";
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
-@import "./tokens.css";
-@import "./themes.css";
-@import "./base.css";

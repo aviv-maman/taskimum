@@ -1,5 +1,6 @@
 "use client";
 
+import { VStack } from "@astryxdesign/core/Stack";
 import { Theme } from "@astryxdesign/core/theme";
 import { NextIntlClientProvider } from "next-intl";
 import { defaultThemeSlug, themes } from "@/astryx-themes";
@@ -13,9 +14,9 @@ export default function GlobalError({ retry }: { retry: () => void }) {
       <body>
         <NextIntlClientProvider locale="en" messages={messages}>
           <Theme theme={themes[defaultThemeSlug]}>
-            <main>
+            <VStack as="main" padding={4}>
               <RetryPanel retry={retry} />
-            </main>
+            </VStack>
           </Theme>
         </NextIntlClientProvider>
       </body>
