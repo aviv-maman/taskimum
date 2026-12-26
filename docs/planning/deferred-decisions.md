@@ -203,12 +203,9 @@ verification and approval.
   [cookie isolation](08-security.md#session-cookies) behind the actual reverse proxy before
   deployment.
 
-- **Scheduled cleanup** — At M1.5, reassess
-  [daily and startup cleanup](08-security.md#scheduled-cleanup), overlap prevention and retries
-  against retention deadlines, workload and missed runs. Verify relevant skill guidance against
-  official documentation and measure performance during implementation. Select scheduling for
-  Windows, Raspberry Pi and multiple API instances. Check session, verification and coordination
-  cleanup against PostgreSQL time and active records.
+- **Cleanup performance** — During M1.5 integration testing, reassess the provisional
+  [cleanup timeouts](04-configuration.md#cleanup-timeouts) under contention and after downtime.
+  Check whether repeated rollbacks prevent a backlog from clearing or delay authentication.
 
 - **Timestamp triggers** — Keep [timestamp updates](05-coding-conventions.md#postgresql) explicit
   for simplicity. Reconsider

@@ -860,6 +860,22 @@ Log each migration's filename, duration and outcome. On failure, stop immediatel
 entire transactional batch and report the error. Do not retry automatically. Halt production
 deployment on failure.
 
+### Registration deadline migration
+
+When upgrading an existing [OTP accounting table](03-architecture.md#otp-coordination), use the
+[maintenance isolation and drain steps](04-configuration.md#otp-secret-rotation). Block restarts and
+new requests, drain all API and CLI operations, including registrations between consumption and
+account creation, and confirm isolation before modifying rows. Stop if isolation is uncertain.
+
+In the [migration transaction](#migration-execution), add the nullable `registration_expires_at`
+column. For each existing identifier matching `verifications.id` with `kind = 'registration'` and
+`expires_at > clock_timestamp()`, copy the exact `expires_at`. Clear both fields for expired,
+missing or mismatched verifications. Preserve rate-limit histories. Enforce the pair constraint
+after backfilling. Reapply and verify
+[runtime permissions](04-configuration.md#permission-provisioning). Confirm migration success and
+compatible application versions before clearing maintenance mode. Reopen traffic only after
+successful startup checks.
+
 ## Production deployment
 
 Require manual deployment approval for the MVP. Disable automatic application updates. Use Docker
@@ -910,7 +926,7 @@ cannot establish how well Taskimum runs on that device.
 
 Treat restoration separately from [key rotation](04-configuration.md#otp-secret-rotation). Never
 trust a restored fingerprint automatically. Before reopening, independently reconcile effective
-keys, maintenance status, counters, registration identifiers and authentication state. Invalidate or
+keys, maintenance status, counters, registration pairs and authentication state. Invalidate or
 reconcile restored sessions, pending verifications, identity changes, recovery codes and delegated
 credentials against subsequent revocations and use. Keep access closed until withdrawn or consumed
 credentials cannot be reused.

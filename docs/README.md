@@ -4,8 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Astryx regression prevention.** The [local check](planning/11-ai-agents.md#astryx-workflow) and
-documentation cleanup await independent review and separate PR approval.
+**M1.5 planning is complete.** The
+[eight implementation checkpoints](planning/12-implementation-plan.md#m15-implementation-checkpoints)
+are agreed. Implementation is paused pending explicit approval.
 
 ## Local development
 

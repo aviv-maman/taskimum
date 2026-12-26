@@ -227,18 +227,20 @@ independently. All paths below are relative to `apps/api/src/`.
 4. Initialize business services, complete
    [initial owner setup](08-security.md#initial-application-owner), initialize or load the saved
    [registration mode](08-security.md#registration) and register routes.
-5. In `server.ts`, start listening only after initialization succeeds.
+5. In `server.ts`, start listening only after initialization succeeds. After successful startup,
+   start [scheduled cleanup](08-security.md#scheduled-cleanup).
 
 If a required dependency fails, stop startup with a clear, sanitized error. Never run migrations
 automatically at startup.
 
-In `server.ts`, handle `SIGINT` and `SIGTERM` with one shutdown routine. Call `fastify.close()` only
-once, even after repeated signals. Reject new requests and let active requests finish. During
-shutdown, [close idle connections](https://nodejs.org/api/http.html#servercloseidleconnections) once
-both the request body and response have finished, in either order. If the response finishes first,
-check for shutdown when the request ends. Use Fastify’s
-[onClose hook](https://fastify.dev/docs/latest/Reference/Hooks/#onclose) to close the
-[database pool](04-configuration.md#postgresql-pool). Drain
+In `server.ts`, handle `SIGINT` and `SIGTERM` with one shutdown routine. Stop the cleanup timer and
+prevent new runs. Call `fastify.close()` only once, even after repeated signals. Reject new requests
+and let active requests finish. During shutdown,
+[close idle connections](https://nodejs.org/api/http.html#servercloseidleconnections) once both the
+request body and response have finished, in either order. If the response finishes first, check for
+shutdown when the request ends. Use Fastify’s
+[onClose hook](https://fastify.dev/docs/latest/Reference/Hooks/#onclose) to wait for any active
+cleanup run before closing the [database pool](04-configuration.md#postgresql-pool). Drain
 [outstanding deliveries](#authentication-email-delivery) and release remaining resources before
 exiting.
 
@@ -394,11 +396,11 @@ systems. Do not publish the backend port or forward this route through Next.js o
 proxy. Follow
 [OWASP management endpoint guidance](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html#management-endpoints).
 
-Return only `version` (SemVer from the root `package.json`) and `commit` (first 12 characters of
-[`GIT_COMMIT_SHA`](04-configuration.md#api-variables-from-planning), or `null` when unavailable).
-Log both at startup. Keep build metadata out of health responses and public response headers. Omit
-build timestamps, dependency versions, branch names, author details, email addresses, hostnames and
-file paths.
+Read the application version (SemVer) from the repository root `package.json`. Each application uses
+the first 12 characters of its own [`GIT_COMMIT_SHA`](04-configuration.md#build-commit), or `null`
+when unavailable. Return only the backend's `version` and `commit` from `GET /version`. Log both at
+API startup. Keep build metadata out of health responses and public headers. Omit build timestamps,
+dependency versions, branch names, author details, email addresses, hostnames and file paths.
 
 ### File locations
 
@@ -601,6 +603,75 @@ code setup. Only the backend sets [completion](#users).
 Apply the [identity change proofs and deadlines](08-security.md#identity-changes) throughout. Use
 the [shared account transaction](#account-email-update) after independent OTP consumption.
 
+### Personal security activity
+
+Use `GET /api/v1/users/me/security-events` for the
+[activity list](07-ui-ux.md#personal-security-activity). Apply the
+[session and privacy rules](08-security.md#security-events) in Fastify. Reject query parameters and
+client-supplied user IDs. Use strict Zod schemas, generated OpenAPI and TypeScript contracts,
+[response validation](#validation-and-error-handling) and `Cache-Control: no-store`.
+
+Return HTTP 200 with exactly `retentionDays` (the configured integer
+[`SECURITY_EVENT_RETENTION_DAYS`](04-configuration.md#api-variables-from-planning)) and `events`
+(the [latest eligible rows](#security-events)). Return `events: []` with the same retention period
+when there are no matches. Include only these fields per event.
+
+| Field                       | Value                                                                    |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `eventType`, `outcome`      | [Security event codes](08-security.md#security-event-types-and-outcomes) |
+| `browserFamily`, `osFamily` | [Device labels](#device-labels), each a string or `null`                 |
+| `ipAddress`                 | [Client IP address](#ip-address-columns) as a string or `null`           |
+| `createdAt`                 | [UTC timestamp](#dates-and-timestamps)                                   |
+
+### Administration contracts
+
+Apply [owner authorization](08-security.md#application-administration) to all three routes. Use the
+[Next.js data flow](#frontend), strict Zod request and response schemas, generated OpenAPI and
+TypeScript contracts and `Cache-Control: no-store`. Reject query parameters and unexpected fields.
+Use [Problem Details](#validation-and-error-handling) for errors.
+
+| Method | Path                         | HTTP 200 response              |
+| ------ | ---------------------------- | ------------------------------ |
+| GET    | `/api/v1/admin/about`        | Backend `version` and `commit` |
+| GET    | `/api/v1/admin/registration` | Current `registrationMode`     |
+| PATCH  | `/api/v1/admin/registration` | Saved `registrationMode`       |
+
+Use [build identification](#build-identification) for the backend values. Next.js supplies its own
+frontend commit for the [About page](07-ui-ux.md#administration-about-page). Keep the private
+`GET /version` endpoint separate.
+
+For PATCH, require exactly the following structure. Both strings accept only `open` or `disabled` in
+M1.5. Treat `original` as the mode the owner reviewed and `value` as the proposed mode.
+
+```json
+{
+  "registrationMode": { "original": "open", "value": "disabled" }
+}
+```
+
+Apply the [browser mutation safeguards](08-security.md#csrf-protection). Use one
+[Read Committed transaction](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED)
+with the existing [application settings](#application-settings), [security events](#security-events)
+and [runtime grants](04-configuration.md#postgresql-roles).
+
+1. Lock `application_settings` at `id = 1` with
+   [`SELECT ... FOR UPDATE`](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-ROWS).
+   This coordinates with the [signup lock](08-security.md#registration) taken with `FOR SHARE`. Then
+   lock the user and initiating session in [identity lock order](#identity-lock-order).
+2. Under all locks, recheck application ownership, completed onboarding, session validity and
+   [freshness](08-security.md#recent-authentication). Apply the
+   [reauthentication errors](#reauthentication-contracts) before comparing modes.
+3. Compare `original` with the locked mode first. If they differ, return
+   [HTTP 409](#concurrent-edits) even when `value` already equals the stored mode. Use a fresh
+   authorized GET for [conflict resolution](07-ui-ux.md#administration-registration-page).
+4. If `original`, `value` and the stored mode all match, return HTTP 200 without writing, changing
+   `updated_at` or recording an event.
+5. Otherwise update `registration_mode` and `updated_at`. Pass the same
+   [Drizzle transaction](https://orm.drizzle.team/docs/transactions) to the event writer. Insert one
+   successful `registration_mode_change` with the verified actor, the locked mode as `previousMode`
+   and the saved mode as `newMode`. Propagate insertion failures to roll back the change. Return
+   success only after commit.
+
 ### Workspace settings
 
 Use the [Next.js data flow](#frontend) for initial reads and saves. Require
@@ -792,24 +863,28 @@ for registration, email changes, recovery, deletion and OTP work. Take only requ
 4. Lock required recovery code records in ascending UUID order. Use the same order for manual
    regeneration, repair, recovery and replacement. Serialize changes to a set under the user lock.
 
-Invalidate registration identifiers on all affected addresses in the same transaction as any claim
-or release of email ownership. Preserve rate-limit histories. If the expected addresses changed,
-reject the operation without acquiring additional locks out of order.
+Clear the [registration identifier and deadline](#otp-coordination) on all affected addresses in the
+same transaction as any claim or release of email ownership. Preserve rate-limit histories. If the
+expected addresses changed, reject the operation without acquiring additional locks out of order.
 
 #### Public registration
 
-After confirmed [OTP consumption](#otp-coordination), lock the existing email accounting row.
-Require its `registration_verification_id` to match the consumed registration UUID. Never recreate a
-missing row or identifier here. Reject changed ownership or a superseding resend. Never use a
-registration code to sign into an existing account.
+After confirmed [OTP consumption](#otp-coordination), lock the existing email accounting row with
+`FOR UPDATE`, then apply the [locked mode check](08-security.md#registration) with `FOR SHARE`.
+Never recreate a missing row or identifier here. Reject changed ownership or a superseding resend.
+Never use a registration code to sign into an existing account.
 
-1. Apply the [locked mode check](08-security.md#registration). Insert the verified user with the
+1. With both locks held, immediately before inserting the user, require
+   `registration_verification_id` to match the consumed registration UUID and
+   `registration_expires_at > clock_timestamp()`. Enforce the
+   [original HTTP deadline](04-configuration.md#fastify-timeouts) throughout. The handoff cannot
+   restart or extend that budget. Insert the verified user with the
    [initial name](07-ui-ux.md#display-name), `auth_version = 0` and incomplete onboarding. Use
    [`ON CONFLICT (email) DO NOTHING RETURNING id, auth_version`](https://www.postgresql.org/docs/19/sql-insert.html).
    Require exactly one insertion. Never adopt a conflicting account.
-2. Create the [personal workspace](#workspace-ownership), clear the registration identifier and
-   commit together. Roll back the whole registration on failure. On uncertain commit, withhold
-   access and follow the [bounded reconciliation rules](#interrupted-authentication) without replay.
+2. Create the [personal workspace](#workspace-ownership), clear both registration fields and commit
+   together. Roll back the whole registration on failure. On uncertain commit, withhold access and
+   follow the [bounded reconciliation rules](#interrupted-authentication) without replay.
 3. After confirmed commit, pass the exact user UUID and initial `auth_version` returned by the
    insert into a separate [session transaction](#session-creation-and-account-wide-revocation).
    Never substitute a version read after registration.
@@ -1254,6 +1329,7 @@ Share `otp_limits` across processes independently of verification records.
 | `request_times`                | `TIMESTAMPTZ[] NOT NULL DEFAULT '{}'`                  |
 | `failure_times`                | `TIMESTAMPTZ[] NOT NULL DEFAULT '{}'`                  |
 | `registration_verification_id` | `UUID NULL`                                            |
+| `registration_expires_at`      | `TIMESTAMPTZ NULL`                                     |
 
 Use only the primary key and `UNIQUE (scope, identifier)` with their
 [automatic indexes](https://www.postgresql.org/docs/19/indexes-unique.html). Reassess extra
@@ -1265,12 +1341,33 @@ Store the raw HMAC-SHA-256 digest using
 [canonical subject for each scope](08-security.md#otp-rate-limits). Never store raw addresses, IPs
 or credentials here. Keep identifiers out of logs, public responses and security event metadata.
 
-Require `registration_verification_id IS NULL OR scope = 'email'`. Omit a foreign key because
-consumption deletes the verification before [registration](#public-registration). Keep the ID
-private. It cannot authorize signup by itself. During issuance determine eligibility under the
-address lock and store the verification UUID for registration, replacing it on accepted registration
-resends. Cleanup and [rate-limit key rotation](04-configuration.md#otp-secret-rotation) must
-preserve valid attempts or explicitly invalidate them and require fresh authentication.
+Enforce the registration pair with a
+[PostgreSQL constraint](https://www.postgresql.org/docs/19/ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS).
+For existing rows, follow the
+[migration rules](10-development-workflow.md#registration-deadline-migration).
+
+```sql
+CHECK (
+  (registration_verification_id IS NULL AND registration_expires_at IS NULL)
+  OR (scope = 'email' AND registration_verification_id IS NOT NULL
+      AND registration_expires_at IS NOT NULL)
+)
+```
+
+Omit a foreign key because consumption deletes the verification before
+[registration](#public-registration). Keep the pair private. It cannot authorize signup by itself.
+
+- Under the address lock, store the registration verification UUID and its exact `expires_at` on
+  issuance. Replace both on an accepted registration resend.
+- Only successful consumption of a valid registration OTP for an eligible signup starts the handoff.
+  Sample [`clock_timestamp()`](https://www.postgresql.org/docs/19/functions-datetime.html) at
+  consumption. Keep the matching UUID and set `registration_expires_at` to that instant plus
+  `interval '45 seconds'` in the same transaction. Roll back both writes on a database failure. The
+  handoff never extends OTP validity. A spent code for a rejected signup grants no handoff.
+- Otherwise preserve or clear both fields together. Unrelated authentication activity must never
+  extend the deadline. Clear both on invalidation, including
+  [rate-limit key rotation](04-configuration.md#otp-secret-rotation). Use the stored deadline for
+  [cleanup](08-security.md#scheduled-cleanup).
 
 Enforce the five [scopes and history limits](08-security.md#otp-rate-limits) with database checks on
 both arrays. Use [`cardinality()`](https://www.postgresql.org/docs/19/functions-array.html) because
@@ -1300,7 +1397,7 @@ deadlines after lock waits.
   histories with the replacement. Release the connection before SMTP. Delivery failure leaves the
   committed code and accounting in place.
 - **Suppression** — In one transaction charge the same address and IP histories, apply the cooldown,
-  remove the superseded verification and clear the registration marker. Preserve address failures.
+  remove the superseded verification and clear both registration fields. Preserve address failures.
   Create no replacement, send no email and retain the same reservation and 202 response. Rejected or
   rolled-back resends preserve the preceding verification.
 - **Verification** — Preserve the original identity and version. Commit chargeable failures as
@@ -1365,6 +1462,23 @@ change. Require SQL `NULL` for every other event, including failed or blocked ch
 In addition to the primary key, index `(user_id, created_at DESC)` for recent activity by user and
 `(created_at)` for retention cleanup. Defer indexes on `event_type`, `outcome`, `ip_address` and
 `request_id` until measured query performance justifies their storage and write costs.
+
+For [personal security activity](#personal-security-activity), bind the authenticated user's UUID as
+`$1` and the configured `retentionDays` as `$2`. Apply both filters before selecting the
+[latest 10 events](https://www.postgresql.org/docs/19/queries-limit.html) without pagination.
+
+```sql
+WHERE user_id = $1
+  AND created_at > statement_timestamp() - $2 * interval '24 hours'
+ORDER BY created_at DESC, id DESC
+LIMIT 10
+```
+
+Use
+[statement start time and 24-hour intervals](https://www.postgresql.org/docs/19/functions-datetime.html)
+so an event at the cutoff is already excluded, including across daylight saving changes. Keep the
+existing [index order](https://www.postgresql.org/docs/19/indexes-ordering.html). PostgreSQL may
+need to sort equal timestamps by ID. Measure the query during database integration testing.
 
 ### Authentication key state
 
@@ -2405,8 +2519,9 @@ until the [post-MVP storage review](deferred-decisions.md#attachments).
 
 Use the [PostgreSQL column types](05-coding-conventions.md#postgresql) for each kind of value.
 
-- Timestamps represent instants. Send ISO 8601 timestamps in UTC with a trailing `Z` and display
-  them in the user’s local time zone.
+- Timestamps represent instants. Send ISO 8601 timestamps in UTC with a trailing `Z`. Display them
+  in the user’s local time zone except for
+  [sessions and security activity](07-ui-ux.md#personal-security-activity), which use UTC.
 - Calendar dates represent days. Return PostgreSQL `DATE` values as `YYYY-MM-DD` strings. Preserve
   that format across the API. Display the same calendar day in every time zone, including for due
   dates.

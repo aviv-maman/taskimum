@@ -56,10 +56,11 @@ Explain failures and offer retry where appropriate. Show inline validation error
 leaving unsaved work and confirm destructive actions. Give subtle success feedback where useful.
 Manage keyboard focus consistently and respect reduced-motion preferences.
 
-Share one navigation guard across workspace settings, profile and onboarding. Use each form's
-existing unsaved state, including unresolved workspace conflicts and display name edits. Warn on
-same-tab navigation, including the brand link, Back, Forward, multi-entry jumps and document unload.
-Use [Next.js onNavigate](https://nextjs.org/docs/app/api-reference/components/link#onnavigate) for
+Share one navigation guard across workspace settings, profile, onboarding and
+[registration settings](#administration-registration-page). Use each form's unsaved state, including
+unresolved conflicts and display name edits. Warn on same-tab navigation, including the brand link,
+Back, Forward, multi-entry jumps and document unload. Use
+[Next.js onNavigate](https://nextjs.org/docs/app/api-reference/components/link#onnavigate) for
 client-side links. Preserve keyboard activation and modified clicks. Clear protection after a
 successful save, cancellation, unmount or account change. Never block required authentication
 redirects or session invalidation.
@@ -130,11 +131,15 @@ the account menu and Administration only to the application owner.
 | `/settings/profile`                          | Name, generated avatar preview and preferences                             |
 | `/settings/security`                         | Sign-in methods, sessions and recovery code regeneration for regular users |
 | `/settings/agents`                           | [Connected agents](#connected-agents)                                      |
-| `/admin`                                     | Redirect to `/admin/about` initially                                       |
-| `/admin/about`                               | Build information                                                          |
-| `/admin/registration`                        | [Registration controls](08-security.md#registration)                       |
+| `/admin`                                     | Redirect to `/admin/about`                                                 |
+| `/admin/about`                               | [Build information](#administration-about-page)                            |
+| `/admin/registration`                        | [Registration controls](#administration-registration-page)                 |
 | `/workspaces/{slug}/settings`                | [Workspace settings](#workspace-settings)                                  |
 | `/workspaces/{slug}/projects/{key}/settings` | Project settings                                                           |
+
+Keep the existing application frame. Adapt [Settings Panels] for navigation between **About** and
+**Registration** and [Settings Form] for the registration controls. Leave the full application
+sidebar for M2. Apply [owner authorization](08-security.md#application-administration) throughout.
 
 ### Workspace settings
 
@@ -192,16 +197,27 @@ Ask for confirmation before [revoking access immediately](11-ai-agents.md#runtim
 At `/settings/security`, show active sessions with sign-in IP, creation and expiration times and a
 current-session indicator. Offer **Sign out** for the current session and **Revoke** for other
 sessions. Confirm the selected device before
-[revocation](08-security.md#individual-session-revocation). Separately show the user's own recent
-[security events](08-security.md#security-events) with event type, IP and date when available. In
-both lists, show [device labels](08-security.md#user-agent-privacy) such as `Chrome on Windows`.
-Display `Unknown device` when identification fails. Exclude unattributed events. Translate the
-[`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Session revocation could not be
-confirmed.”
+[revocation](08-security.md#individual-session-revocation). Use a
+[MetadataList](https://astryx.atmeta.com/components/MetadataList) per session with `columns={1}` and
+`label={{ position: "top" }}`.
 
-Use a [MetadataList](https://astryx.atmeta.com/components/MetadataList) per session with
-`columns={1}` and `label={{ position: "top" }}`. Translate missing IP addresses as **Unavailable**.
-Show sign-in and expiry in UTC regardless of workspace preferences. Use
+Below session management, add **Recent security activity** using the section layout from
+[Settings Form]. Explain the [list limit](03-architecture.md#security-events) with the following
+text, using [`retentionDays`](03-architecture.md#personal-security-activity) and the singular “day”
+for one day.
+
+> Showing up to 10 of your most recent security events from the past 30 days.
+
+Use a compact [ListItem](https://astryx.atmeta.com/components/ListItem) for each event. Show the
+translated action and outcome, device, IP address and timestamp. For `session_revoke`, label the
+initiating device **Revoked from**. The event does not identify the device that lost access.
+Translate the [`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Session revocation could
+not be confirmed.” Show **No recent security activity** for an empty list. On a loading failure,
+show an inline error with **Try again** for activity alone. Keep session management usable.
+
+In both lists, show [device labels](08-security.md#user-agent-privacy) such as `Chrome on Windows`.
+Show **Unknown device** when identification fails and **Unavailable** for a missing IP address.
+Display sign-in, expiry and event times in UTC regardless of workspace preferences. Use
 [Timestamp](https://astryx.atmeta.com/components/Timestamp) with `format="date_time"`,
 `timezoneID="UTC"`, `isTimezoneShown` and `hasTooltip={false}`.
 
@@ -438,10 +454,24 @@ committed. Sign in with the new address and regenerate codes at `/settings/secur
 
 ### Administration About page
 
-Show the application version and separate frontend and backend commit IDs, each with a copy button.
-Use each deployed component’s own [build information](03-architecture.md#build-identification) so
-mismatched deployments are visible. Restrict the page to the
-[application owner](08-security.md#application-administration).
+Show the application version and separate frontend and backend commit IDs from each deployed
+component's [build information](03-architecture.md#build-identification). Provide a copy button for
+each available value. Display and copy only the first 12 characters of each commit SHA. For a
+missing commit, show **Unavailable** and omit its copy button.
+
+### Administration Registration page
+
+Show the saved [registration mode](08-security.md#registration) in an Astryx `RadioList`. Describe
+both options. **Open** allows new accounts. **Disabled** immediately blocks new and pending
+registrations when saved. Existing users can sign in under either mode.
+
+Use **Save changes** and **Cancel**. Protect unsaved selections with the
+[navigation guard](#shared-interface-states). **Cancel** restores the saved mode. After
+[reauthentication](#reauthentication-prompt), keep the selection and require another explicit **Save
+changes**.
+
+On a mode conflict (HTTP 409), preserve the selection, explain the conflict and show the current
+saved mode. Never retry the save automatically.
 
 ## Styles
 
