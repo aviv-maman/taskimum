@@ -95,8 +95,39 @@ the account menu and Administration only to the application owner.
 | `/admin`                                     | Redirect to `/admin/about` initially                                       |
 | `/admin/about`                               | Build information                                                          |
 | `/admin/registration`                        | [Registration controls](08-security.md#registration)                       |
-| `/workspaces/{slug}/settings`                | Workspace settings                                                         |
+| `/workspaces/{slug}/settings`                | [Workspace settings](#workspace-settings)                                  |
 | `/workspaces/{slug}/projects/{key}/settings` | Project settings                                                           |
+
+### Workspace settings
+
+On All projects, show a **Workspace settings** link to `/workspaces/{slug}/settings` using the
+[resolved personal workspace](03-architecture.md#workspace-ownership) slug. Omit the link when the
+workspace is unavailable.
+
+Adapt [Settings Form] with the time zone control from [Settings Panels]. Keep the existing
+[application frame](#layout-and-typography) and [approved icons](#icons). Leave the sidebar for M2.
+
+Use one [form](#forms) for the workspace name and time zone. Explain how the time zone affects
+overdue calculations. Disable **Save changes** when there are no edits, a save is pending or any
+conflict remains unresolved. **Cancel** restores both values from the last successful load or save
+without a network request. Follow the [unsaved changes warning](#shared-interface-states) when
+leaving.
+
+Capture the submitted values, then disable both fields and **Cancel** until the save succeeds or
+fails. If disabling a control would move focus to the document body, keep
+[keyboard focus](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) visible in the form.
+Respect any move the user makes elsewhere. On success, stay on the page, confirm the change and
+refresh both fields from the [server response](03-architecture.md#workspace-settings).
+
+On HTTP 409, preserve the entire draft and fetch the latest values through an authorized read. Show
+the draft and saved value for each conflicting field. Offer two choices per field.
+
+- **Use saved value** replaces the draft for that field with the latest saved value.
+- **Keep my change** retains the draft and uses the latest saved value for comparison.
+
+Neither choice submits the form. Once all conflicts are resolved, require another explicit **Save
+changes** for any remaining edits. If nothing changed, keep saving disabled. Repeat the same review
+if a field conflicts again.
 
 ### Connected agents
 
@@ -388,16 +419,22 @@ theme build.
 
 ### Appearance preferences
 
-At M1.4, remember Light and Dark in a
-[cookie](https://nextjs.org/docs/app/api-reference/functions/cookies) without adding a dependency.
-Selecting System clears the override. Use System when the cookie is missing or invalid. Apply the
-choice in the server-rendered HTML and initialize Astryx with the same mode so a refresh shows the
-correct colors from the first paint.
+Remember Light and Dark in the [appearance cookie](04-configuration.md#appearance-cookie) for this
+browser across sign-out and account switches. Other open tabs pick up the saved choice on their next
+full reload. Other browsers and devices keep independent preferences.
 
-Keep the selection in React state until M1.4. Reading cookies in the root layout makes routes
-dynamic with the current [caching settings](04-configuration.md#caching). Once account preferences
-exist, synchronize the choice across signed-in devices. At M1.4, define cookie lifetime, scope and
-validation. Decide how account and device choices interact before enabling synchronization.
+For the first paint, set `data-theme="light"` or `data-theme="dark"` on the server-rendered `<html>`
+and initialize [Astryx](https://astryx.atmeta.com/docs/theme) with the same mode. System follows the
+operating system and omits `data-theme`. Use System for missing or invalid cookies and on the
+standalone [global error screen](04-configuration.md#experimental-features-and-error-pages). Apply
+the normal preference to sign-in, registration, onboarding, authenticated pages and 404s.
+
+Apply selections immediately in [Providers](04-configuration.md#shared-providers-and-navigation).
+Preserve drafts, navigation, scroll position, keyboard focus, authentication and onboarding state.
+Keep the latest selection in React even if saving fails or the browser silently blocks cookies. On
+Server Action failure, show a non-blocking translated warning, “Your appearance has changed, but we
+couldn't save your preference.” Never retry automatically or send a separate request to confirm
+storage.
 
 ### Astryx template references
 
@@ -718,8 +755,8 @@ after a conflict at save time. Keep the selection in the browser without
 Use [English initially](04-configuration.md#internationalization). Draw on Linear, Notion and
 GitHub. Design desktop-first with functional smaller layouts.
 
-Default to All projects on entry and Overview when opening a project. Support project search by name
-and key. For task views, use an explicit URL choice first, then the
+Default to All projects at `/` on entry and Overview when opening a project. Support project search
+by name and key. For task views, use an explicit URL choice first, then the
 [saved preference](03-architecture.md#view-preferences), then List.
 
 Use a collapsible sidebar. Personal workspace contains Projects and Account settings. Within a

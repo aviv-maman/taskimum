@@ -4,10 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Personal workspace integration and isolation.** Plan how to restrict access to each user's
-[personal workspace](planning/03-architecture.md#workspace-ownership) and how to preserve
-[appearance preferences](planning/07-ui-ux.md#appearance-preferences) across reloads. Implementation
-requires separate approval.
+**Personal workspaces and appearance preferences.** The
+[plan](planning/12-implementation-plan.md#m14-personal-workspace-integration-and-isolation) is
+agreed. Implementation is paused.
 
 ## Local development
 

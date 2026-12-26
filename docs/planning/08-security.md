@@ -196,6 +196,9 @@ or editing tasks, changing the display name and signing out need no freshness ch
 project resources retain their existing confirmation and version safeguards without an extra OTP.
 Archiving or restoring a project and revoking another session also require no freshness check.
 
+[Workspace access](#workspace-authorization), including renaming the workspace and changing its time
+zone, requires no additional OTP or freshness check.
+
 ### OTP reauthentication
 
 Before issuance, resend and verification, authenticate the initiating session using only the
@@ -274,6 +277,27 @@ Treat inconclusive session validation as a [temporary failure](#session-lookup-f
 On session expiry, require sign-in and preserve only the validated internal destination. Follow
 [sign-out cleanup](07-ui-ux.md#session-expiry-and-sign-out) and
 [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+## Workspace authorization
+
+For every [workspace request](03-architecture.md#workspace-settings), Fastify independently requires
+a [valid session](#session-cookies), completed onboarding and
+[direct ownership](03-architecture.md#workspace-ownership). Enforce isolation in the service under
+[DEF-002](deferred-decisions.md#deferred-decisions). Scope every read and update to the
+authenticated user's UUID and, on slug routes, the requested slug. Never accept a caller-supplied
+owner ID or grant an application owner an exception. Return equivalent
+[404 responses](https://www.rfc-editor.org/rfc/rfc9110.html#name-404-not-found) for inaccessible and
+unknown slugs without disclosing ownership.
+
+For updates, extend the [identity lock order](03-architecture.md#identity-lock-order) by locking the
+user, then the initiating session, then the owned workspace. After any lock waits, recheck identity,
+onboarding, session validity including both expiry deadlines, and ownership before checking for edit
+conflicts or writing. Serialize saves and revocations in lock order.
+
+Protect Next.js pages and Server Actions independently. Apply
+[destination validation](#session-navigation-and-privacy) and
+[cross-tab cleanup](03-architecture.md#cross-tab-authentication). Reject stale submissions after an
+account switch. Discard delayed reads, saves and conflict responses from the previous account.
 
 ## Session token storage
 
