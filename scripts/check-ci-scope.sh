@@ -57,6 +57,30 @@ merge CHANGELOG.md apps/api/src/server.ts
 check full verify integration e2e
 merge docs/planning/04-configuration.md
 check docs-env verify
+merge .vscode/settings.json
+check editor verify
+merge .vscode/extensions.json
+check editor verify
+merge .vscode/settings.json docs/guide.md
+check docs-editor verify
+merge .vscode/extensions.json docs/guide.md docs/planning/04-configuration.md docs/planning/07-ui-ux.md
+check docs-env-editor verify
+for path in cspell.config.jsonc .markdownlint-cli2.jsonc biome.json; do
+  merge "$path"
+  check quality verify
+done
+# A dictionary change must check all supported files even alongside the environment guide.
+merge cspell.config.jsonc docs/README.md docs/planning/04-configuration.md \
+  docs/planning/07-ui-ux.md docs/planning/09-testing.md docs/planning/12-implementation-plan.md
+check quality verify
+merge .markdownlint-cli2.jsonc .vscode/settings.json biome.json docs/guide.md
+check quality verify
+merge .githooks/pre-commit cspell.config.jsonc docs/guide.md
+check hooks verify
+merge biome.json scripts/check-staged.mts
+check hooks verify
+merge apps/web/src/messages/en.json
+check web verify e2e
 merge .github/renovate.jsonc
 check renovate
 merge .githooks/pre-push
@@ -71,5 +95,11 @@ merge -runtime.ts docs/renamed.md
 check full verify integration e2e
 merge apps/web/src/app/page.tsx docs/guide.md
 check full verify integration e2e
-merge pnpm-lock.yaml
+merge apps/api/src/server.ts cspell.config.jsonc
 check full verify integration e2e
+merge -runtime.ts .vscode/settings.json
+check full verify integration e2e
+for path in pnpm-lock.yaml package.json tsconfig.json .vscode/tasks.json unknown.json .github/workflows/ci.yml; do
+  merge "$path"
+  check full verify integration e2e
+done
