@@ -36,7 +36,7 @@ export const Security: FC<SecurityProps> = ({ activity, sessions, status }) => {
   const [ending, setEnding] = useState<string>();
   const state = useFormState();
 
-  async function handleEnd(id: string): Promise<void> {
+  const handleEnd = async (id: string): Promise<void> => {
     setTarget(undefined);
     setEnding(id);
     const result = await revoke(id, { confirmed: true });
@@ -46,7 +46,8 @@ export const Security: FC<SecurityProps> = ({ activity, sessions, status }) => {
       return;
     }
     location.reload();
-  }
+  };
+
   if (change) return <Identity onReturn={() => setChange(false)} session={session} />;
 
   return (

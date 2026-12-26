@@ -41,7 +41,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
 
   useUnsavedChanges(saved !== name);
 
-  async function handleSave(): Promise<void> {
+  const handleSave = async (): Promise<void> => {
     const value = name.trim();
     if (!value || Array.from(value).length > 100) {
       state.setMessage(t("badName"));
@@ -73,7 +73,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
       return;
     }
     await leaveOnboarding(sessionId, returnTo);
-  }
+  };
 
   return (
     <Panel

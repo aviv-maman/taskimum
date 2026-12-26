@@ -34,7 +34,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const registering = intent === "register";
   const title = registering ? t("register") : t("signIn");
 
-  function handleStart(mode: "sign-in" | "register"): void {
+  const handleStart = (mode: "sign-in" | "register"): void => {
     setCode("");
     state.cancelWait();
     state.setCodeError("");
@@ -42,9 +42,9 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
     setIntent(mode);
     state.setMessage("");
     setUnknown(false);
-  }
+  };
 
-  async function handleSend(): Promise<void> {
+  const handleSend = async (): Promise<void> => {
     const address = normalizeEmail(email);
     if (!address) {
       state.setMessage(t("badEmail"));
@@ -62,10 +62,10 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
     setSent(true);
     state.wait(result.data.resendAfterSeconds);
     state.setMessage(t(registering ? "registered" : "accepted"));
-  }
+  };
   const uncertain = t(registering ? "interruptedRegister" : "interruptedSignIn");
 
-  async function handleVerify(): Promise<void> {
+  const handleVerify = async (): Promise<void> => {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setCodeError(t("badCode"));
 
@@ -97,7 +97,8 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
     state.cancelWait();
     setUnknown(true);
     state.setMessage(uncertain);
-  }
+  };
+
   if (recover)
     return (
       <Identity

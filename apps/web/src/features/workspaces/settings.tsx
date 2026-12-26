@@ -1,6 +1,5 @@
 "use client";
-import { type FC, type ReactElement, useMemo, useRef, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
+import { type FC, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -24,6 +23,7 @@ import { useUnsavedChanges } from "@/features/auth/use-unsaved-changes";
 import type { UpdateWorkspaceData, Workspace } from "@/lib/api/generated/types.gen";
 import { readWorkspace, saveWorkspace } from "./actions";
 import { nameIssue } from "./validation";
+import { WorkspaceConflict } from "./workspace-conflict";
 
 type Field = "name" | "timeZone";
 const fields = ["name", "timeZone"] as const;
@@ -62,53 +62,34 @@ export const WorkspaceSettings: FC<WorkspaceSettingsProps> = ({ initial }) => {
 
   useUnsavedChanges(dirty || unresolved);
 
-  function handleRestore(value: Workspace): void {
+  const handleRestore = (value: Workspace): void => {
     setDraft(value);
     setOriginal(value);
     setConflicts({});
     setZoneError(false);
     state.setMessage("");
-  }
+  };
 
-  function handleEdit(field: Field, value: string): void {
+  const handleEdit = (field: Field, value: string): void => {
     setDraft({ ...draft, [field]: value });
     if (field === "timeZone") setZoneError(false);
     state.setMessage("");
-  }
+  };
 
-  function review(field: Field): ReactElement | null {
+  const handleResolve = (field: Field, choice: "saved" | "draft"): void => {
     const value = conflicts[field];
-    if (value === undefined) return null;
+    if (value === undefined) return;
+    setOriginal({ ...original, [field]: value });
+    if (choice === "saved") setDraft({ ...draft, [field]: value });
+    const remaining = { ...conflicts };
+    delete remaining[field];
+    setConflicts(remaining);
+    const target = field === "name" ? nameInput : zoneTrigger;
+    target.current?.focus({ preventScroll: true });
+    state.setMessage("");
+  };
 
-    function handleResolve(keep: boolean): void {
-      setOriginal({ ...original, [field]: value });
-      if (!keep) setDraft({ ...draft, [field]: value });
-      const remaining = { ...conflicts };
-      delete remaining[field];
-      setConflicts(remaining);
-      const target = field === "name" ? nameInput : zoneTrigger;
-      target.current?.focus({ preventScroll: true });
-      state.setMessage("");
-    }
-
-    return (
-      <Banner
-        aria-label={t(field)}
-        collapsible={false}
-        isDismissable={false}
-        role="group"
-        status="warning"
-        title={t("conflict", { value })}
-      >
-        <HStack gap={2} wrap="wrap">
-          <Button label={t("use")} onClick={() => handleResolve(false)} type="button" />
-          <Button label={t("keep")} onClick={() => handleResolve(true)} type="button" />
-        </HStack>
-      </Banner>
-    );
-  }
-
-  async function handleSave(body: UpdateWorkspaceData["body"]): Promise<void> {
+  const handleSave = async (body: UpdateWorkspaceData["body"]): Promise<void> => {
     const result = await saveWorkspace(sessionId, initial.slug, body);
     if (!isCurrentSession(sessionId)) return;
     const latest =
@@ -150,7 +131,7 @@ export const WorkspaceSettings: FC<WorkspaceSettingsProps> = ({ initial }) => {
       setZoneError(result.errors?.some((detail) => detail.field === "timeZone.value") ?? false);
       state.error(result);
     }
-  }
+  };
 
   return (
     <Panel title={t("title")}>
@@ -183,7 +164,11 @@ export const WorkspaceSettings: FC<WorkspaceSettingsProps> = ({ initial }) => {
               value={draft.name}
               {...(issue ? { status: { message: t(issue), type: "error" as const } } : {})}
             />
-            {review("name")}
+            <WorkspaceConflict
+              label={t("name")}
+              onResolve={(choice) => handleResolve("name", choice)}
+              value={conflicts.name}
+            />
           </VStack>
           <VStack gap={2}>
             <Selector
@@ -204,7 +189,11 @@ export const WorkspaceSettings: FC<WorkspaceSettingsProps> = ({ initial }) => {
                 ? { status: { message: t("zoneError"), type: "error" as const } }
                 : {})}
             />
-            {review("timeZone")}
+            <WorkspaceConflict
+              label={t("timeZone")}
+              onResolve={(choice) => handleResolve("timeZone", choice)}
+              value={conflicts.timeZone}
+            />
           </VStack>
           <Notice message={state.pending ? t("saving") : state.message} />
           <HStack gap={2} wrap="wrap">

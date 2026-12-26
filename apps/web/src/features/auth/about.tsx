@@ -19,14 +19,14 @@ export const About: FC<AboutProps> = ({ build, frontend }) => {
   const auth = useTranslations("Auth");
   const [message, setMessage] = useState("");
 
-  async function handleCopy(label: string, value: string): Promise<void> {
+  const handleCopy = async (label: string, value: string): Promise<void> => {
     try {
       await navigator.clipboard.writeText(value);
       setMessage(t("copied", { label }));
     } catch {
       setMessage(t("copyFailed"));
     }
-  }
+  };
 
   return (
     <Administration page="about">
