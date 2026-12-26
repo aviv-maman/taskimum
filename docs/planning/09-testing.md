@@ -469,6 +469,37 @@ value.
 - Cover [shared interface states](07-ui-ux.md#shared-interface-states) and
   [milestone UI checks](12-implementation-plan.md#ui-checks-before-each-milestone), including
   clearing empty searches, archive visibility, focus, reduced motion and System theme overrides.
+- Test [notifications and errors](07-ui-ux.md#notifications-and-errors) in both error boundaries.
+  Check one main landmark, the heading and description inside the alert, keyboard retry outside it
+  and successful recovery. Verify the 404 status and return link without an error announcement.
+  Check for duplicate announcements with a screen reader separately from DOM assertions.
+- Test [confirmations](07-ui-ux.md#confirmations) by keyboard. Verify initial focus, cancellation,
+  captured targets, immediate closure on confirmation, visible focus and pending feedback. Delay
+  requests and verify no duplicate submission or automatic replay after an uncertain outcome.
+- Verify the [header](07-ui-ux.md#layout-and-typography) has one Taskimum link for both the logo and
+  name. Check the tab order and appearance selector name. At narrow widths and with enlarged text,
+  check wrapping with and without the appearance save warning. Verify the warning is accessible and
+  nothing clips or scrolls horizontally.
+- Test the [skip link](07-ui-ux.md#layout-and-typography) on short pages and pages with
+  independently scrollable regions at normal and enlarged text sizes in Light, Dark and System.
+  Verify visible link focus, activation with Enter, focus in the single main landmark and visible
+  focus on the next control reached by Tab. Identify the active scroll region immediately after
+  activation, before scrolling or pressing Tab again. Check keyboard scrolling and subsequent
+  navigation. Verify focus movement manually with a screen reader separately from automated checks.
+- Exercise the [navigation guard](07-ui-ux.md#shared-interface-states) with unsaved workspace,
+  profile and onboarding edits and unresolved conflicts. Test both brand targets, keyboard and
+  modified clicks, Back, Forward, multi-entry jumps, repeated URLs and unload. Dismissing a warning
+  keeps the draft, URL and exact history entry. Accepting it continues navigation. Check for stale
+  prompts after save, cancellation, unmount or account switch. Authentication redirects and session
+  invalidation must still work.
+- Verify
+  [production CSS order](https://nextjs.org/docs/app/getting-started/css#ordering-and-merging) and
+  [Neutral styles](07-ui-ux.md#styles), including Figtree fonts in both light and dark modes on the
+  application and standalone global error screen. Check for references to removed stylesheets and
+  CSS variables in source and tests.
+- Verify visible keyboard focus on Astryx controls and programmatically focused native elements.
+  Check pending forms including the workspace form during a delayed save, and authentication
+  recovery controls after private content is hidden.
 - Test [appearance preferences](07-ui-ux.md#appearance-preferences) in all four browser projects.
   Check all three modes, operating system changes, first paint and hydration across reloads,
   navigation, new tabs, sign-out, account switches and 404s. Check the standalone error fallback.
@@ -726,6 +757,12 @@ shared workspaces are introduced.
   announcements. Check safe redirects, history restoration, sign-out before switching, delayed tab
   responses and a valid session appearing between issuance and submission. Preserve it, reject stale
   actions before consumption when possible and reconcile even without tab notifications.
+- Check every [OTP form](07-ui-ux.md#otp-resend), including fresh authentication. Verify native
+  required and six-character constraints, leading zeros, cursor position, selection replacement,
+  clipboard paste, device autofill and explicit submission. Empty and malformed codes must show
+  translated field errors. Check focus, error association and clearing on edits, accepted resends
+  and step changes. Keep general notices separate and recovery failures generic. Verify the full
+  application and check for duplicate announcements manually with a screen reader.
 - Test each [OTP rate limit](08-security.md#otp-rate-limits) at and beyond its threshold, including
   direct requests, concurrent resends, normalized address variants, shared IPs and attempts across
   replacement codes. Verify the countdown, HTTP 429 with `Retry-After`, no email on blocked sends
@@ -897,6 +934,10 @@ shared workspaces are introduced.
   isolation from sign-in, destination limits, no fabricated CLI IP and safe rate-limit key rotation.
   Verify the sequence deadline survives OTP replacement and consumption. Exercise final lock waits,
   equality, CLI confirmation, earlier session freshness expiry and failed revival by resend.
+- Check [recovery code setup](07-ui-ux.md#recovery-code-setup) at narrow widths with enlarged text.
+  Distinguish individual wrapped codes and read all button labels. Verify **Replace codes** opens
+  the warning and only **Generate new codes** confirms replacement. Check keyboard selection and
+  exactly one code per line in copied and downloaded text.
 - Verify explicit copy, manual selection after clipboard denial, plain-text filename and contents,
   no browser persistence or redisplay via reload or history restoration and no disclosure on
   interrupted responses. Verify plaintext never enters production Next.js caches, screenshots,
@@ -956,9 +997,11 @@ shared workspaces are introduced.
   changes the new account. Verify [the completion timestamp](03-architecture.md#users) starts null,
   rejects client writes and is set by PostgreSQL only once, even with concurrent submissions.
   Profile edits must preserve it.
-- Test [generated avatars](07-ui-ux.md#avatars) with Hebrew and other Unicode names. Check that
-  renaming updates initials while preserving color. Verify no external avatar requests occur and
-  direct attempts to set an avatar URL fail without changing the null value.
+- Test [avatars](07-ui-ux.md#avatars) in Light and Dark on onboarding and profile settings. Check
+  Hebrew, combining marks, joined emoji, leading punctuation, uppercase expansion and the fallback
+  icon. Verify that renaming updates initials, all users share the Neutral background in each mode
+  and the preview neither overflows nor adds a tab stop or duplicate accessible name. Verify no
+  external avatar requests occur and direct attempts to set an avatar URL fail and leave it null.
 - Check [user timestamps](03-architecture.md#users) before and after successful and failed sign-ins,
   profile edits, email changes, ordinary requests and session refreshes. Verify `last_login_at`
   starts null and clients cannot set it. Reauthentication and renewal must preserve both
@@ -1084,6 +1127,15 @@ shared workspaces are introduced.
   before issuance, after issuance or an incorrect code, during verification and after replacement.
   Check cleared inputs, unchanged shared OTP state on close, retained committed replacements and
   repeated typed confirmation. Never submit the protected action automatically.
+- With both `Dialog` and `AlertDialog` open, delay session verification, interrupt reauthentication,
+  simulate an outage, invalidate the session and switch accounts. Verify immediate concealment,
+  interactive recovery controls and visible focus after dismissal. Late responses must neither
+  restore private data nor reopen dismissed dialogs or resume cancelled actions.
+- Test the [authentication boundary](07-ui-ux.md#authentication-boundary) with an unsaved workspace
+  name. Interrupt verification, select **Try again** and confirm the same session. Verify the draft
+  survives without reload, renewal or submission. Check the cooldown, focus restoration without
+  scrolling, deliberate focus changes and cleanup on invalidation or account switch. Separately
+  verify that retrying an initial page load failure reloads the page.
 - Exercise [guarded account lookup](03-architecture.md#guarded-account-lookup) through Fastify,
   Drizzle and Postgres.js. Test missing, unknown or lost operation context after consumption before
   lookup and after lookup before insertion. Reject without ordinary sign-in fallback, account
@@ -1119,6 +1171,8 @@ shared workspaces are introduced.
   present, the second context must lose access on its next protected request. Confirm the first
   session still works. Reject another user's session UUID and verify that user's session remains
   active.
+- Check [session details](07-ui-ux.md#personal-security-activity) with IPv6 and missing IP
+  addresses. Verify sign-in and expiry remain in UTC after changing the workspace time zone.
 - Verify the active session list, current-session indicator and device confirmation. Race reciprocal
   revocations on disposable PostgreSQL 19. Check user-first locking, ascending session UUID order
   and revalidation after lock waits, including expiry and replacement. Reject self-targeting and
@@ -1437,6 +1491,12 @@ field in another tab before saving again and expect another conflict. Also submi
 fields, trigger a name conflict and change the saved time zone before the fresh read. Resolving the
 name alone must leave the time zone change detectable on resubmission.
 
+Check a returned time zone absent from the initial options after a save and after repeated
+conflicts. Verify exact identifiers, no duplicates and correct cancellation after either time zone
+choice. Resolve both fields independently by keyboard. Check that both named groups expose both
+actions, the conflict is announced once and focus returns to the affected control without opening
+the selector. Switch accounts during the authorized conflict read and discard the delayed result.
+
 Verify PostgreSQL generates the
 [workspace ID and timestamps](03-architecture.md#workspace-ids-and-timestamps) on insert. Check for
 UUIDv7. A rename must preserve `id` and `created_at` and update `updated_at`. Saving the same name,
@@ -1446,6 +1506,12 @@ Verify registration creates one directly owned personal workspace per account wi
 defaults and no membership row. Fail workspace creation and confirm the user insert rolls back. Fail
 session creation after registration and confirm both rows survive. Test fresh sign-in and concurrent
 creation attempts. Confirm PostgreSQL rejects duplicates and permits different owners.
+
+Verify the production build and render the
+[All projects empty state](07-ui-ux.md#all-projects-empty-state) as an authenticated user. Check the
+heading hierarchy, translated text and decorative icon. Test unbroken 100-character English and
+Hebrew workspace names in both themes on narrow screens with enlarged text. Keep the full name and
+controls readable without horizontal scrolling.
 
 Verify the All projects page loads the signed-in user's workspace independently of `user.owner`.
 Follow **Workspace settings** by keyboard and verify the URL uses that workspace's slug. Check the
