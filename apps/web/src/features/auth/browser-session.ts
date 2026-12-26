@@ -1,5 +1,4 @@
 "use client";
-
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type {
   GetCurrentSessionResponse as Session,

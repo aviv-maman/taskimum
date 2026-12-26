@@ -100,6 +100,12 @@ const environment = z
     LOG_LEVEL: logLevel.optional(),
     NODE_ENV: mode.default("development"),
     PORT: port.default(8000),
+    SECURITY_EVENT_RETENTION_DAYS: z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .pipe(z.int().min(1).max(365))
+      .default(30),
     SMTP_HOST: z.union([z.ipv4(), z.ipv6(), hostname]).optional(),
     SMTP_PASSWORD: z.string().min(1).optional(),
     SMTP_PORT: port.optional(),
@@ -134,6 +140,7 @@ const expectations: Record<keyof typeof environment.shape, string> = {
   OTP_HMAC_SECRET: "canonical Base64 of 32 bytes",
   OTP_RATE_LIMIT_SECRET: "canonical Base64 of 32 bytes",
   PORT: "integer from 1 to 65535",
+  SECURITY_EVENT_RETENTION_DAYS: "integer from 1 to 365",
   SMTP_HOST: "DNS hostname or IP address",
   SMTP_PASSWORD: "SMTP password",
   SMTP_PORT: "integer from 1 to 65535",
@@ -205,7 +212,13 @@ export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
   if (source.MIGRATION_DATABASE_URL !== undefined) {
     throw new EnvironmentError("Remove MIGRATION_DATABASE_URL from the API environment");
   }
-  const values = Object.fromEntries(apiVariableNames.map((key) => [key, source[key] || undefined]));
+  const values = Object.fromEntries(
+    apiVariableNames.map((key) => [
+      key,
+      key === "SECURITY_EVENT_RETENTION_DAYS" ? source[key] : source[key] || undefined,
+    ]),
+  );
+  if (!source.GIT_COMMIT_SHA?.trim()) values.GIT_COMMIT_SHA = undefined;
   const result = environment.safeParse(values);
   if (!result.success) {
     const issues = new Set<string>();

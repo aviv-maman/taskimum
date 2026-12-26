@@ -1,6 +1,7 @@
 import { statementFailure } from "../../db/request.ts";
 import type { Budget } from "./auth.repository.ts";
 import { AuthUnavailable } from "./auth.service.ts";
+import { recentEvents } from "./security-events.repository.ts";
 import {
   activeSessions,
   connectionId,
@@ -53,7 +54,7 @@ export function createSessionService(db: SessionDatabase) {
     digest: Buffer,
     expectedSessionId: string | undefined,
     budget: Budget,
-  ): Promise<SessionContext & { onboardingComplete: boolean }> {
+  ): Promise<SessionContext & { onboardingComplete: boolean; owner: boolean }> {
     try {
       const row = await lookupSession(db, digest, budget);
       if (!row) throw new SessionRejected();
@@ -63,6 +64,7 @@ export function createSessionService(db: SessionDatabase) {
         authVersion: row.authVersion,
         email: row.email,
         onboardingComplete: row.onboardingComplete,
+        owner: row.owner,
         sessionId: row.sessionId,
         userId: row.id,
       };
@@ -235,5 +237,17 @@ export function createSessionService(db: SessionDatabase) {
       return { outcome: "unconfirmed" as const, userId };
     }
   }
-  return { authenticate, current, list, renew, replace, revoke, signIn };
+  async function activity(digest: Buffer, retentionDays: number, budget: Budget) {
+    const session = await current(digest, budget);
+    if (!session) return;
+    try {
+      return {
+        events: await recentEvents(db, session.user.id, retentionDays, budget),
+        retentionDays,
+      };
+    } catch {
+      throw new AuthUnavailable(false);
+    }
+  }
+  return { activity, authenticate, current, list, renew, replace, revoke, signIn };
 }

@@ -1,18 +1,7 @@
 import { notFound } from "next/navigation";
 import { Protected } from "@/features/auth/access";
-import { Unavailable } from "@/features/auth/browser";
-import { settings } from "@/features/workspaces/data";
-import { WorkspaceSettings } from "@/features/workspaces/settings";
 import { slugPattern } from "@/features/workspaces/validation";
-
-async function Settings({ slug }: { slug: string }) {
-  const result = await settings(slug);
-  if (!result.ok) {
-    if (result.status === 404) notFound();
-    return <Unavailable />;
-  }
-  return <WorkspaceSettings initial={result.data} />;
-}
+import { Settings } from "./settings";
 
 export default async function WorkspacePage({ params }: PageProps<"/workspaces/[slug]/settings">) {
   const { slug } = await params;

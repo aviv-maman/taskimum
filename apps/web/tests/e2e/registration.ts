@@ -4,25 +4,27 @@ import type { Page } from "@playwright/test";
 import { z } from "zod";
 import { checkPrivate, fillPrivate } from "./auth-test";
 
-export async function inboxCode(email: string) {
+export async function latestMessage(email: string) {
+  const response = await fetch("http://127.0.0.1:8026/api/v1/messages");
+  const list = z
+    .object({
+      messages: z.array(
+        z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })) }),
+      ),
+    })
+    .safeParse(await response.json());
+  return list.success ? list.data.messages.find((m) => m.To[0]?.Address === email)?.ID : undefined;
+}
+
+export async function inboxCode(email: string, previousMessage?: string) {
   for (let i = 0; i < 40; i++) {
-    const response = await fetch("http://127.0.0.1:8026/api/v1/messages");
-    const list = z
-      .object({
-        messages: z.array(
-          z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })) }),
-        ),
-      })
-      .safeParse(await response.json());
-    if (list.success) {
-      const mail = list.data.messages.find((m) => m.To[0]?.Address === email);
-      if (mail) {
-        const text = z
-          .object({ Text: z.string() })
-          .safeParse(await (await fetch(`http://127.0.0.1:8026/api/v1/message/${mail.ID}`)).json());
-        const code = text.success ? /\b[0-9]{6}\b/.exec(text.data.Text)?.[0] : undefined;
-        if (code) return code;
-      }
+    const id = await latestMessage(email);
+    if (id && id !== previousMessage) {
+      const text = z
+        .object({ Text: z.string() })
+        .safeParse(await (await fetch(`http://127.0.0.1:8026/api/v1/message/${id}`)).json());
+      const code = text.success ? /\b[0-9]{6}\b/.exec(text.data.Text)?.[0] : undefined;
+      if (code) return code;
     }
     await delay(100);
   }

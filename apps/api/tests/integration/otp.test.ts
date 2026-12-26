@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { test } from "@playwright/test";
 import { sql } from "drizzle-orm";
 import { readEnv, testSettings } from "../../src/config/env.ts";
+import { cleanup } from "../../src/db/cleanup.ts";
 import { createDatabase } from "../../src/db/client.ts";
 import { requestBudget } from "../../src/db/request.ts";
 import {
@@ -53,6 +54,22 @@ test.beforeAll(async () => {
   assert.equal(await first.issue(email(), "register", "192.0.2.17", budget()), undefined);
   await pool`insert into application_settings(owner_user_id,registration_mode) values(${user.id},'open')`;
 });
+test("measure sign-in request to committed issuance without delivery latency", async () => {
+  const samples: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    const address = email();
+    await pool`insert into users(email,name,email_verified) values(${address},'Synthetic',true)`;
+    const start = performance.now();
+    const message = await first.issue(address, "sign-in", "192.0.2.214", budget());
+    samples.push(performance.now() - start);
+    assert(message?.kind === "sign-in");
+  }
+  samples.sort((a, b) => a - b);
+  process.stdout.write(
+    `OTP service request to issuance ms (n=20, median/p90/p95): ${[9, 17, 18].map((i) => samples[i]?.toFixed(1)).join("/")}\n`,
+  );
+});
+
 test.afterAll(async () => {
   await Promise.all([database.close(), other.close()]);
 });
@@ -175,6 +192,88 @@ test("registration serializes claims and hands the inserted version to sign-in",
     await pool`update users set auth_version=auth_version+1 where id=${identity.userId}`;
     assert(!(await signIn.signIn(identity, {}, budget())));
   }
+});
+
+for (const lock of ["accounting", "settings"]) {
+  test(`registration expires while waiting for the ${lock} lock`, async () => {
+    const address = email();
+    const message = await first.issue(address, "register", "192.0.2.199", budget());
+    assert(message);
+    const proof = await first.consume(address, "register", message.code, budget());
+    assert(proof?.kind === "registration");
+    const service = createRegistrationService(other.db, env.OTP_RATE_LIMIT_SECRET, assert.fail);
+    await pool`update otp_limits set registration_expires_at=clock_timestamp()+interval '1 second'
+      where identifier=${key(address)}`;
+    let pending: ReturnType<typeof service.register> | undefined;
+    await pool.begin(async (tx) => {
+      if (lock === "accounting")
+        await tx`select id from otp_limits where identifier=${key(address)} for update`;
+      else await tx`select id from application_settings where id=1 for update`;
+      pending = service.register(proof, "UTC", budget());
+      await test.expect
+        .poll(
+          async () => {
+            const [blocked] = await tx`select 1 from pg_stat_activity
+          where pg_backend_pid()=any(pg_blocking_pids(pid))`;
+            return !!blocked;
+          },
+          { intervals: [10, 25], timeout: 900 },
+        )
+        .toBe(true);
+      await tx`select pg_sleep_until(registration_expires_at) from otp_limits where identifier=${key(address)}`;
+    });
+    assert(pending);
+    assert.equal(await pending, undefined);
+    assert.equal((await pool`select 1 from users where email=${address}`).length, 0);
+  });
+}
+
+test("cleanup keeps an active handoff and removes abandoned proof independently of live counters", async () => {
+  const registration = createRegistrationService(other.db, env.OTP_RATE_LIMIT_SECRET, assert.fail);
+  for (const abandoned of [false, true]) {
+    const address = email();
+    const message = await first.issue(address, "register", "192.0.2.200", budget());
+    assert(message);
+    const proof = await first.consume(address, "register", message.code, budget());
+    assert(proof?.kind === "registration");
+    if (abandoned) {
+      await pool`update otp_limits set registration_expires_at=clock_timestamp() where identifier=${key(address)}`;
+      await cleanup(pool, 30);
+      const [live] = await pool`select 1 from otp_limits where identifier=${key(address)}
+        and registration_verification_id is null and registration_expires_at is null and cardinality(request_times)=1`;
+      assert(live);
+    }
+    await pool`update otp_limits set request_times=array[now()-interval '15 minutes'] where identifier=${key(address)}`;
+    assert.equal(await cleanup(pool, 30), "completed");
+    if (abandoned) {
+      assert.equal(
+        (await pool`select 1 from otp_limits where identifier=${key(address)}`).length,
+        0,
+      );
+      assert.equal(await registration.register(proof, "UTC", budget()), undefined);
+    } else assert(await registration.register(proof, "UTC", budget()));
+  }
+});
+
+test("cleanup skips a competing instance and rolls back earlier deletions on a lock timeout", async () => {
+  const address = email();
+  await pool`insert into otp_limits(scope, identifier) values('email',${key(address)})`;
+  const [event] = await pool`insert into security_events(event_type,outcome,created_at)
+    values ('sign_in','failure',now()-interval '30 days') returning id`;
+  assert(event);
+  await pool.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(1,2)`;
+    assert.equal(await cleanup(other.db.$client, 30), "skipped");
+  });
+  await pool.begin(async (tx) => {
+    await tx`delete from security_events where id=${event.id}`;
+    await assert.rejects(cleanup(other.db.$client, 30), { code: "55P03" });
+    assert((await tx`select 1 from otp_limits where identifier=${key(address)}`).length);
+    await tx.rollback();
+  });
+  assert.equal(await cleanup(other.db.$client, 30), "completed");
+  assert.equal((await pool`select 1 from security_events where id=${event.id}`).length, 0);
+  assert.equal((await pool`select 1 from otp_limits where identifier=${key(address)}`).length, 0);
 });
 
 test("locked registration rejects a disabled mode or a superseding resend", async () => {
@@ -336,10 +435,15 @@ test("registration marker survives consumption but a suppressed resend removes a
   const address = email();
   const issued = await first.issue(address, "register", ip, budget());
   assert(issued);
+  const [pair] = await pool`select 1 from otp_limits l join verifications v
+    on v.id=l.registration_verification_id where l.identifier=${key(address)}
+    and l.registration_expires_at=v.expires_at`;
+  assert(pair);
   const consumed = await second.consume(address, "register", issued.code, budget());
   assert(consumed?.kind === "registration");
   const [marker] =
-    await pool`select registration_verification_id as id from otp_limits where identifier=${key(address)}`;
+    await pool`select registration_verification_id as id from otp_limits where identifier=${key(address)}
+    and registration_expires_at between clock_timestamp()+interval '40 seconds' and clock_timestamp()+interval '45 seconds'`;
   assert(marker?.id === consumed.verificationId);
   await cooldown(address);
   const resend = await first.issue(address, "register", ip, budget());

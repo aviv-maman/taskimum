@@ -41,6 +41,10 @@ adopting any dependency.
 
 ## Development skills
 
+Before editing code, follow the
+[import and directive rules](docs/planning/05-coding-conventions.md#import-organization) and
+[React component conventions](docs/planning/05-coding-conventions.md#react-component-exports).
+
 Before using, restoring or changing project skills, follow the
 [skill guide](docs/development/skills.md). Use the
 [review and debugging skills](docs/development/skills.md#review-and-debugging) for focused changes,

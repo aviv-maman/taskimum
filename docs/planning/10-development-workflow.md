@@ -328,10 +328,12 @@ subjects with a clear explanation and valid examples. Never rewrite the message 
 Keep installed skills optional for contributors. Verify them before agent use and after restore
 through the [skill guide](../development/skills.md), outside pre-commit.
 
-Run Biome formatting, linting and import checks on applicable staged files, markdownlint on staged
-Markdown, [CSpell](#spell-checking) on applicable staged files and LF checks on staged text files.
-Apply the shared [Astryx source checks](11-ai-agents.md#astryx-workflow) to staged web source and
-stylesheets. Leave the production build and Doctor to the explicit local workflow. Run
+Run Biome formatting, linting and [assists](05-coding-conventions.md#sorting-actions) on applicable
+staged files. Block commits on pending assists such as `useSortedKeys` and on Info diagnostics, even
+when the [Biome CLI](https://biomejs.dev/reference/cli/) exits successfully. Run markdownlint on
+staged Markdown, [CSpell](#spell-checking) on applicable staged files and LF checks on staged text
+files. Apply the shared [Astryx source checks](11-ai-agents.md#astryx-workflow) to staged web source
+and stylesheets. Leave the production build and Doctor to the explicit local workflow. Run
 [environment checks](#environment-checks) on every commit. Aim for 1–3 seconds total.
 
 Read the staged contents from Git’s index, including added and renamed files. Respect `.gitignore`
@@ -867,14 +869,33 @@ When upgrading an existing [OTP accounting table](03-architecture.md#otp-coordin
 new requests, drain all API and CLI operations, including registrations between consumption and
 account creation, and confirm isolation before modifying rows. Stop if isolation is uncertain.
 
-In the [migration transaction](#migration-execution), add the nullable `registration_expires_at`
-column. For each existing identifier matching `verifications.id` with `kind = 'registration'` and
-`expires_at > clock_timestamp()`, copy the exact `expires_at`. Clear both fields for expired,
-missing or mismatched verifications. Preserve rate-limit histories. Enforce the pair constraint
-after backfilling. Reapply and verify
-[runtime permissions](04-configuration.md#permission-provisioning). Confirm migration success and
-compatible application versions before clearing maintenance mode. Reopen traffic only after
-successful startup checks.
+For an upgrade from the previous schema, use the following changes in the
+[migration transaction](#migration-execution). Preserve rate-limit histories and copy the exact
+deadline only for a matching live registration.
+
+```sql
+ALTER TABLE otp_limits ADD COLUMN registration_expires_at timestamptz;
+
+UPDATE otp_limits AS limits
+SET registration_expires_at = v.expires_at
+FROM verifications AS v
+WHERE limits.registration_verification_id = v.id
+  AND v.kind = 'registration' AND v.expires_at > clock_timestamp();
+
+UPDATE otp_limits SET registration_verification_id = NULL
+WHERE registration_verification_id IS NOT NULL AND registration_expires_at IS NULL;
+
+ALTER TABLE otp_limits DROP CONSTRAINT otp_limits_registration,
+  ADD CONSTRAINT otp_limits_registration CHECK (
+    (registration_verification_id IS NULL AND registration_expires_at IS NULL)
+    OR (scope = 'email' AND registration_verification_id IS NOT NULL
+        AND registration_expires_at IS NOT NULL)
+  );
+```
+
+Reapply and verify [runtime permissions](04-configuration.md#permission-provisioning). Confirm
+migration success and compatible application versions before clearing maintenance mode. Reopen
+traffic only after successful startup checks.
 
 ## Production deployment
 

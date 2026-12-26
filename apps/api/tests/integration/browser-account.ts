@@ -1,14 +1,34 @@
 import assert from "node:assert/strict";
+import { accountKey } from "../../src/modules/auth/otp.ts";
 import { createPersonalWorkspace } from "../../src/modules/workspaces/index.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
 import { recoveryFixture } from "./recovery-fixture.ts";
 
 async function prepare() {
   assert(process.send && process.env.NODE_ENV === "test");
-  const { database, grant, service, budget, pool } = recoveryFixture();
+  const { database, grant, service, budget, pool, env } = recoveryFixture();
   try {
     await database.initialize();
     assert(await hasDisposableDatabase(pool));
+    if (process.argv[2] === "owner") {
+      const [owner] = await pool`select owner_user_id from application_settings`;
+      assert(owner);
+      const age = 960;
+      const stale = await grant(owner.owner_user_id, age);
+      const { email } = stale.context;
+      const key = accountKey(env.OTP_RATE_LIMIT_SECRET, "email", email);
+      // Age only the owner's original sign-in in both histories along with the stale session.
+      const ip = accountKey(env.OTP_RATE_LIMIT_SECRET, "ip", "127.0.0.1");
+      const aged = await pool`with login as (
+        select request_times[1] as stamp from otp_limits where scope='email' and identifier=${key}
+      ) update otp_limits set request_times=array_replace(request_times,login.stamp,
+        login.stamp-${age}::int*interval '1 second') from login
+        where ((scope='email' and identifier=${key}) or (scope='ip' and identifier=${ip}))
+          and login.stamp=any(request_times) returning id`;
+      assert.equal(aged.length, 2);
+      process.send({ current: stale.headers.cookie.split("=")[1], email });
+      return;
+    }
     const first = await grant();
     const { context } = first;
     await database.db.transaction((tx) =>

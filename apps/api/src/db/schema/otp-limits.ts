@@ -23,6 +23,7 @@ export const otpLimits = pgTable(
     failureTimes: instant("failure_times").array().notNull().default(sql`'{}'`),
     id: id(),
     identifier: binary("identifier").notNull(),
+    registrationExpiresAt: instant("registration_expires_at"),
     registrationVerificationId: uuid("registration_verification_id"),
     requestTimes: instant("request_times").array().notNull().default(sql`'{}'`),
     scope: text({ enum: ["email", "ip", "recovery_email", "recovery_ip", "owner_cli"] }).notNull(),
@@ -30,7 +31,12 @@ export const otpLimits = pgTable(
   (t) => [
     unique().on(t.scope, t.identifier),
     check("otp_limits_identifier", sql`octet_length(identifier)=32`),
-    check("otp_limits_registration", sql`registration_verification_id is null or scope='email'`),
+    check(
+      "otp_limits_registration",
+      sql`
+      (registration_verification_id is null and registration_expires_at is null)
+      or (scope='email' and registration_verification_id is not null and registration_expires_at is not null)`,
+    ),
     history("request_times"),
     history("failure_times"),
     check(

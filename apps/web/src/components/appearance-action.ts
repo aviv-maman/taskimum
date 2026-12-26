@@ -1,5 +1,4 @@
 "use server";
-
 import { cookies, headers } from "next/headers";
 import { sameOrigin } from "@/lib/api/auth-headers";
 import { appearanceScope, storedAppearance } from "@/lib/appearance";

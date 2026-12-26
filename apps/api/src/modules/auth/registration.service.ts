@@ -27,7 +27,7 @@ export async function initializeOwner(db: PostgresJsDatabase, env: ApiEnv, warn:
           throw new EnvironmentError("A valid INITIAL_OWNER_EMAIL is required for initial setup");
         const key = accountKey(env.OTP_RATE_LIMIT_SECRET, "email", supplied.data);
         await store.clearMarker(key);
-        const owner = await store.insertUser(supplied.data, false);
+        const owner = await store.insertOwner(supplied.data);
         if (!owner) throw new EnvironmentError("INITIAL_OWNER_EMAIL is unavailable");
         await createPersonalWorkspace(tx, owner.userId, undefined, budget);
         await store.saveOwner(owner.userId, env.INITIAL_REGISTRATION_MODE);
@@ -66,8 +66,7 @@ export function createRegistrationService(db: SessionDatabase, secret: Buffer, w
       return await db.transaction(
         async (tx) => {
           const store = registrationStore(tx, budget);
-          if (!(await store.eligible(key, proof.verificationId))) return;
-          const user = await store.insertUser(proof.email, true);
+          const user = await store.register(key, proof.verificationId, proof.email);
           if (!user) return;
           const workspace = await createPersonalWorkspace(tx, user.userId, timeZone, budget);
           await store.clearMarker(key);

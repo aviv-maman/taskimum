@@ -45,7 +45,7 @@ CASE
 END)`,
     "CHECK ((octet_length(identifier) = 32))",
     "PRIMARY KEY (id)",
-    "CHECK (((registration_verification_id IS NULL) OR (scope = 'email'::text)))",
+    "CHECK ((((registration_verification_id IS NULL) AND (registration_expires_at IS NULL)) OR ((scope = 'email'::text) AND (registration_verification_id IS NOT NULL) AND (registration_expires_at IS NOT NULL))))",
     `CHECK (
 CASE
     WHEN (cardinality(request_times) = 0) THEN true

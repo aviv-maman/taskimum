@@ -203,9 +203,13 @@ verification and approval.
   [cookie isolation](08-security.md#session-cookies) behind the actual reverse proxy before
   deployment.
 
-- **Cleanup performance** — During M1.5 integration testing, reassess the provisional
-  [cleanup timeouts](04-configuration.md#cleanup-timeouts) under contention and after downtime.
-  Check whether repeated rollbacks prevent a backlog from clearing or delay authentication.
+- **Persistent cleanup contention** — A lock timeout late in
+  [scheduled cleanup](08-security.md#scheduled-cleanup) rolls back the entire run. Repeated
+  contention can stall deletion across daily runs and delay sign-ins that need the same OTP rows.
+  Reassess the [cleanup timeouts](04-configuration.md#cleanup-timeouts) before production or sooner
+  if rollbacks recur, the backlog grows or sign-ins slow during cleanup. Repeat the
+  [contention and backlog test](../../apps/api/tests/integration/cleanup-performance.test.ts) under
+  representative load.
 
 - **Timestamp triggers** — Keep [timestamp updates](05-coding-conventions.md#postgresql) explicit
   for simplicity. Reconsider

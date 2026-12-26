@@ -4,6 +4,9 @@
 
 ### Added
 
+- Application owners can review build information and open or disable registration in
+  Administration. Existing users can still sign in when registration is disabled.
+- Review your latest 10 security events under Settings → Security.
 - Open your personal workspace settings from All projects. Rename your workspace, change its time
   zone and review conflicting edits before saving.
 - Choose System, Light or Dark. Your browser remembers the choice across visits and sign-out.
@@ -16,6 +19,10 @@
 
 ### Changed
 
+- The API removes expired authentication data at startup and every 24 hours per instance.
+  `SECURITY_EVENT_RETENTION_DAYS` defaults to 30. Existing databases require the
+  [registration deadline migration](docs/planning/10-development-workflow.md#registration-deadline-migration).
+- The web app and API each accept an optional `GIT_COMMIT_SHA` for Administration → About.
 - Taskimum now uses the standard Astryx Neutral appearance throughout the application.
 - Unsaved profile, onboarding and workspace edits are protected when you leave. If a session check
   temporarily fails, retrying it preserves your draft when the same session returns.

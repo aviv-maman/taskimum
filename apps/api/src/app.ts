@@ -12,7 +12,7 @@ import manifest from "../../../package.json" with { type: "json" };
 import type { ApiEnv } from "./config/env.ts";
 import type { createDatabase } from "./db/client.ts";
 import { handlerTimeout, requestBudget } from "./db/request.ts";
-import { registerAuthentication } from "./modules/auth/index.ts";
+import { backendBuild, registerAuthentication } from "./modules/auth/index.ts";
 import { workspaceRoutes } from "./modules/workspaces/index.ts";
 import { errorStatus, problem, sendProblem } from "./plugins/errors.ts";
 import { ApiLogController, logCompletion, loggerOptions } from "./plugins/logging.ts";
@@ -131,16 +131,7 @@ export function buildApp(
           operationId: "getVersion",
           querystring,
           response: {
-            200: z
-              .strictObject({
-                // OpenAPI patterns omit JavaScript regex flags, so spell out both cases.
-                commit: z
-                  .string()
-                  .regex(/^[a-fA-F0-9]{12}$/)
-                  .nullable(),
-                version: z.string(),
-              })
-              .describe("Build identification"),
+            200: backendBuild.describe("Build identification"),
             429: problem,
             ...failures,
           },
@@ -160,7 +151,7 @@ export function buildApi(
 ) {
   const app = buildApp(env, database.check, registerSpec);
   // No production sender is trusted until the deployment enforces isolation between hops.
-  const auth = registerAuthentication(app, database.db, env, () => false);
+  const auth = registerAuthentication(app, database.db, env, () => false, buildInfo(env));
   app.register(workspaceRoutes, { auth, db: database.db });
   app.addHook("onClose", database.close);
   return app;

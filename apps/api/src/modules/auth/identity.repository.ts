@@ -45,7 +45,7 @@ export async function lockAccounting(
   const ordered = required
     .map((item) => ({ ...item, key: accountKey(secret, item.scope, item.subject) }))
     .sort((a, b) => a.group - b.group || a.key.compare(b.key) || (a.scope < b.scope ? -1 : 1));
-  const rows = new Map<string, { id: string; marker: string | null; key: Buffer }>();
+  const rows = new Map<string, { id: string; key: Buffer }>();
   for (const { scope, key, subject } of ordered)
     rows.set(scope === "email" ? subject : scope, { ...(await store.lock(scope, key)), key });
   return (name: string) => {

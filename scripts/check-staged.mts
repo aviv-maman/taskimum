@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   lstatSync,
   mkdirSync,
@@ -31,6 +31,37 @@ function check(bin: string, args: string[]) {
   });
 }
 
+function checkBiome(files: string[]) {
+  const bin = "@biomejs/biome/bin/biome";
+  const args = [
+    "check",
+    "--no-errors-on-unmatched",
+    "--enforce-assist=true",
+    "--diagnostic-level=info",
+    ...files,
+  ];
+  // Info diagnostics do not affect Biome's exit status. Keep its normal output for findings.
+  const result = spawnSync(
+    process.execPath,
+    [resolve("node_modules", bin), ...args, "--reporter=json"],
+    {
+      cwd,
+      encoding: "utf8",
+      env,
+    },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    check(bin, args);
+    throw new Error("Biome could not report staged diagnostics.");
+  }
+  const { summary }: { summary: { infos: number; warnings: number } } = JSON.parse(result.stdout);
+  if (!Number.isInteger(summary?.infos) || !Number.isInteger(summary.warnings))
+    throw new Error("Unexpected Biome report. Check the installed Biome version.");
+  if (summary.infos || summary.warnings) check(bin, args);
+  if (summary.infos) throw new Error("Resolve Biome Info diagnostics before committing.");
+}
+
 function checkFiles(paths: string[]) {
   const prefix = "apps/web/";
   const web = paths
@@ -51,7 +82,7 @@ function checkFiles(paths: string[]) {
     files.push(`./${path}`);
   }
   if (!files.length) return;
-  check("@biomejs/biome/bin/biome", ["check", "--no-errors-on-unmatched", ...files]);
+  checkBiome(files);
   const markdown = files.filter((file) => file.endsWith(".md"));
   if (markdown.length)
     check(

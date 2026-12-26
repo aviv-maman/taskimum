@@ -80,6 +80,11 @@ Processes running as the same Windows user can read each other's files. Separate
 accidental loading but do not provide OS-level access isolation.
 
 Start PostgreSQL manually and run `pnpm env:check`. Stop application traffic during schema changes.
+For an existing database with registration identifiers and no `registration_expires_at` column,
+follow the
+[registration deadline migration](../planning/10-development-workflow.md#registration-deadline-migration)
+before starting the upgraded API.
+
 From the repository root, follow one row from left to right.
 
 | Target                 | Prepare default grants             | Apply schema           | Verify and grant access          |

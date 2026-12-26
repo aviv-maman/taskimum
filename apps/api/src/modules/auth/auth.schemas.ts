@@ -11,6 +11,18 @@ export const emailAddress = z
       Buffer.byteLength(value.slice(0, value.indexOf("@"))) <= 64,
   );
 export const otp = z.string().regex(/^[0-9]{6}$/);
+const mode = z.enum(["open", "disabled"]);
+export const registrationSetting = z.strictObject({ registrationMode: mode });
+export const changeRegistration = z.strictObject({
+  registrationMode: z.strictObject({ original: mode, value: mode }),
+});
+export const backendBuild = z.strictObject({
+  commit: z
+    .string()
+    .regex(/^[a-fA-F0-9]{12}$/)
+    .nullable(),
+  version: z.string(),
+});
 const intent = z.enum(["sign-in", "register"]);
 export type Intent = z.infer<typeof intent>;
 export const signInCodeRequest = z.strictObject({ email: emailAddress, intent });
@@ -39,6 +51,30 @@ export const sessionList = z.array(
     sessionId: z.uuidv7(),
   }),
 );
+export const securityActivity = z.strictObject({
+  events: z
+    .array(
+      sessionList.element
+        .pick({ browserFamily: true, createdAt: true, ipAddress: true, osFamily: true })
+        .extend({
+          eventType: z.enum([
+            "sign_in",
+            "sign_out",
+            "sign_out_all",
+            "session_revoke",
+            "account_register",
+            "email_change",
+            "account_recovery",
+            "owner_recovery",
+            "recovery_codes_regenerate",
+            "registration_mode_change",
+          ]),
+          outcome: z.enum(["success", "blocked", "failure", "unconfirmed"]),
+        }),
+    )
+    .max(10),
+  retentionDays: z.int().min(1).max(365),
+});
 export const schedule = z.strictObject({ renewAfter: z.iso.datetime().nullable() });
 export const currentSession = schedule.extend({
   sessionId: z.uuidv7(),

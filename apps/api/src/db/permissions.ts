@@ -36,7 +36,12 @@ const policy: Access[] = [
     delete: true,
     insert: true,
     table: otpLimits,
-    update: ["request_times", "failure_times", "registration_verification_id"],
+    update: [
+      "request_times",
+      "failure_times",
+      "registration_verification_id",
+      "registration_expires_at",
+    ],
   },
   // PostgreSQL requires one updatable column to lock recovery rows. Never update slots.
   { delete: true, insert: true, table: recoveryCodes, update: ["slot"] },

@@ -4,9 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**M1.5 planning is complete.** The
-[eight implementation checkpoints](planning/12-implementation-plan.md#m15-implementation-checkpoints)
-are agreed. Implementation is paused pending explicit approval.
+**[M1.5](planning/12-implementation-plan.md#m15-implementation-checkpoints) is approved for PR
+review.** Merging requires separate approval.
 
 ## Local development
 

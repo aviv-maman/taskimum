@@ -120,6 +120,25 @@ try {
 
   for (const path of ["node_modules", "apps/api/node_modules", "apps/web/node_modules"])
     symlinkSync(resolve(path), join(cwd, path), "junction");
+
+  const source = "apps/api/src/modules/auth/example.repository.ts";
+  const sorted = "export const settings = { first: 1, second: 2 };\n";
+  const unsorted = "export const settings = { second: 2, first: 1 };\n";
+  writeFileSync(join(cwd, source), unsorted);
+  git("add", "--", source);
+  writeFileSync(join(cwd, source), sorted);
+  run(["pre-commit"], /assist\/source\/useSortedKeys/);
+  assert.equal(git("show", `:${source}`), unsorted);
+  assert.equal(readFileSync(join(cwd, source), "utf8"), sorted);
+  git("add", "--", source);
+  writeFileSync(join(cwd, source), unsorted);
+  run(["pre-commit"], /CSpell.*1/, true);
+  assert.equal(readFileSync(join(cwd, source), "utf8"), unsorted);
+  writeFileSync(join(cwd, source), `${sorted}export const line = "value" + settings.first;\n`);
+  git("add", "--", source);
+  run(["pre-commit"], /lint\/style\/useTemplate[\s\S]*Resolve Biome Info/);
+  git("restore", "--staged", "--", source);
+
   const path = "docs/Example [one] & two.md";
   const file = join(cwd, path);
   const ok = "# Example\n";
