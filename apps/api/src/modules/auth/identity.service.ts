@@ -16,10 +16,17 @@ import {
   type IdentityProof,
   identityDigest,
   matchesIdentity,
+  type StoredIdentity,
   sameBinding,
 } from "./identity-otp.ts";
 import { identifier, newCode } from "./otp.ts";
-import { invalidateCodes, issueCodes, lockCodes, lockOwner } from "./recovery.repository.ts";
+import {
+  type IssuedCodes,
+  invalidateCodes,
+  issueCodes,
+  lockCodes,
+  lockOwner,
+} from "./recovery.repository.ts";
 import { matchCode } from "./recovery-codes.ts";
 import { registrationStore } from "./registration.repository.ts";
 import {
@@ -32,6 +39,29 @@ import {
 } from "./session.repository.ts";
 import { requireFresh, type SessionContext, SessionRejected } from "./session-guard.ts";
 
+type IdentityMessage = {
+  code: string;
+  email: string;
+  kind: "account-recovery" | "email-change-current" | "email-change-new" | "owner-recovery";
+  validUntil: number;
+};
+
+type IdentityResult = { recovery: IssuedCodes | null; userId: string };
+
+export type IdentityService = {
+  finish: (
+    flow: FinalFlow,
+    code: string,
+    initialBudget: Budget,
+    confirmOwner?: () => Promise<boolean>,
+  ) => Promise<IdentityResult | undefined>;
+  issue: (
+    flow: Flow,
+    budget: Budget,
+    currentCode?: string,
+  ) => Promise<IdentityMessage | null | undefined>;
+};
+
 type Change = {
   kind: "email-change-current" | "email-change-new";
   session: SessionContext;
@@ -43,12 +73,17 @@ export type Flow = (Change | Recovery | Owner) & { replacementEmail: string };
 type FinalFlow = Flow & { kind: "account-recovery" | "email-change-new" | "owner-recovery" };
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 
-const original = (flow: Flow) => ("session" in flow ? flow.session.email : flow.email);
+const original = (flow: Flow): string => ("session" in flow ? flow.session.email : flow.email);
 
-const destination = (flow: Flow) =>
+const destination = (flow: Flow): string =>
   flow.kind === "email-change-current" ? original(flow) : flow.replacementEmail;
 
-async function inspect(tx: Transaction, budget: Budget, flow: Flow, final = false) {
+async function inspect(
+  tx: Transaction,
+  budget: Budget,
+  flow: Flow,
+  final = false,
+): Promise<{ binding: Binding; owner: boolean } | undefined> {
   const email = original(flow);
   const store = repository(tx, budget);
   const ownerId = await lockOwner(tx, budget);
@@ -103,10 +138,15 @@ async function inspect(tx: Transaction, budget: Budget, flow: Flow, final = fals
     recoveryCodeId,
     userId: user.id,
   };
+
   return { binding, owner };
 }
 
-async function lockInitiator(tx: Transaction, session: SessionContext, budget: Budget) {
+async function lockInitiator(
+  tx: Transaction,
+  session: SessionContext,
+  budget: Budget,
+): Promise<void> {
   const [row] = await lockSessions(tx, session.userId, [session.sessionId], budget);
   if (!row) throw new SessionRejected();
   requireFresh(row.fresh);
@@ -115,8 +155,11 @@ async function lockInitiator(tx: Transaction, session: SessionContext, budget: B
 export function createIdentityService(
   db: SessionDatabase,
   { OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: limits }: AuthKeys,
-) {
-  async function transaction<T>(budget: Budget, operation: (tx: Transaction) => Promise<T>) {
+): IdentityService {
+  async function transaction<T>(
+    budget: Budget,
+    operation: (tx: Transaction) => Promise<T>,
+  ): Promise<T> {
     let committing = false;
     try {
       budget.check();
@@ -125,11 +168,13 @@ export function createIdentityService(
           const result = await operation(tx);
           budget.check();
           committing = true;
+
           return result;
         },
         { isolationLevel: "read committed" },
       );
       budget.check();
+
       return result;
     } catch (error) {
       if (error instanceof SessionRejected || error instanceof Throttled) throw error;
@@ -137,7 +182,19 @@ export function createIdentityService(
     }
   }
 
-  async function prepare(tx: Transaction, budget: Budget, flow: Flow, issuing: boolean) {
+  async function prepare(
+    tx: Transaction,
+    budget: Budget,
+    flow: Flow,
+    issuing: boolean,
+  ): Promise<{
+    account: Awaited<ReturnType<typeof inspect>>;
+    address: { id: string; key: Buffer };
+    client: { id: string; key: Buffer } | undefined;
+    previous: StoredIdentity | undefined;
+    store: ReturnType<typeof repository>;
+    target: string;
+  }> {
     const email = destination(flow);
     const saved = flow.kind === "account-recovery";
     const cli = flow.kind === "owner-recovery";
@@ -172,15 +229,21 @@ export function createIdentityService(
         null,
       );
     const account = await inspect(tx, budget, flow);
+
     return { account, address, client, previous, store, target };
   }
 
-  async function issue(flow: Flow, budget: Budget, currentCode?: string) {
+  async function issue(
+    flow: Flow,
+    budget: Budget,
+    currentCode?: string,
+  ): Promise<IdentityMessage | null | undefined> {
     const handoff =
       flow.kind === "email-change-new" && currentCode !== undefined
         ? await consume({ ...flow, kind: "email-change-current" }, currentCode, budget)
         : undefined;
     if (currentCode !== undefined && !handoff) return null;
+
     return transaction(budget, async (tx) => {
       const { address, client, store, target, account, previous } = await prepare(
         tx,
@@ -222,6 +285,7 @@ export function createIdentityService(
         { ...proof, codeDigest: identityDigest(secret, proof, code) },
         stamp,
       );
+
       return { code, email: destination(flow), kind: flow.kind, validUntil: start + validMs };
     });
   }
@@ -241,10 +305,12 @@ export function createIdentityService(
         (await store.consume(previous.id))
       ) {
         if (account && sameBinding(previous, account.binding)) return previous;
+
         return;
       }
       await store.chargeFailure(address.id, stamp, previous?.id);
       if (client) await store.chargeFailure(client.id, stamp, undefined);
+
       return;
     });
   }
@@ -254,7 +320,7 @@ export function createIdentityService(
     code: string,
     initialBudget: Budget,
     confirmOwner?: () => Promise<boolean>,
-  ) {
+  ): Promise<IdentityResult | undefined> {
     const proof = await consume(flow, code, initialBudget);
     if (!proof) return;
     if (flow.kind === "owner-recovery" && !(await confirmOwner?.())) return;
@@ -286,6 +352,7 @@ export function createIdentityService(
         await revokeAccount(tx, proof.userId, budget);
         await invalidateCodes(tx, proof.userId, budget);
         const recovery = account.owner ? null : await issueCodes(tx, proof.userId, budget);
+
         return { recovery, userId: proof.userId };
       });
     } catch (error) {
@@ -300,5 +367,6 @@ export function createIdentityService(
       throw error;
     }
   }
+
   return { finish, issue };
 }

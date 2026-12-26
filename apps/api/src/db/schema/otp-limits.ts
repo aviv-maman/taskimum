@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { type CheckBuilder, check, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import { binary, id, instant } from "../columns.ts";
 
 // array_position requires a single dimension. CASE prevents evaluation on malformed input.
-function history(name: "request_times" | "failure_times") {
+function history(name: "request_times" | "failure_times"): CheckBuilder {
   const column = sql.identifier(name);
+
   return check(
     `otp_limits_${name}`,
     sql`case

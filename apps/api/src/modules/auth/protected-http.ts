@@ -22,7 +22,7 @@ export const errors = {
   503: problem,
 };
 
-export function protectedHttp(api: FastifyInstance, origin: string) {
+export function protectedHttp(api: FastifyInstance, origin: string): void {
   api.addHook("onRequest", async (request, reply) => {
     reply.header("cache-control", "no-store");
     if (request.method === "POST" || request.method === "PATCH") {
@@ -33,10 +33,12 @@ export function protectedHttp(api: FastifyInstance, origin: string) {
   api.setErrorHandler((error, request, reply) => {
     if (error instanceof Throttled) {
       reply.header("retry-after", String(error.seconds));
+
       return sendProblem(reply, 429);
     }
     if (error instanceof AuthUnavailable) {
       if (error.uncertain) request.log.warn("Authentication commit unconfirmed");
+
       return sendProblem(reply, 503);
     }
     if (!(error instanceof CodesChanged || error instanceof SessionRejected)) throw error;
@@ -44,6 +46,7 @@ export function protectedHttp(api: FastifyInstance, origin: string) {
     if (code === "UNAUTHORIZED" || code === "FORBIDDEN")
       return sendProblem(reply, code === "UNAUTHORIZED" ? 401 : 403);
     const status = code === "REAUTHENTICATION_REQUIRED" ? 403 : 409;
+
     return reply
       .code(status)
       .type("application/problem+json")

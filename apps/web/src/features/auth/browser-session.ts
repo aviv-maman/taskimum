@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, type RefObject, useContext, useEffect, useRef, useState } from "react";
 import type {
   GetCurrentSessionResponse as Session,
   RecoveryCodeStatusResponse as Status,
@@ -7,12 +7,31 @@ import type {
 import { current } from "@/lib/api/session-paths";
 import { destination } from "./destination";
 
+type Contact = (NonNullable<Observation> & { serverTime: number }) | null;
+
+type BoundaryState = {
+  session: Session | null;
+  overlayVersion: number;
+  dismissed: () => boolean;
+  retry: () => void;
+};
+
+type BrowserSessionState = {
+  container: RefObject<HTMLElement | null>;
+  dismissed: () => boolean;
+  hidden: boolean;
+  overlayVersion: number;
+  ready: boolean;
+  retry: () => void;
+  retryButton: RefObject<HTMLButtonElement | null>;
+};
+
 const channelName = "taskimum.auth";
 const signals = ["sign-in", "sign-out", "replacement", "account-change"] as const;
 type Signal = (typeof signals)[number];
 let channel: BroadcastChannel | undefined;
 
-export function broadcast(type: Signal) {
+export function broadcast(type: Signal): void {
   try {
     if (channel) channel.postMessage(type);
     else {
@@ -35,7 +54,7 @@ let schedule: string | null = null;
 let due = Infinity;
 
 // Only the server's wall clock shares a time base with renewAfter.
-function scheduleRenewal(after: string | null, serverTime: number) {
+function scheduleRenewal(after: string | null, serverTime: number): void {
   schedule = after;
   due =
     after && Number.isFinite(serverTime)
@@ -46,11 +65,11 @@ let recovery: "reconcile" | "cookie-only" | undefined;
 let generation = 0;
 let identity: string | undefined;
 
-export function isCurrentSession(sessionId: string) {
+export function isCurrentSession(sessionId: string): boolean {
   return identity === sessionId;
 }
 
-export function reset(nextIdentity?: string) {
+export function reset(nextIdentity?: string): void {
   ++generation;
   identity = nextIdentity;
   scheduleRenewal(null, 0);
@@ -58,7 +77,7 @@ export function reset(nextIdentity?: string) {
   recovery = undefined;
 }
 
-async function contact(mode: "renew" | "cookie-only" | "reconcile") {
+async function contact(mode: "renew" | "cookie-only" | "reconcile"): Promise<Contact> {
   const renewing = mode !== "reconcile";
   const reply = await fetch(renewing ? `${current}/renew` : current, {
     cache: "no-store",
@@ -100,6 +119,7 @@ async function contact(mode: "renew" | "cookie-only" | "reconcile") {
       sessionId: data.sessionId,
     };
   if (!renewing) throw new RetryLater(0);
+
   return { onboardingComplete: false, renewAfter: data.renewAfter, serverTime: 0, sessionId: "" };
 }
 class RetryLater extends Error {
@@ -115,13 +135,14 @@ async function coordinate(renew = false): Promise<Observation | undefined> {
     const previous = generation;
     const pending = await busy;
     if (renew) return;
+
     return previous === generation && pending !== undefined ? pending : coordinate(false);
   }
   if (performance.now() < cooldown) return;
   const started = generation;
   const mode = renew ? (recovery ?? "renew") : "reconcile";
 
-  const operation = async () => {
+  const operation = async (): Promise<Contact | undefined> => {
     try {
       if (mode !== "reconcile") {
         const updated = await contact(mode);
@@ -142,6 +163,7 @@ async function coordinate(renew = false): Promise<Observation | undefined> {
             : undefined;
       }
       scheduleRenewal(result?.renewAfter ?? null, result?.serverTime ?? 0);
+
       return result;
     } catch (error) {
       if (started === generation) {
@@ -149,66 +171,73 @@ async function coordinate(renew = false): Promise<Observation | undefined> {
           performance.now() + 1000 * Math.max(30, error instanceof RetryLater ? error.wait : 0);
         if (mode === "renew") recovery = "reconcile";
       }
+
       return;
     } finally {
       busy = undefined;
     }
   };
   busy = operation();
+
   return busy;
 }
 
-export async function observeBrowser() {
+export async function observeBrowser(): Promise<Observation | undefined> {
   // A read started before the mutation cannot confirm its outcome.
   if (busy) await busy;
+
   return coordinate();
 }
 
-export async function leaveOnboarding(expected: string, returnTo: string) {
+export async function leaveOnboarding(expected: string, returnTo: string): Promise<void> {
   const result = await observeBrowser();
   location.replace(
     result?.sessionId === expected && result.onboardingComplete ? destination(returnTo) : "/",
   );
 }
 
-export async function confirmBrowser(expected?: string) {
+export async function confirmBrowser(expected?: string): Promise<boolean> {
   const result = await observeBrowser();
+
   return result !== undefined && (result?.sessionId ?? undefined) === expected;
 }
 
 export type ReviewedCodes = { sessionId: string; target: Status };
 
-export const RecoveryReview = createContext<{
+type RecoveryReviewState = {
   target: Status | undefined;
   update: (value: ReviewedCodes | undefined) => void;
-} | null>(null);
+};
 
-export const Private = createContext<{
-  session: Session | null;
-  overlayVersion: number;
-  dismissed: () => boolean;
-  retry: () => void;
-} | null>(null);
+export const RecoveryReviewContext = createContext<RecoveryReviewState | null>(null);
+export const SessionBoundaryContext = createContext<BoundaryState | null>(null);
 
-export function useBoundary() {
-  const boundary = useContext(Private);
+export function useRecoveryReview(): RecoveryReviewState | null {
+  return useContext(RecoveryReviewContext);
+}
+
+export function useBoundary(): BoundaryState {
+  const boundary = useContext(SessionBoundaryContext);
   if (!boundary) throw new Error("Missing session boundary");
+
   return boundary;
 }
 
 // Responses begun before a failed verification cannot reopen a private overlay.
-export function usePrivateOverlay<T>(closed: T) {
+export function usePrivateOverlay<T>(closed: T): readonly [T, (value: T) => void] {
   const { overlayVersion: version } = useBoundary();
   const [state, setState] = useState({ value: closed, version });
+
   return [
     state.version === version ? state.value : closed,
     (value: T) => setState({ value, version }),
   ] as const;
 }
 
-export function useSession() {
+export function useSession(): Session {
   const { session } = useBoundary();
   if (!session) throw new Error("Missing authenticated layout");
+
   return session;
 }
 
@@ -216,7 +245,7 @@ export function useBrowserSession(
   session: Session | null,
   serverTime: number,
   verifyWorkspace: boolean,
-) {
+): BrowserSessionState {
   const container = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const retry = useRef<() => void>(() => {});
@@ -242,14 +271,14 @@ export function useBrowserSession(
 
     let previous: HTMLElement | undefined;
 
-    function hide() {
+    function hide(): void {
       if (!root || root.hidden) return;
       const focused = document.activeElement;
       previous = focused instanceof HTMLElement && root.contains(focused) ? focused : undefined;
       root.hidden = true;
     }
 
-    function discard() {
+    function discard(): void {
       dismissedVersion.current++;
       suspend();
       previous = undefined;
@@ -257,18 +286,18 @@ export function useBrowserSession(
       setDiscarded(true);
     }
 
-    function canRestore() {
+    function canRestore(): boolean {
       return (
         document.activeElement === document.body || document.activeElement === retryButton.current
       );
     }
 
-    function suspend() {
+    function suspend(): void {
       hide();
       reset();
     }
 
-    async function reconcile() {
+    async function reconcile(): Promise<void> {
       hide();
       const result = ready ? await coordinate() : await observeBrowser();
       if (!active) return;
@@ -280,12 +309,14 @@ export function useBrowserSession(
           dialog.close();
         dismissOverlays(++dismissedVersion.current);
         setHidden(true);
+
         return;
       }
       if (result?.sessionId !== sessionId) {
         discard();
         if (result) location.replace("/");
         else location.reload();
+
         return;
       }
       if (root && document.visibilityState === "visible") {
@@ -299,16 +330,16 @@ export function useBrowserSession(
       }
     }
 
-    function restored(event: PageTransitionEvent) {
+    function restored(event: PageTransitionEvent): void {
       if (event.persisted) location.reload();
     }
 
-    function focus() {
+    function focus(): void {
       if (document.visibilityState === "visible") void reconcile();
       else hide();
     }
 
-    function interact(event: Event) {
+    function interact(event: Event): void {
       if (
         root?.hidden ||
         !sessionId ||
@@ -346,6 +377,7 @@ export function useBrowserSession(
     document.addEventListener("visibilitychange", focus);
     for (const intent of ["pointerdown", "keydown", "submit"])
       document.addEventListener(intent, interact, true);
+
     return () => {
       active = false;
       channel?.close();
@@ -359,10 +391,12 @@ export function useBrowserSession(
         document.removeEventListener(intent, interact, true);
     };
   }, [sessionId, ready]);
+
   useEffect(() => {
     if (hidden && restoreRetry.current) retryButton.current?.focus({ preventScroll: true });
     restoreRetry.current = false;
   }, [hidden]);
+
   return {
     container,
     dismissed: () => dismissedVersion.current !== overlayVersion,

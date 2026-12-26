@@ -13,12 +13,17 @@ import {
   SessionRejected,
 } from "./session-guard.ts";
 
-export async function currentMode(db: SessionDatabase, userId: string, budget: Budget) {
+export async function currentMode(
+  db: SessionDatabase,
+  userId: string,
+  budget: Budget,
+): Promise<{ registrationMode: "disabled" | "open" }> {
   try {
     budget.check();
     const settings = await readSettings(db);
     budget.check();
     if (settings.owner !== userId) throw new SessionRejected("FORBIDDEN");
+
     return { registrationMode: settings.mode };
   } catch (error) {
     if (error instanceof SessionRejected) throw error;
@@ -32,10 +37,11 @@ export async function changeMode(
   change: z.infer<typeof changeRegistration>["registrationMode"],
   source: EventSource,
   budget: Budget,
-) {
+): Promise<{ registrationMode: "disabled" | "open" } | undefined> {
   let committing = false;
   try {
     budget.check();
+
     return await db.transaction(
       async (tx) => {
         await budget.beforeStatement(tx);
@@ -61,6 +67,7 @@ export async function changeMode(
           budget.check();
           committing = true;
         }
+
         return { registrationMode: change.value };
       },
       { isolationLevel: "read committed" },

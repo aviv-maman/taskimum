@@ -6,7 +6,7 @@ import { classifyCodes, generateCodes } from "./recovery-codes.ts";
 
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 
-export async function lockOwner(tx: Transaction, budget: Budget) {
+export async function lockOwner(tx: Transaction, budget: Budget): Promise<string> {
   await budget.beforeStatement(tx);
   const [settings] = await tx
     .select({ id: applicationSettings.ownerUserId })
@@ -14,11 +14,25 @@ export async function lockOwner(tx: Transaction, budget: Budget) {
     .where(eq(applicationSettings.id, 1))
     .for("share");
   if (!settings) throw new Error("Missing application settings");
+
   return settings.id;
 }
 
-export async function lockCodes(tx: Transaction, userId: string, budget: Budget) {
+export async function lockCodes(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<
+  {
+    codeDigest: Buffer<ArrayBufferLike>;
+    createdAt: string;
+    id: string;
+    slot: number;
+    userId: string;
+  }[]
+> {
   await budget.beforeStatement(tx);
+
   return tx
     .select()
     .from(recoveryCodes)
@@ -27,12 +41,22 @@ export async function lockCodes(tx: Transaction, userId: string, budget: Budget)
     .for("update");
 }
 
-export async function invalidateCodes(tx: Transaction, userId: string, budget: Budget) {
+export async function invalidateCodes(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<void> {
   await budget.beforeStatement(tx);
   await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
 }
 
-export async function issueCodes(tx: Transaction, userId: string, budget: Budget) {
+export type IssuedCodes = { codes: string[]; setVersion: string };
+
+export async function issueCodes(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<IssuedCodes> {
   const generated = generateCodes(userId);
   await budget.beforeStatement(tx);
   const rows = await tx
@@ -45,10 +69,15 @@ export async function issueCodes(tx: Transaction, userId: string, budget: Budget
     !rows.every((row) => generated[row.slot - 1]?.record.codeDigest.equals(row.codeDigest))
   )
     throw new Error("Invalid recovery set");
+
   return { codes: generated.map((item) => item.code), setVersion: result.setVersion };
 }
 
-export async function completeOnboarding(tx: Transaction, userId: string, budget: Budget) {
+export async function completeOnboarding(
+  tx: Transaction,
+  userId: string,
+  budget: Budget,
+): Promise<void> {
   await budget.beforeStatement(tx);
   const stamp = sql`now()`;
   await tx
@@ -57,7 +86,12 @@ export async function completeOnboarding(tx: Transaction, userId: string, budget
     .where(and(eq(users.id, userId), isNull(users.onboardingCompletedAt)));
 }
 
-export async function saveName(tx: Transaction, userId: string, name: string, budget: Budget) {
+export async function saveName(
+  tx: Transaction,
+  userId: string,
+  name: string,
+  budget: Budget,
+): Promise<void> {
   await budget.beforeStatement(tx);
   await tx
     .update(users)

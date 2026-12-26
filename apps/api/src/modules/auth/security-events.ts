@@ -2,7 +2,10 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Budget } from "./auth.repository.ts";
 import { type AuthEvent, insertEvent } from "./security-events.repository.ts";
 
-export function deviceLabels(agent: string) {
+export function deviceLabels(agent: string): {
+  readonly browserFamily: "Chrome" | "Edge" | "Firefox" | "Safari" | null;
+  readonly osFamily: "Android" | "Linux" | "Windows" | "iOS" | "macOS" | null;
+} {
   const browserFamily = agent.includes("Edg/")
     ? "Edge"
     : agent.includes("Firefox/")
@@ -23,18 +26,23 @@ export function deviceLabels(agent: string) {
           : agent.includes("Linux")
             ? "Linux"
             : null;
+
   return { browserFamily, osFamily } as const;
 }
 
-export function blockedCache(clock = () => performance.now()) {
+export function blockedCache(clock = () => performance.now()): {
+  admit(ip: string): boolean;
+  close(): void;
+} {
   const entries = new Map<string, { timer: NodeJS.Timeout; until: number }>();
 
-  function remove(ip: string) {
+  function remove(ip: string): void {
     clearTimeout(entries.get(ip)?.timer);
     entries.delete(ip);
   }
+
   return {
-    admit(ip: string) {
+    admit(ip: string): boolean {
       const existing = entries.get(ip);
       const now = clock();
       if (existing && existing.until > now) return false;
@@ -42,9 +50,10 @@ export function blockedCache(clock = () => performance.now()) {
       const oldest = entries.keys().next().value;
       if (entries.size >= 1000 && oldest) remove(oldest);
       entries.set(ip, { timer: setTimeout(remove, 900_000, ip).unref(), until: now + 900_000 });
+
       return true;
     },
-    close() {
+    close(): void {
       for (const ip of entries.keys()) remove(ip);
     },
   };
@@ -53,11 +62,12 @@ export function blockedCache(clock = () => performance.now()) {
 export function authEvents(
   db: PostgresJsDatabase,
   warn: (event: Pick<AuthEvent, "requestId" | "eventType" | "outcome">) => void,
-) {
+): { close: () => void; record(event: AuthEvent, budget: Budget): Promise<void> } {
   const cache = blockedCache();
+
   return {
     close: cache.close,
-    async record(event: AuthEvent, budget: Budget) {
+    async record(event: AuthEvent, budget: Budget): Promise<void> {
       if (
         event.eventType === "sign_in" &&
         event.outcome === "blocked" &&

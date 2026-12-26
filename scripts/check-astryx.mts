@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { existsSync, globSync, lstatSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, matchesGlob, resolve, sep } from "node:path";
@@ -17,7 +17,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-function parse(output: string, tool: string) {
+function parse(output: string, tool: string): Record<string, unknown> {
   const problem = `Unexpected ${tool} output. Check the installed CLI and its JSON format.`;
   let report: unknown;
   try {
@@ -26,10 +26,11 @@ function parse(output: string, tool: string) {
     throw new Error(problem);
   }
   assert(record(report), problem);
+
   return report;
 }
 
-export function doctorFindings(output: string) {
+export function doctorFindings(output: string): string[] {
   const { apiVersion, type, data } = parse(output, "Astryx Doctor");
   const invalid = "Unexpected Astryx Doctor report. Check its schema and status counts.";
   assert(apiVersion === 1 && type === "doctor" && record(data), invalid);
@@ -57,6 +58,7 @@ export function doctorFindings(output: string) {
   for (const id of required) {
     if (!results.has(id)) findings.push(`Missing Doctor check: ${id}. Run Doctor from apps/web.`);
   }
+
   return findings;
 }
 
@@ -72,7 +74,7 @@ const properties = [
   "styleSheet|insertRule|adoptedStyleSheets",
 ].join("|");
 
-function property(names: string) {
+function property(names: string): string {
   return `r"\\[?['\\"]?(?:${names})['\\"]?\\]?"`;
 }
 
@@ -127,7 +129,7 @@ const styling = `or {
   } where { $name <: r".(?:style|class)." }
 }`;
 
-function run(cwd: string, program: string, args: string[]) {
+function run(cwd: string, program: string, args: string[]): SpawnSyncReturns<string> {
   const result = spawnSync(process.execPath, [program, ...args], {
     cwd,
     encoding: "utf8",
@@ -135,10 +137,11 @@ function run(cwd: string, program: string, args: string[]) {
   });
   if (result.error) throw result.error;
   if (!result.stdout.trim()) throw new Error(`No JSON from ${program}. ${result.stderr.trim()}`);
+
   return result;
 }
 
-function checkGlobals(cwd: string, findings: string[]) {
+function checkGlobals(cwd: string, findings: string[]): void {
   assert(
     lstatSync(join(cwd, globals), { throwIfNoEntry: false })?.isFile(),
     `${globals}:1 Restore the approved Astryx imports.`,
@@ -153,7 +156,7 @@ function checkGlobals(cwd: string, findings: string[]) {
   }
 }
 
-export function sourceFindings(cwd: string, staged?: string[]) {
+export function sourceFindings(cwd: string, staged?: string[]): string[] {
   const findings: string[] = [];
   const files: string[] = [];
   const entries = new Set(
@@ -230,10 +233,11 @@ export function sourceFindings(cwd: string, staged?: string[]) {
   )
     findings.push(incomplete);
   for (const file of entries) findings.push(`${file}:1 Import ../styles/globals.css once.`);
+
   return findings;
 }
 
-export function checkBuild(cwd: string) {
+export function checkBuild(cwd: string): void {
   // Doctor can recognize a source import even when production CSS is missing.
   const build = join(cwd, ".next");
   const hint = "Missing production build or Astryx Core CSS. Run pnpm build first.";
@@ -249,7 +253,7 @@ export function checkBuild(cwd: string) {
   );
 }
 
-function check() {
+function check(): void {
   checkBuild(web);
   const cli = createRequire(join(web, "package.json")).resolve("@astryxdesign/cli");
   const result = run(web, cli, ["doctor", "--built", ".", "--json"]);

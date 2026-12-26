@@ -3,6 +3,7 @@ import type { Budget } from "./auth.repository.ts";
 import { AuthUnavailable } from "./auth.service.ts";
 import { recentEvents } from "./security-events.repository.ts";
 import {
+  type Account,
   activeSessions,
   connectionId,
   type Device,
@@ -21,6 +22,58 @@ import {
 import { newSessionToken } from "./session-cookie.ts";
 import { lockIdentity, type SessionContext, SessionRejected } from "./session-guard.ts";
 
+type Activity = { events: Awaited<ReturnType<typeof recentEvents>>; retentionDays: number };
+
+type RevocationResult = {
+  outcome: "unavailable" | "success" | "failure" | "unconfirmed";
+  userId: string;
+};
+
+type CommittedSession = {
+  expiresAt: Date;
+  metadata: ReturnType<typeof metadata>;
+  discard: () => Promise<void>;
+  token: string;
+};
+
+export type AuthenticatedSession = SessionContext & { onboardingComplete: boolean; owner: boolean };
+
+export type SessionService = {
+  activity: (
+    digest: Buffer,
+    retentionDays: number,
+    budget: Budget,
+  ) => Promise<Activity | undefined>;
+  authenticate: (
+    digest: Buffer,
+    expectedSessionId: string | undefined,
+    budget: Budget,
+  ) => Promise<AuthenticatedSession>;
+  current: (digest: Buffer, budget: Budget) => Promise<ReturnType<typeof metadata> | undefined>;
+  list: (digest: Buffer, budget: Budget) => ReturnType<typeof activeSessions>;
+  renew: (
+    digest: Buffer,
+    mode: "renew" | "cookie-only",
+    budget: Budget,
+  ) => Promise<{ expiresAt: Date; renewAfter: string | null } | undefined>;
+  replace: (
+    original: SessionContext,
+    proof: Identity,
+    device: Device,
+    budget: Budget,
+  ) => Promise<CommittedSession>;
+  revoke: (
+    digest: Buffer,
+    action: Revocation,
+    budget: Budget,
+  ) => Promise<RevocationResult | undefined>;
+  signIn: (
+    identity: Identity,
+    device: Device,
+    budget: Budget,
+  ) => Promise<CommittedSession | undefined>;
+};
+
 type Identity = {
   kind: "sign-in" | "registered";
   userId: string;
@@ -28,25 +81,28 @@ type Identity = {
   authVersion: bigint;
 };
 
-type User = NonNullable<Awaited<ReturnType<typeof lockAccount>>>;
-
 function metadata(
-  { id, email, name, onboardingComplete, owner }: User,
+  { id, email, name, onboardingComplete, owner }: Account,
   { sessionId, renewAfter }: { sessionId: string; renewAfter: string | null },
-) {
+): {
+  renewAfter: string | null;
+  sessionId: string;
+  user: { email: string; id: string; name: string; onboardingComplete: boolean; owner: boolean };
+} {
   return { renewAfter, sessionId, user: { email, id, name, onboardingComplete, owner } };
 }
 
 export type Revocation = { kind: "current" | "all" } | { kind: "individual"; target: string };
 
-export function createSessionService(db: SessionDatabase) {
+export function createSessionService(db: SessionDatabase): SessionService {
   function committed(
     session: { expiresAt: Date; metadata: ReturnType<typeof metadata> },
     token: string,
     budget: Budget,
-  ) {
+  ): CommittedSession {
     const { sessionId, user } = session.metadata;
     budget.check();
+
     return { ...session, discard: () => discardUndelivered(db, user.id, sessionId, budget), token };
   }
 
@@ -54,12 +110,13 @@ export function createSessionService(db: SessionDatabase) {
     digest: Buffer,
     expectedSessionId: string | undefined,
     budget: Budget,
-  ): Promise<SessionContext & { onboardingComplete: boolean; owner: boolean }> {
+  ): Promise<AuthenticatedSession> {
     try {
       const row = await lookupSession(db, digest, budget);
       if (!row) throw new SessionRejected();
       if (expectedSessionId !== undefined && row.sessionId !== expectedSessionId)
         throw new SessionRejected("SESSION_CHANGED");
+
       return {
         authVersion: row.authVersion,
         email: row.email,
@@ -79,7 +136,7 @@ export function createSessionService(db: SessionDatabase) {
     proof: Identity,
     device: Device,
     budget: Budget,
-  ) {
+  ): Promise<CommittedSession> {
     if (
       proof.kind !== "sign-in" ||
       proof.userId !== original.userId ||
@@ -99,10 +156,12 @@ export function createSessionService(db: SessionDatabase) {
             throw new SessionRejected();
           budget.check();
           committing = true;
+
           return { expiresAt: new Date(session.expiresAt), metadata: metadata(user, session) };
         },
         { isolationLevel: "read committed" },
       );
+
       return committed(result, token.value, budget);
     } catch (error) {
       if (error instanceof SessionRejected) throw error;
@@ -110,16 +169,24 @@ export function createSessionService(db: SessionDatabase) {
     }
   }
 
-  async function current(digest: Buffer, budget: Budget) {
+  async function current(
+    digest: Buffer,
+    budget: Budget,
+  ): Promise<ReturnType<typeof metadata> | undefined> {
     try {
       const row = await lookupSession(db, digest, budget);
+
       return row && metadata(row, row);
     } catch {
       throw new AuthUnavailable(false);
     }
   }
 
-  async function signIn(identity: Identity, device: Device, budget: Budget) {
+  async function signIn(
+    identity: Identity,
+    device: Device,
+    budget: Budget,
+  ): Promise<CommittedSession | undefined> {
     if (identity.kind !== "sign-in" && identity.kind !== "registered") return;
     let committing = false;
     try {
@@ -140,17 +207,19 @@ export function createSessionService(db: SessionDatabase) {
           await recordLogin(tx, user.id, session.stamp, budget);
           budget.check();
           committing = true;
+
           return { expiresAt: new Date(session.expiresAt), metadata: metadata(user, session) };
         },
         { isolationLevel: "read committed" },
       );
+
       return result && committed(result, token.value, budget);
     } catch (error) {
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
 
-  async function list(digest: Buffer, budget: Budget) {
+  async function list(digest: Buffer, budget: Budget): ReturnType<typeof activeSessions> {
     const session = await current(digest, budget);
     if (!session) return;
     try {
@@ -160,7 +229,11 @@ export function createSessionService(db: SessionDatabase) {
     }
   }
 
-  async function renew(digest: Buffer, mode: "renew" | "cookie-only", budget: Budget) {
+  async function renew(
+    digest: Buffer,
+    mode: "renew" | "cookie-only",
+    budget: Budget,
+  ): Promise<{ expiresAt: Date; renewAfter: string | null } | undefined> {
     let committing = false;
     try {
       budget.check();
@@ -172,18 +245,24 @@ export function createSessionService(db: SessionDatabase) {
                 const result = await extendSession(tx, digest, budget);
                 budget.check();
                 committing = true;
+
                 return result;
               },
               { isolationLevel: "read committed" },
             );
       budget.check();
+
       return session && { expiresAt: new Date(session.expiresAt), renewAfter: session.renewAfter };
     } catch (error) {
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
 
-  async function revoke(digest: Buffer, action: Revocation, budget: Budget) {
+  async function revoke(
+    digest: Buffer,
+    action: Revocation,
+    budget: Budget,
+  ): Promise<RevocationResult | undefined> {
     const session = await current(digest, budget);
     if (!session) return;
     const {
@@ -221,12 +300,14 @@ export function createSessionService(db: SessionDatabase) {
           }
           budget.check();
           committing = true;
+
           return "success";
         },
         { isolationLevel: "read committed" },
       );
       if (outcome === "invalid") return;
       if (outcome === "unavailable") return { outcome: "unavailable" as const, userId };
+
       return { outcome: "success" as const, userId };
     } catch (error) {
       const aborted = statementFailure(error) === "aborted";
@@ -234,10 +315,16 @@ export function createSessionService(db: SessionDatabase) {
         (pid === undefined ? undefined : sessionPresent(db, pid, userId, target, budget)));
       if (present === false) return { outcome: "success" as const, userId };
       if (present && (!committing || aborted)) return { outcome: "failure" as const, userId };
+
       return { outcome: "unconfirmed" as const, userId };
     }
   }
-  async function activity(digest: Buffer, retentionDays: number, budget: Budget) {
+
+  async function activity(
+    digest: Buffer,
+    retentionDays: number,
+    budget: Budget,
+  ): Promise<Activity | undefined> {
     const session = await current(digest, budget);
     if (!session) return;
     try {
@@ -249,5 +336,6 @@ export function createSessionService(db: SessionDatabase) {
       throw new AuthUnavailable(false);
     }
   }
+
   return { activity, authenticate, current, list, renew, replace, revoke, signIn };
 }

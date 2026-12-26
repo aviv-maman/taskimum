@@ -24,5 +24,6 @@ export async function checkApiReadiness(signal: AbortSignal): Promise<GetReadine
   });
   const result = ready.safeParse(body);
   if (!result.success) throw new Error("Unexpected API readiness response");
+
   return result.data;
 }

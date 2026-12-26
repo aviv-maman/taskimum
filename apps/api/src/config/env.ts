@@ -4,6 +4,17 @@ import { isIP } from "node:net";
 import { parseEnv } from "node:util";
 import { z } from "zod";
 
+type Connection = {
+  readonly caFile: string | undefined;
+  readonly database: "taskimum" | "taskimum_test";
+  readonly host: string;
+  readonly password: string;
+  readonly port: number;
+  readonly target: "primary" | "read-write" | null;
+  readonly tls: boolean;
+  readonly username: string;
+};
+
 const logLevel = z.enum(["silent", "fatal", "error", "warn", "info", "debug", "trace"]);
 const mode = z.enum(["development", "test", "production"]);
 const database = {
@@ -20,8 +31,10 @@ const sender = z.string().transform((value, ctx) => {
   const address = match?.[2] ?? match?.[3] ?? "";
   if (!z.email().safeParse(address).success || address.length > 254 || address.indexOf("@") > 64) {
     ctx.addIssue({ code: "custom", message: "expected a single sender mailbox" });
+
     return z.NEVER;
   }
+
   return { address, name: match?.[1] ?? "" };
 });
 const secret = z
@@ -31,14 +44,16 @@ const secret = z
     const bytes = Buffer.from(value, "base64");
     if (bytes.length !== 32 || bytes.toString("base64") !== value) {
       ctx.addIssue({ code: "custom", message: "expected canonical Base64 of 32 bytes" });
+
       return z.NEVER;
     }
+
     return bytes;
   });
 const keys = z.object({ OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: secret });
 export type AuthKeys = z.infer<typeof keys>;
 
-export function keyFingerprint(keys: AuthKeys) {
+export function keyFingerprint(keys: AuthKeys): Buffer {
   return createHash("sha256")
     .update("taskimum.auth-keys.v1\0")
     .update(keys.OTP_HMAC_SECRET)
@@ -46,12 +61,12 @@ export function keyFingerprint(keys: AuthKeys) {
     .digest();
 }
 
-function requireIndependentKeys(keys: AuthKeys) {
+function requireIndependentKeys(keys: AuthKeys): void {
   if (keys.OTP_HMAC_SECRET.equals(keys.OTP_RATE_LIMIT_SECRET))
     throw new EnvironmentError("OTP_HMAC_SECRET and OTP_RATE_LIMIT_SECRET must differ");
 }
 
-export function initializationKeys(mode: "development" | "test" | "production") {
+export function initializationKeys(mode: "development" | "test" | "production"): AuthKeys {
   const source =
     mode === "production" || process.env.CI === "true"
       ? process.env
@@ -66,6 +81,7 @@ export function initializationKeys(mode: "development" | "test" | "production") 
   if (!result.success)
     throw new EnvironmentError("Missing or invalid OTP_HMAC_SECRET or OTP_RATE_LIMIT_SECRET");
   requireIndependentKeys(result.data);
+
   return result.data;
 }
 
@@ -149,7 +165,7 @@ const expectations: Record<keyof typeof environment.shape, string> = {
   SMTP_USER: "SMTP username",
 };
 
-function emailSettings(env: z.infer<typeof environment>) {
+function emailSettings(env: z.infer<typeof environment>): EmailSettings {
   const production = env.NODE_ENV === "production";
   const localPort = env.NODE_ENV === "test" ? 1026 : 1025;
   const host = env.SMTP_HOST ?? (production ? undefined : "127.0.0.1");
@@ -177,6 +193,7 @@ function emailSettings(env: z.infer<typeof environment>) {
     throw new EnvironmentError("SMTP_TLS_SERVERNAME required for TLS with an IP address");
   if (env.SMTP_TLS_SERVERNAME && (!isIP(host) || !(production || secure)))
     throw new EnvironmentError("SMTP_TLS_SERVERNAME requires TLS with an IP address");
+
   return {
     from,
     host,
@@ -189,17 +206,27 @@ function emailSettings(env: z.infer<typeof environment>) {
     ...(env.SMTP_TLS_SERVERNAME ? { tls: { servername: env.SMTP_TLS_SERVERNAME } } : {}),
   };
 }
-export type EmailSettings = ReturnType<typeof emailSettings>;
+export type EmailSettings = {
+  from: { address: string; name: string };
+  host: string;
+  port: number;
+  requireTLS: boolean;
+  secure: boolean;
+  auth?: { pass: string; user: string };
+  tls?: { servername: string };
+};
 
-export function testSettings() {
+export function testSettings(): NodeJS.Dict<string> {
   const source = process.env.CI === "true" ? process.env : localDatabaseEnv(".env.test");
   if (source.NODE_ENV !== "test") throw new EnvironmentError("Expected NODE_ENV=test");
+
   return source;
 }
 
-function runtimeSettings() {
+function runtimeSettings(): NodeJS.ProcessEnv {
   if (process.env.NODE_ENV !== "test") return process.env;
   const source = testSettings();
+
   // Playwright supplies both addresses when running the browser servers on custom ports.
   return {
     ...source,
@@ -208,7 +235,7 @@ function runtimeSettings() {
   };
 }
 
-export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
+export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()): ApiEnv {
   if (source.MIGRATION_DATABASE_URL !== undefined) {
     throw new EnvironmentError("Remove MIGRATION_DATABASE_URL from the API environment");
   }
@@ -244,6 +271,7 @@ export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
     EMAIL_FROM,
     ...settings
   } = env;
+
   return {
     ...settings,
     connection: parseConnection(env, DATABASE_URL, "app"),
@@ -254,14 +282,25 @@ export function readEnv(source: NodeJS.ProcessEnv = runtimeSettings()) {
   };
 }
 
-export type ApiEnv = ReturnType<typeof readEnv>;
+export type ApiEnv = Omit<
+  z.infer<typeof environment>,
+  "DATABASE_URL" | "EMAIL_FROM" | "LOG_LEVEL" | "INITIAL_REGISTRATION_MODE" | `SMTP_${string}`
+> & {
+  connection: Connection;
+  INITIAL_REGISTRATION_MODE: "open" | "disabled";
+  LOG_LEVEL: z.infer<typeof logLevel>;
+  smtp: EmailSettings;
+};
 
 export class EnvironmentError extends Error {}
 
 const migration = z.object({ ...database, MIGRATION_DATABASE_URL: databaseUrl, NODE_ENV: mode });
 export const migrationVariableNames = migration.keyof().options;
 
-export function readMigrationEnv(source: NodeJS.ProcessEnv) {
+export function readMigrationEnv(source: NodeJS.ProcessEnv): {
+  connection: Connection;
+  variables: z.infer<typeof migration>;
+} {
   if (source.DATABASE_URL !== undefined)
     throw new EnvironmentError("Keep DATABASE_URL out of migration settings");
   const result = migration.safeParse(
@@ -273,13 +312,16 @@ export function readMigrationEnv(source: NodeJS.ProcessEnv) {
     );
   }
   const env = result.data;
+
   return {
     connection: parseConnection(env, env.MIGRATION_DATABASE_URL, "migrator"),
     variables: env,
   };
 }
 
-export function migrationSettings(command: "push" | "migrate" | "migrate-test") {
+export function migrationSettings(
+  command: "push" | "migrate" | "migrate-test",
+): ReturnType<typeof readMigrationEnv> {
   const testing = command === "migrate-test";
   const deployed = process.env.NODE_ENV === "production" || process.env.CI === "true";
   if (command === "push" && deployed) throw new EnvironmentError("Push requires local development");
@@ -291,11 +333,14 @@ export function migrationSettings(command: "push" | "migrate" | "migrate-test") 
   ) {
     throw new EnvironmentError("Incorrect NODE_ENV for database command");
   }
+
   return settings;
 }
 
 // Read only the selected file. Node's --env-file otherwise gives inherited values precedence.
-export function localDatabaseEnv(file: ".env.test" | ".env.migration" | ".env.test.migration") {
+export function localDatabaseEnv(
+  file: ".env.test" | ".env.migration" | ".env.test.migration",
+): NodeJS.Dict<string> {
   // Playwright runs from the workspace root. Database commands run from apps/api.
   const local = parseEnv(readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"));
   for (const key of [
@@ -309,6 +354,7 @@ export function localDatabaseEnv(file: ".env.test" | ".env.migration" | ".env.te
       throw new EnvironmentError(`Conflicting inherited setting: ${key}`);
     }
   }
+
   return local;
 }
 
@@ -316,7 +362,7 @@ function parseConnection(
   env: z.infer<typeof migration> | z.infer<typeof environment>,
   value: string,
   role: "app" | "migrator",
-) {
+): Connection {
   const key = role === "app" ? "DATABASE_URL" : "MIGRATION_DATABASE_URL";
   const invalid = new EnvironmentError(`Invalid ${key} for ${env.NODE_ENV}`);
   if (!/^postgres(?:ql)?:\/\/[^/\\\s?#]+\/[^/?#\\\s]+(?:\?[^#\s]*)?$/.test(value)) throw invalid;
@@ -355,6 +401,7 @@ function parseConnection(
     env.DATABASE_SSL === undefined ? env.NODE_ENV === "production" : env.DATABASE_SSL === "true";
   if (!tls && (!local || env.DATABASE_SSL_CA_FILE))
     throw new EnvironmentError("DATABASE_SSL must be true for this connection");
+
   return {
     caFile: env.DATABASE_SSL_CA_FILE,
     database,

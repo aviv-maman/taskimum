@@ -1,5 +1,5 @@
 "use client";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type FC, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { InternationalizationProvider } from "@astryxdesign/core/i18n";
 import { LinkProvider } from "@astryxdesign/core/Link";
 import { Theme } from "@astryxdesign/core/theme";
@@ -9,13 +9,12 @@ import { type Appearance, AppFrame } from "./app-frame";
 import { saveAppearance } from "./appearance-action";
 import { GuardedLink } from "./guarded-link";
 
-export function Providers({
-  children,
-  initialMode,
-}: {
+type ProvidersProps = Readonly<{
   children: ReactNode;
   initialMode: Appearance;
-}) {
+}>;
+
+export const Providers: FC<ProvidersProps> = ({ children, initialMode }) => {
   const locale = useLocale();
   const [mode, setMode] = useState(initialMode);
   const [warning, setWarning] = useState(false);
@@ -29,7 +28,7 @@ export function Providers({
     else document.documentElement.setAttribute("data-theme", mode);
   }, [mode, initialMode]);
 
-  async function change(next: Appearance) {
+  async function handleChange(next: Appearance): Promise<void> {
     setMode(next);
     setWarning(false);
     pending.current = next;
@@ -51,11 +50,11 @@ export function Providers({
     <InternationalizationProvider locale={locale}>
       <Theme mode={mode} theme={themes[defaultThemeSlug]}>
         <LinkProvider component={GuardedLink}>
-          <AppFrame mode={mode} onModeChange={change} warning={warning}>
+          <AppFrame hasWarning={warning} mode={mode} onModeChange={handleChange}>
             {children}
           </AppFrame>
         </LinkProvider>
       </Theme>
     </InternationalizationProvider>
   );
-}
+};

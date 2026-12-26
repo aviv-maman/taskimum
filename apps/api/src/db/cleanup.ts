@@ -1,14 +1,23 @@
 import type { Sql } from "postgres";
 
-export async function cleanup(pool: Sql, retentionDays: number, acquired: () => void = () => {}) {
+type CleanupSchedule = { drain(): Promise<void>; start(): void; stop(): void };
+
+export async function cleanup(
+  pool: Sql,
+  retentionDays: number,
+  acquired: () => void = () => {},
+): Promise<"completed" | "skipped"> {
   const connection = await pool.reserve();
   const deadline = performance.now() + 4_000;
-  function remaining() {
+
+  function remaining(): number {
     const ms = Math.floor(deadline - performance.now()) - 100;
     if (ms <= 0) throw new Error("Cleanup budget exhausted");
+
     return ms;
   }
-  async function before() {
+
+  async function before(): Promise<void> {
     const limit = Math.min(3_000, remaining());
     await connection`select set_config('statement_timeout', ${String(limit)}, true)`;
     remaining();
@@ -21,6 +30,7 @@ export async function cleanup(pool: Sql, retentionDays: number, acquired: () => 
     const [lock] = await connection`select pg_try_advisory_xact_lock(1,2) as held`;
     if (!lock?.held) {
       await connection`rollback`;
+
       return "skipped";
     }
     await before();
@@ -57,6 +67,7 @@ export async function cleanup(pool: Sql, retentionDays: number, acquired: () => 
     await connection`delete from security_events where created_at<=statement_timestamp()-${retentionDays}::int*interval '24 hours'`;
     remaining();
     await connection`commit`;
+
     return "completed";
   } catch (error) {
     await connection`rollback`.catch(() => undefined);
@@ -75,14 +86,17 @@ export function cleanupSchedule(
   run: (acquired: () => void) => Promise<string>,
   log: Logger,
   every: (tick: () => void, ms: number) => NodeJS.Timeout = setInterval,
-) {
+): CleanupSchedule {
   let timer: NodeJS.Timeout | undefined;
   let active: Promise<void> | undefined;
-  async function execute() {
+
+  async function execute(): Promise<void> {
     const start = performance.now();
     let acquired: number | undefined;
-    const timings = () => {
+
+    const timings = (): { durationMs: number; poolWaitMs: number } => {
       const end = performance.now();
+
       return {
         durationMs: Math.round(end - start),
         poolWaitMs: Math.round((acquired ?? end) - start),
@@ -99,19 +113,21 @@ export function cleanupSchedule(
       active = undefined;
     }
   }
-  function tick() {
+
+  function tick(): void {
     if (timer && !active) active = execute();
   }
+
   return {
-    async drain() {
+    async drain(): Promise<void> {
       await active;
     },
-    start() {
+    start(): void {
       if (timer) return;
       timer = every(tick, 86_400_000);
       tick();
     },
-    stop() {
+    stop(): void {
       clearInterval(timer);
       timer = undefined;
     },

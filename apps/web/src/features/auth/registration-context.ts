@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, useContext } from "react";
 import type { GetRegistrationModeResponse } from "@/lib/api/generated/types.gen";
 
 export type Mode = GetRegistrationModeResponse["registrationMode"];
@@ -8,6 +8,14 @@ export type Draft = {
   notice?: string;
   conflict?: boolean;
 };
-export const DraftContext = createContext<{ draft: Draft; update: (next: Draft) => void } | null>(
-  null,
-);
+
+type RegistrationDraftState = { draft: Draft; update: (next: Draft) => void };
+
+export const RegistrationDraftContext = createContext<RegistrationDraftState | null>(null);
+
+export function useRegistrationDraft(): RegistrationDraftState {
+  const context = useContext(RegistrationDraftContext);
+  if (!context) throw new Error("Missing registration draft");
+
+  return context;
+}

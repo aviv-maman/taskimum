@@ -7,6 +7,7 @@ import type { Outcome } from "./delivery.ts";
 const recipient = z.strictObject({
   email: z.string().refine((value) => {
     const result = emailAddress.safeParse(value);
+
     return result.success && result.data === value;
   }),
   validUntil: z.number(),
@@ -27,7 +28,10 @@ const messageSchema = z.union([
   recipient.extend({ kind: z.enum(["codes-replaced", "email-changed"]) }),
 ]);
 
-export function transport({ from, ...settings }: EmailSettings) {
+export function transport({
+  from,
+  ...settings
+}: EmailSettings): ReturnType<typeof nodemailer.createTransport> {
   return nodemailer.createTransport({
     ...settings,
     connectionTimeout: 10000,
@@ -88,6 +92,7 @@ function failure(error: unknown): Outcome {
     )
       return "failed";
   }
+
   return "unconfirmed";
 }
 
@@ -102,9 +107,12 @@ const subjects = {
   "sign-in": "Your Taskimum sign-in code",
 };
 
-export function smtpSender(settings: EmailSettings) {
+export function smtpSender(
+  settings: EmailSettings,
+): (message: unknown, signal: AbortSignal) => Promise<Outcome> {
   const client = transport(settings);
   const { from } = settings;
+
   return async (message: unknown, signal: AbortSignal): Promise<Outcome> => {
     const parsed = messageSchema.safeParse(message);
     if (!parsed.success || signal.aborted || performance.now() >= parsed.data.validUntil)
@@ -124,6 +132,7 @@ export function smtpSender(settings: EmailSettings) {
           : `${subject} is ${parsed.data.code}. It expires within five minutes. If you did not request it, ignore this email.`,
         to: { address: email, name: "" },
       });
+
       return result.accepted.length === 1 &&
         result.accepted[0] === email &&
         result.rejected.length === 0 &&

@@ -10,7 +10,8 @@ import {
 } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { sourceFindings } from "./check-astryx.mts";
+import type { sourceFindings } from "./check-astryx.mts";
+import type { conventionFindings } from "./check-conventions.mts";
 
 // Git hooks may inherit a temporary index (for example during a partial commit).
 const root = resolve(".tmp-review");
@@ -23,7 +24,7 @@ for (const name of execFileSync("git", ["rev-parse", "--local-env-vars"], { enco
   .split("\n"))
   delete env[name];
 
-function check(bin: string, args: string[]) {
+function check(bin: string, args: string[]): void {
   execFileSync(process.execPath, [resolve("node_modules", bin), ...args], {
     cwd,
     env,
@@ -31,7 +32,7 @@ function check(bin: string, args: string[]) {
   });
 }
 
-function checkBiome(files: string[]) {
+function checkBiome(files: string[]): void {
   const bin = "@biomejs/biome/bin/biome";
   const args = [
     "check",
@@ -62,13 +63,13 @@ function checkBiome(files: string[]) {
   if (summary.infos) throw new Error("Resolve Biome Info diagnostics before committing.");
 }
 
-function checkFiles(paths: string[]) {
+function checkFiles(paths: string[], checkWeb: typeof sourceFindings): void {
   const prefix = "apps/web/";
   const web = paths
     .filter((path) => path.startsWith(prefix))
     .map((path) => path.slice(prefix.length));
   if (web.length) {
-    const findings = sourceFindings(join(cwd, prefix), web);
+    const findings = checkWeb(join(cwd, prefix), web);
     if (findings.length) throw new Error(findings.map((message) => prefix + message).join("\n"));
   }
 
@@ -100,6 +101,15 @@ function checkFiles(paths: string[]) {
     ]);
 }
 
+function stagedScript(name: string): string {
+  const path = join(cwd, "scripts", name);
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`Missing staged checker scripts/${name}.`);
+  }
+
+  return pathToFileURL(path).href;
+}
+
 try {
   mkdirSync(cwd);
   execFileSync("git", ["checkout-index", "--all", `--prefix=${cwd}${sep}`]);
@@ -109,13 +119,20 @@ try {
   for (const path of ["node_modules", "apps/api/node_modules", "apps/web/node_modules"]) {
     symlinkSync(realpathSync.native(path), join(cwd, path), "junction");
   }
+  const checkWeb: typeof sourceFindings = (await import(stagedScript("check-astryx.mts")))
+    .sourceFindings;
+  const checkConventions: typeof conventionFindings = (
+    await import(stagedScript("check-conventions.mts"))
+  ).conventionFindings;
   // Include deletions and both sides of renames so required web entries cannot disappear.
   const paths = execFileSync("git", ["diff", "--cached", "--name-only", "--no-renames", "-z"], {
     encoding: "utf8",
   })
     .split("\0")
     .filter(Boolean);
-  for (let i = 0; i < paths.length; i += 50) checkFiles(paths.slice(i, i + 50));
+  for (let i = 0; i < paths.length; i += 50) checkFiles(paths.slice(i, i + 50), checkWeb);
+  const findings = checkConventions(cwd, paths);
+  if (findings.length) throw new Error(findings.join("\n"));
   execFileSync(process.execPath, ["scripts/check-env.mts", process.cwd()], {
     cwd,
     env,

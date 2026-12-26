@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type FC, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Text } from "@astryxdesign/core/Text";
@@ -7,32 +7,34 @@ import { useTranslations } from "next-intl";
 import { requestCode, verifyCode } from "./actions";
 import { broadcast, confirmBrowser, reset } from "./browser-session";
 import { withDestination } from "./destination";
-import { Email, Notice, Otp, Panel, Resend } from "./form";
+import { Email } from "./email";
 import { normalizeEmail, useFormState } from "./form-state";
 import { Identity } from "./identity";
+import { Notice } from "./notice";
+import { Otp } from "./otp";
+import { Panel } from "./panel";
+import { Resend } from "./resend";
 
-export function Entry({
-  registration,
-  recovery,
-  next,
-}: {
-  registration: boolean | null;
-  recovery: boolean;
+type EntryProps = Readonly<{
+  isRegistrationAvailable: boolean | null;
+  isRecovery: boolean;
   next: string;
-}) {
+}>;
+
+export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, next }) => {
   const t = useTranslations("Auth");
   const [intent, setIntent] = useState<"sign-in" | "register">("sign-in");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [unknown, setUnknown] = useState(false);
-  const [recover, setRecover] = useState(recovery);
-  const [existing, setExisting] = useState(recovery);
+  const [recover, setRecover] = useState(isRecovery);
+  const [existing, setExisting] = useState(isRecovery);
   const state = useFormState();
   const registering = intent === "register";
   const title = registering ? t("register") : t("signIn");
 
-  function start(mode: "sign-in" | "register") {
+  function handleStart(mode: "sign-in" | "register"): void {
     setCode("");
     state.cancelWait();
     state.setCodeError("");
@@ -42,15 +44,17 @@ export function Entry({
     setUnknown(false);
   }
 
-  async function send() {
+  async function handleSend(): Promise<void> {
     const address = normalizeEmail(email);
     if (!address) {
       state.setMessage(t("badEmail"));
+
       return;
     }
     const result = await requestCode({ email: address, intent });
     if (!result.ok) {
       state.error(result);
+
       return;
     }
     setCode("");
@@ -61,9 +65,10 @@ export function Entry({
   }
   const uncertain = t(registering ? "interruptedRegister" : "interruptedSignIn");
 
-  async function verify() {
+  async function handleVerify(): Promise<void> {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setCodeError(t("badCode"));
+
       return;
     }
     const result = await verifyCode({
@@ -80,10 +85,12 @@ export function Entry({
         location.replace(
           result.data.user.onboardingComplete ? next : withDestination("/onboarding", next),
         );
+
         return;
       }
     } else if (result && result.status < 500 && result.status !== 409) {
       state.error(result);
+
       return;
     }
     setExisting(true);
@@ -95,13 +102,14 @@ export function Entry({
     return (
       <Identity
         onReturn={() => {
-          start("sign-in");
+          handleStart("sign-in");
           setExisting(true);
           setEmail("");
           setRecover(false);
         }}
       />
     );
+
   return (
     <Panel title={sent ? t("checkEmail") : title}>
       <Text as="p">{sent ? email : registering ? t("registerHelp") : t("emailHelp")}</Text>
@@ -109,16 +117,16 @@ export function Entry({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void state.run(sent ? verify : send, sent ? uncertain : undefined);
+          void state.run(sent ? handleVerify : handleSend, sent ? uncertain : undefined);
         }}
       >
         <FormLayout>
           {sent ? (
-            <Otp change={setCode} state={state} value={code} />
+            <Otp onChange={setCode} state={state} value={code} />
           ) : (
-            <Email change={setEmail} label={t("email")} value={email} />
+            <Email label={t("email")} onChange={setEmail} value={email} />
           )}
-          <Notice message={state.message} warning={unknown} />
+          <Notice isWarning={unknown} message={state.message} />
           {unknown ? (
             <Button
               label={t("check")}
@@ -144,11 +152,11 @@ export function Entry({
           {sent && !unknown ? (
             <>
               <Text as="p">{t("latest")}</Text>
-              <Resend onClick={() => state.run(send)} state={state} />
+              <Resend onClick={() => state.run(handleSend)} state={state} />
               <Button
                 isDisabled={state.pending}
                 label={t("edit")}
-                onClick={() => start(intent)}
+                onClick={() => handleStart(intent)}
                 type="button"
                 variant="ghost"
               />
@@ -157,17 +165,21 @@ export function Entry({
         </FormLayout>
       </form>
       {registering ? (
-        <Button isDisabled={state.pending} label={t("existing")} onClick={() => start("sign-in")} />
+        <Button
+          isDisabled={state.pending}
+          label={t("existing")}
+          onClick={() => handleStart("sign-in")}
+        />
       ) : (
         <>
-          {!sent && !existing && registration ? (
+          {!sent && !existing && isRegistrationAvailable ? (
             <Button
               isDisabled={state.pending}
               label={t("register")}
-              onClick={() => start("register")}
+              onClick={() => handleStart("register")}
             />
           ) : null}
-          {!sent && !existing && registration === false ? (
+          {!sent && !existing && isRegistrationAvailable === false ? (
             <Text as="p">{t("disabled")}</Text>
           ) : null}
           <Button
@@ -185,4 +197,4 @@ export function Entry({
       )}
     </Panel>
   );
-}
+};

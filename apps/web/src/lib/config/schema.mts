@@ -18,7 +18,9 @@ export const webVariableNames = schema.keyof().options;
 
 export class WebEnvironmentError extends Error {}
 
-export function readWebEnv(source: NodeJS.ProcessEnv) {
+export function readWebEnv(
+  source: NodeJS.ProcessEnv,
+): z.infer<typeof schema> & { NODE_ENV: "development" | "production" | "test" } {
   const mode = z
     .enum(["production", "development", "test"])
     .default("development")
@@ -40,5 +42,6 @@ export function readWebEnv(source: NodeJS.ProcessEnv) {
       throw new WebEnvironmentError("API_BASE_URL requires HTTPS outside loopback in production");
     }
   }
+
   return { ...result.data, NODE_ENV: mode.data };
 }

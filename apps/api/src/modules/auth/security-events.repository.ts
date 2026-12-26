@@ -37,7 +37,12 @@ export async function recentEvents(
   userId: string,
   retentionDays: number,
   budget: Budget,
-) {
+): Promise<
+  Pick<
+    typeof securityEvents.$inferSelect,
+    "browserFamily" | "createdAt" | "eventType" | "ipAddress" | "osFamily" | "outcome"
+  >[]
+> {
   budget.check();
   const { eventType, outcome, browserFamily, osFamily, ipAddress, createdAt, id } = securityEvents;
   const rows = await db
@@ -52,6 +57,7 @@ export async function recentEvents(
     .orderBy(desc(createdAt), desc(id))
     .limit(10);
   budget.check();
+
   return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt).toISOString() }));
 }
 export type EventSource = Omit<z.infer<typeof eventFields>, "userId" | "outcome">;
@@ -61,7 +67,7 @@ export async function insertModeChange(
   source: EventSource,
   userId: string,
   metadata: NonNullable<typeof securityEvents.$inferInsert.metadata>,
-) {
+): Promise<void> {
   const [event] = await tx
     .insert(securityEvents)
     .values({
@@ -75,7 +81,11 @@ export async function insertModeChange(
   if (!event) throw new Error("Missing registration event");
 }
 
-export async function insertEvent(db: PostgresJsDatabase, event: AuthEvent, budget: Budget) {
+export async function insertEvent(
+  db: PostgresJsDatabase,
+  event: AuthEvent,
+  budget: Budget,
+): Promise<void> {
   budget.check();
   await db.transaction(async (tx) => {
     await budget.beforeStatement(tx);

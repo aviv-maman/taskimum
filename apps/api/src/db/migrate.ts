@@ -11,7 +11,7 @@ const journal = z.object({
 
 export class MigrationError extends Error {}
 
-export async function migrate(session: ReservedSql, migrationsFolder: string) {
+export async function migrate(session: ReservedSql, migrationsFolder: string): Promise<void> {
   const [lock] =
     await session`select pg_try_advisory_lock(hashtextextended('taskimum-migrations', 0)) as acquired`;
   if (!lock?.acquired) throw new MigrationError("Another migration is in progress");

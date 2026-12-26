@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { STATUS_CODES } from "node:http";
 import swagger from "@fastify/swagger";
 import { jsonSchemaTransform, jsonSchemaTransformObject } from "@fastify/type-provider-zod";
+import type { FastifySchema } from "fastify";
 import manifest from "../../../package.json" with { type: "json" };
 import { buildApi } from "./app.ts";
 import { readEnv } from "./config/env.ts";
@@ -22,7 +23,7 @@ const app = buildApi(env, createDatabase(env), (server) => {
       info: { title: "Taskimum internal API", version: manifest.version },
       openapi: "3.1.0",
     },
-    transform(route) {
+    transform(route): { schema: FastifySchema; url: string } {
       const result = jsonSchemaTransform(route);
       const { response } = result.schema;
       if (response && typeof response === "object") {
@@ -38,6 +39,7 @@ const app = buildApi(env, createDatabase(env), (server) => {
           ]),
         );
       }
+
       return result;
     },
     transformObject: jsonSchemaTransformObject,

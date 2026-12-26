@@ -15,6 +15,21 @@ import {
 } from "./otp.ts";
 import { lockIdentity, type SessionContext, SessionRejected } from "./session-guard.ts";
 
+export type OtpService = {
+  consume: (
+    email: string,
+    intent: Operation,
+    code: string,
+    budget: Budget,
+  ) => Promise<Consumed | null>;
+  issue: (
+    email: string,
+    intent: Operation,
+    ip: string,
+    budget: Budget,
+  ) => Promise<Extract<Message, { code: string }> | undefined>;
+};
+
 export class Throttled extends Error {
   readonly seconds: number;
   constructor(seconds: number) {
@@ -40,7 +55,7 @@ async function validateOperation(
   email: string,
   operation: Operation,
   budget: Budget,
-) {
+): Promise<void> {
   if (operation === "sign-in" || operation === "register") return;
   if (!operation || operation.email !== email) throw new SessionRejected();
   await lockIdentity(tx, operation, budget);
@@ -49,11 +64,17 @@ async function validateOperation(
 export function createOtpService(
   db: PostgresJsDatabase,
   { OTP_HMAC_SECRET: secret, OTP_RATE_LIMIT_SECRET: limits }: AuthKeys,
-) {
-  async function issue(email: string, intent: Operation, ip: string, budget: Budget) {
+): OtpService {
+  async function issue(
+    email: string,
+    intent: Operation,
+    ip: string,
+    budget: Budget,
+  ): Promise<Extract<Message, { code: string }> | undefined> {
     let committing = false;
     try {
       budget.check();
+
       return await db.transaction(
         async (tx) => {
           const store = repository(tx, budget);
@@ -90,6 +111,7 @@ export function createOtpService(
           );
           budget.check();
           committing = true;
+
           return message;
         },
         { isolationLevel: "read committed" },
@@ -132,6 +154,7 @@ export function createOtpService(
           if (!accepted) await store.chargeFailure(address.id, stamp, current?.id);
           budget.check();
           committing = true;
+
           return accepted &&
             current &&
             (current.kind === "sign-in"
@@ -146,6 +169,7 @@ export function createOtpService(
         { isolationLevel: "read committed" },
       );
       if (!result) return null;
+
       return result.kind === "registration"
         ? { email, kind: "registration", verificationId: result.id }
         : { authVersion: result.authVersion, email, kind: "sign-in", userId: result.userId };
@@ -154,5 +178,6 @@ export function createOtpService(
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
+
   return { consume, issue };
 }

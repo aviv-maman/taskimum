@@ -5,7 +5,7 @@ import { appearanceScope, storedAppearance } from "@/lib/appearance";
 import { getWebEnv } from "@/lib/config/env";
 import type { Appearance } from "./app-frame";
 
-export async function saveAppearance(mode: Appearance) {
+export async function saveAppearance(mode: Appearance): Promise<boolean> {
   const { APP_URL } = getWebEnv();
   if (!sameOrigin(await headers(), APP_URL) || storedAppearance(mode) !== mode) return false;
   const system = mode === "system";
@@ -14,5 +14,6 @@ export async function saveAppearance(mode: Appearance) {
     maxAge: system ? 0 : 31536000,
     value: system ? "" : mode,
   });
+
   return true;
 }

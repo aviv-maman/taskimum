@@ -11,7 +11,7 @@ import { connectDatabase, verifyIdentity } from "./client.ts";
 import { MigrationError, migrate } from "./migrate.ts";
 import { provision, verifyDefaults } from "./permissions.ts";
 
-function runKit(args: string[], settings: NodeJS.ProcessEnv = {}) {
+function runKit(args: string[], settings: NodeJS.ProcessEnv = {}): void {
   const bin = fileURLToPath(new URL("./bin.cjs", import.meta.resolve("drizzle-kit")));
   // Kit bundles dotenv/config. Keep the running API's .env out of its migration process.
   const child = spawnSync(process.execPath, [bin, ...args], {
@@ -21,7 +21,7 @@ function runKit(args: string[], settings: NodeJS.ProcessEnv = {}) {
   if (child.status !== 0) throw new MigrationError("Drizzle Kit command failed");
 }
 
-async function run() {
+async function run(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   if ((command === "init-keys" || command === "init-keys-test") && !args.length) {
     const { connection, variables } = migrationSettings(
@@ -42,6 +42,7 @@ async function run() {
     } finally {
       await client.end();
     }
+
     return;
   }
   if (command === "generate") {
@@ -50,6 +51,7 @@ async function run() {
         "Supply one migration name, for example --name=add-registration-mode",
       );
     }
+
     return runKit(["generate", ...args]);
   }
   if (command === "permissions" || command === "permissions-test") {

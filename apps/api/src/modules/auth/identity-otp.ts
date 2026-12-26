@@ -17,13 +17,13 @@ export type IdentityProof = Binding & {
 };
 export type StoredIdentity = IdentityProof & { codeDigest: Buffer };
 
-export function addressDigest(email: string, replacementEmail: string) {
+export function addressDigest(email: string, replacementEmail: string): Buffer<ArrayBuffer> {
   return createHash("sha256")
     .update(JSON.stringify(["taskimum.address-change.v1", email, replacementEmail]))
     .digest();
 }
 
-export function sameBinding(a: Binding, b: Binding) {
+export function sameBinding(a: Binding, b: Binding): boolean {
   return (
     a.userId === b.userId &&
     a.authVersion === b.authVersion &&
@@ -33,7 +33,11 @@ export function sameBinding(a: Binding, b: Binding) {
   );
 }
 
-export function identityDigest(secret: Buffer, proof: IdentityProof, code: string) {
+export function identityDigest(
+  secret: Buffer,
+  proof: IdentityProof,
+  code: string,
+): Buffer<ArrayBuffer> {
   const emailChange = proof.kind === "email-change-current" || proof.kind === "email-change-new";
   if (
     emailChange !== (proof.initiatingSessionId !== null) ||
@@ -43,6 +47,7 @@ export function identityDigest(secret: Buffer, proof: IdentityProof, code: strin
     !/^\d+$/.test(proof.micros)
   )
     throw new Error("Invalid identity context");
+
   return createHmac("sha256", secret)
     .update(
       JSON.stringify([
@@ -63,7 +68,7 @@ export function identityDigest(secret: Buffer, proof: IdentityProof, code: strin
     .digest();
 }
 
-export function matchesIdentity(secret: Buffer, proof: StoredIdentity, code: string) {
+export function matchesIdentity(secret: Buffer, proof: StoredIdentity, code: string): boolean {
   return (
     Buffer.isBuffer(proof.codeDigest) &&
     proof.codeDigest.length === 32 &&

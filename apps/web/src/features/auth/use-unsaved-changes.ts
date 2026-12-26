@@ -4,25 +4,25 @@ import { useTranslations } from "next-intl";
 import { historyPosition } from "@/lib/history";
 import { isCurrentSession, useSession } from "./browser-session";
 
-export function useUnsavedChanges(dirty: boolean) {
+export function useUnsavedChanges(dirty: boolean): void {
   const { sessionId } = useSession();
   const t = useTranslations("Common");
 
   useEffect(() => {
     if (!dirty) return;
 
-    function warn(event: BeforeUnloadEvent) {
+    function warn(event: BeforeUnloadEvent): void {
       if (isCurrentSession(sessionId)) event.preventDefault();
     }
     const path = location.pathname;
     let index = historyPosition();
     let restoring = false;
 
-    function leave(event: Event) {
+    function leave(event: Event): void {
       if (isCurrentSession(sessionId) && !window.confirm(t("leave"))) event.preventDefault();
     }
 
-    function traverse(event: Event) {
+    function traverse(event: Event): void {
       if (!isCurrentSession(sessionId)) return;
       if (location.pathname === path) {
         index = historyPosition();
@@ -30,6 +30,7 @@ export function useUnsavedChanges(dirty: boolean) {
           restoring = false;
           event.preventDefault();
         }
+
         return;
       }
       leave(event);
@@ -43,6 +44,7 @@ export function useUnsavedChanges(dirty: boolean) {
     window.addEventListener("taskimum:leave", leave);
     window.addEventListener("beforeunload", warn);
     window.addEventListener("taskimum:traverse", traverse);
+
     return () => {
       window.removeEventListener("taskimum:leave", leave);
       window.removeEventListener("beforeunload", warn);

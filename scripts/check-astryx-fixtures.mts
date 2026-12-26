@@ -5,9 +5,17 @@ import { checkBuild, doctorFindings, sourceFindings } from "./check-astryx.mts";
 
 const required = ["built-astryx-usage", "built-astryx-styles", "built-astryx-purity"];
 
-function report() {
+function report(): {
+  apiVersion: number;
+  data: {
+    checks: { id: string; label: string; message: string; status: string }[];
+    summary: { fail: number; info: number; pass: number; warn: number };
+  };
+  type: string;
+} {
   const checks = required.map((id) => ({ id, label: id, message: "Checked", status: "pass" }));
   checks.push({ id: "core-props", label: "Props", message: "Use typecheck", status: "info" });
+
   return {
     apiVersion: 1,
     data: { checks, summary: { fail: 0, info: 1, pass: checks.length - 1, warn: 0 } },
@@ -66,7 +74,7 @@ for (const id of required) {
 mkdirSync(".tmp-review", { recursive: true });
 const cwd = mkdtempSync(resolve(".tmp-review", "astryx-"));
 
-function write(path: string, text: string) {
+function write(path: string, text: string): void {
   const file = join(cwd, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);

@@ -1,6 +1,9 @@
 "use client";
+import type { ReactElement } from "react";
 import { RetryPanel } from "@/components/retry-panel";
 
-export default function ErrorPage({ retry }: { retry: () => void }) {
-  return <RetryPanel retry={retry} />;
+type ErrorPageProps = Readonly<{ retry: () => void }>;
+
+export default function ErrorPage({ retry }: ErrorPageProps): ReactElement {
+  return <RetryPanel onRetry={retry} />;
 }

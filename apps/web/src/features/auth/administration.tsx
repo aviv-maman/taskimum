@@ -1,20 +1,20 @@
 "use client";
-import type { ReactNode } from "react";
+import type { FC, ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/Stack";
 import { Heading } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/guarded-link";
-import { Panel } from "./form";
+import { Panel } from "./panel";
 
-export function Administration({
-  page,
-  children,
-}: {
+type AdministrationProps = Readonly<{
   page: "about" | "registration";
   children: ReactNode;
-}) {
+}>;
+
+export const Administration: FC<AdministrationProps> = ({ page, children }) => {
   const t = useTranslations("Admin");
   const auth = useTranslations("Auth");
+
   return (
     <Panel title={auth("administration")}>
       <HStack aria-label={auth("administration")} as="nav" gap={4} wrap="wrap">
@@ -33,4 +33,4 @@ export function Administration({
       {children}
     </Panel>
   );
-}
+};

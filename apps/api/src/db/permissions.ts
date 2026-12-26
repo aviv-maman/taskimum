@@ -56,12 +56,12 @@ const policy: Access[] = [
   { delete: false, insert: true, table: workspaces, update: ["name", "time_zone", "updated_at"] },
 ];
 
-function requireAccess(condition: unknown) {
+function requireAccess(condition: unknown): void {
   if (!condition) throw new Error("Database provisioning check failed");
 }
 
 // Both connection names come from the validated database target, never from CLI role arguments.
-export async function verifyDefaults(sql: ISql, database: string) {
+export async function verifyDefaults(sql: ISql, database: string): Promise<void> {
   const runtime = `${database}_app`;
   const owner = `${database}_migrator`;
   const [result] = await sql`select current_database() = ${database} and not pg_is_in_recovery()
@@ -75,7 +75,7 @@ export async function verifyDefaults(sql: ISql, database: string) {
   requireAccess(result?.ok);
 }
 
-export async function verifyPermissions(sql: TransactionSql, database: string) {
+export async function verifyPermissions(sql: TransactionSql, database: string): Promise<void> {
   await verifyDefaults(sql, database);
   // Match PostgreSQL 19's catalog rendering without changing the pooled session's defaults.
   await sql`select set_config('IntervalStyle', 'postgres', true),
@@ -136,7 +136,11 @@ export async function verifyPermissions(sql: TransactionSql, database: string) {
   await verifySchema(sql);
 }
 
-export async function provision(client: Sql, database: string, phase: "prepare" | "apply") {
+export async function provision(
+  client: Sql,
+  database: string,
+  phase: "prepare" | "apply",
+): Promise<void> {
   const runtime = `${database}_app`;
   const owner = `${database}_migrator`;
   await client.begin(async (sql) => {

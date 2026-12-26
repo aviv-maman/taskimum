@@ -1,5 +1,5 @@
 "use client";
-import { use, useState } from "react";
+import { type FC, use, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -9,20 +9,21 @@ import { useTranslations } from "next-intl";
 import type { Result } from "@/lib/api/client";
 import type { ListSecurityEventsResponse } from "@/lib/api/generated/types.gen";
 import { useSession } from "./browser-session";
-import { Notice } from "./form";
+import { Notice } from "./notice";
 import { loadActivity } from "./settings-actions";
 
-export function RecentActivity({
-  initial,
-}: {
+type RecentActivityProps = Readonly<{
   initial: Promise<Result<ListSecurityEventsResponse>>;
-}) {
+}>;
+
+export const RecentActivity: FC<RecentActivityProps> = ({ initial }) => {
   const [result, update] = useState(use(initial));
   const [pending, setPending] = useState(false);
   const { sessionId } = useSession();
   const t = useTranslations("Activity");
   const auth = useTranslations("Auth");
-  async function retry() {
+
+  async function handleRetry(): Promise<void> {
     setPending(true);
     try {
       const next = await loadActivity(sessionId).catch(() => undefined);
@@ -32,6 +33,7 @@ export function RecentActivity({
     }
   }
   const occurrences = new Map<string, number>();
+
   return (
     <VStack gap={3}>
       <Heading level={2}>{t("title")}</Heading>
@@ -49,6 +51,7 @@ export function RecentActivity({
                   event.browserFamily && event.osFamily
                     ? `${event.browserFamily} on ${event.osFamily}`
                     : auth("device");
+
                 return (
                   <ListItem
                     key={`${event.createdAt}-${number}`}
@@ -83,10 +86,10 @@ export function RecentActivity({
         </>
       ) : (
         <>
-          <Notice message={t("failed")} warning />
-          <Button isLoading={pending} label={auth("retry")} onClick={() => void retry()} />
+          <Notice isWarning message={t("failed")} />
+          <Button isLoading={pending} label={auth("retry")} onClick={() => void handleRetry()} />
         </>
       )}
     </VStack>
   );
-}
+};

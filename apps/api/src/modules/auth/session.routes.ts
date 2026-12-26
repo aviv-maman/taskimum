@@ -15,12 +15,12 @@ import {
 import { AuthUnavailable } from "./auth.service.ts";
 import { header, mutationError, trustedAddress } from "./auth-http.ts";
 import { type authEvents, deviceLabels } from "./security-events.ts";
-import type { createSessionService, Revocation } from "./session.service.ts";
+import type { Revocation, SessionService } from "./session.service.ts";
 import { issueCookie, readSessionCookie, removeCookie } from "./session-cookie.ts";
 
 type Options = {
   env: Pick<ApiEnv, "APP_URL" | "NODE_ENV" | "SECURITY_EVENT_RETENTION_DAYS">;
-  service: ReturnType<typeof createSessionService>;
+  service: SessionService;
   events: ReturnType<typeof authEvents>;
   fromNext: (request: FastifyRequest) => boolean;
 };
@@ -42,11 +42,12 @@ const errors = {
 export async function sessionRoutes(
   app: FastifyInstance,
   { env, service, events, fromNext }: Options,
-) {
+): Promise<void> {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const origin = env.APP_URL;
 
-  const read = (request: FastifyRequest) => readSessionCookie(origin, request.raw.headers.cookie);
+  const read = (request: FastifyRequest): ReturnType<typeof readSessionCookie> =>
+    readSessionCookie(origin, request.raw.headers.cookie);
   api.addHook("onClose", async () => events.close());
   api.addHook("onRequest", async (request, reply) => {
     reply.header("cache-control", "no-store");
@@ -58,6 +59,7 @@ export async function sessionRoutes(
   api.setErrorHandler((error, request, reply) => {
     if (error instanceof AuthUnavailable) {
       if (error.uncertain) request.log.warn("Session commit unconfirmed");
+
       return sendProblem(reply, 503);
     }
     throw error;
@@ -78,6 +80,7 @@ export async function sessionRoutes(
         token.digest,
         requestBudget(request.signal, reply.elapsedTime),
       );
+
       return current ?? sendProblem(reply, 401);
     },
   );
@@ -98,6 +101,7 @@ export async function sessionRoutes(
         env.SECURITY_EVENT_RETENTION_DAYS,
         requestBudget(request.signal, reply.elapsedTime),
       );
+
       return result ? securityActivity.parse(result) : sendProblem(reply, 401);
     },
   );
@@ -118,6 +122,7 @@ export async function sessionRoutes(
         requestBudget(request.signal, reply.elapsedTime),
       );
       if (!result) return sendProblem(reply, 401);
+
       return sessionList.parse(result);
     },
   );
@@ -141,11 +146,16 @@ export async function sessionRoutes(
       );
       if (!result) return sendProblem(reply, 401);
       reply.header("set-cookie", issueCookie(origin, token.value, result.expiresAt));
+
       return { renewAfter: result.renewAfter };
     },
   );
 
-  async function revoke(request: FastifyRequest, reply: FastifyReply, action: Revocation) {
+  async function revoke(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    action: Revocation,
+  ): Promise<{ revoked: true }> {
     const token = read(request);
     if (action.kind !== "individual") reply.header("set-cookie", removeCookie(origin));
     if (!token) return sendProblem(reply, 401);
@@ -163,6 +173,7 @@ export async function sessionRoutes(
           : "session_revoke";
     const result = await service.revoke(token.digest, action, budget).catch((error: unknown) => {
       if (!(error instanceof AuthUnavailable)) throw error;
+
       return { outcome: "unconfirmed" as const, userId: null };
     });
     if (!result) return sendProblem(reply, 401);
@@ -171,6 +182,7 @@ export async function sessionRoutes(
       if (eventType === "sign_out")
         await events.record({ ...fields, eventType, outcome, userId }, budget);
       else request.log.warn({ eventType }, "Session revocation unconfirmed");
+
       return sendProblem(reply, 503);
     }
     await events.record(
@@ -187,6 +199,7 @@ export async function sessionRoutes(
         type: "about:blank",
       });
     if (outcome === "failure") return sendProblem(reply, 503);
+
     return { revoked: true as const };
   }
   const schema = { body: confirmed, querystring: empty, response: { 200: revoked, ...errors } };

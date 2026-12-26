@@ -79,6 +79,8 @@ merge .githooks/pre-commit cspell.config.jsonc docs/guide.md
 check hooks verify
 merge biome.json scripts/check-staged.mts
 check hooks verify
+merge scripts/check-conventions.mts
+check hooks verify
 merge apps/web/src/messages/en.json
 check web verify e2e
 merge .github/renovate.jsonc

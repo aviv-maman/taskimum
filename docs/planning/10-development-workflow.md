@@ -330,10 +330,12 @@ through the [skill guide](../development/skills.md), outside pre-commit.
 
 Run Biome formatting, linting and [assists](05-coding-conventions.md#sorting-actions) on applicable
 staged files. Block commits on pending assists such as `useSortedKeys` and on Info diagnostics, even
-when the [Biome CLI](https://biomejs.dev/reference/cli/) exits successfully. Run markdownlint on
-staged Markdown, [CSpell](#spell-checking) on applicable staged files and LF checks on staged text
-files. Apply the shared [Astryx source checks](11-ai-agents.md#astryx-workflow) to staged web source
-and stylesheets. Leave the production build and Doctor to the explicit local workflow. Run
+when the [Biome CLI](https://biomejs.dev/reference/cli/) exits successfully. Apply the
+[source conventions](../../scripts/check-conventions.mts) to staged application code and scripts and
+run the same checks in `pnpm lint`. Run markdownlint on staged Markdown, [CSpell](#spell-checking)
+on applicable staged files and LF checks on staged text files. Apply the shared
+[Astryx source checks](11-ai-agents.md#astryx-workflow) to staged web source and stylesheets. Leave
+the production build and Doctor to the explicit local workflow. Run
 [environment checks](#environment-checks) on every commit. Aim for 1–3 seconds total.
 
 Read the staged contents from Git’s index, including added and renamed files. Respect `.gitignore`
@@ -407,6 +409,7 @@ Keep optional VS Code project settings in `.vscode/settings.json` and extension 
 
 - Use Biome as the default formatter for supported project files with `editor.formatOnSave: true`.
   Keep formatting rules in root `biome.json`.
+- Keep `js/ts.experimental.useTsgo: true` alongside the workspace TypeScript SDK path.
 - Under `editor.codeActionsOnSave`, use `"explicit"` for `source.fixAll.biome`,
   `source.organizeImports.biome` and approved sorting actions within their
   [allowed scopes](05-coding-conventions.md#sorting-actions). Apply safe fixes only. Never enable

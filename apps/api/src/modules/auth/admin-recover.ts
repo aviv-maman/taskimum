@@ -4,11 +4,11 @@ import { Writable } from "node:stream";
 import { readEnv } from "../../config/env.ts";
 import { recoverOwner } from "./owner-recovery.ts";
 
-async function run() {
+async function run(): Promise<void> {
   if (!stdin.isTTY || !stdout.isTTY || process.argv.length !== 2)
     throw new Error("Interactive server terminal required");
   const output = new Writable({
-    write(_chunk, _encoding, done) {
+    write(_chunk, _encoding, done): void {
       done();
     },
   });
@@ -17,10 +17,11 @@ async function run() {
   prompt.on("SIGINT", () => abort.abort());
   prompt.on("close", () => abort.abort());
 
-  async function ask(label: string) {
+  async function ask(label: string): Promise<string> {
     stdout.write(label);
     const value = await prompt.question("", { signal: abort.signal });
     stdout.write("\n");
+
     return value;
   }
   try {

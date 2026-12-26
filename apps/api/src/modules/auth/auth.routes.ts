@@ -14,12 +14,12 @@ import {
   signInCodeRequest,
   signInRequest,
 } from "./auth.schemas.ts";
-import { AuthUnavailable, type createOtpService, Throttled } from "./auth.service.ts";
+import { AuthUnavailable, type OtpService, Throttled } from "./auth.service.ts";
 import { deliverySignal, header, mutationError, trustedAddress } from "./auth-http.ts";
 import type { Delivery } from "./delivery.ts";
-import type { createRegistrationService } from "./registration.service.ts";
+import type { RegistrationService } from "./registration.service.ts";
 import { type authEvents, deviceLabels } from "./security-events.ts";
-import type { createSessionService } from "./session.service.ts";
+import type { AuthenticatedSession, SessionService } from "./session.service.ts";
 import { issueCookie, readSessionCookie } from "./session-cookie.ts";
 import { type SessionContext, SessionRejected } from "./session-guard.ts";
 
@@ -27,9 +27,9 @@ type Options = {
   env: Pick<ApiEnv, "APP_URL" | "NODE_ENV">;
   // The deployment must independently isolate Next.js. Never infer this from a forwarded header.
   fromNext: (request: FastifyRequest) => boolean;
-  service: ReturnType<typeof createOtpService>;
-  sessions: ReturnType<typeof createSessionService>;
-  registration: ReturnType<typeof createRegistrationService>;
+  service: OtpService;
+  sessions: SessionService;
+  registration: RegistrationService;
   delivery: Delivery;
   events: ReturnType<typeof authEvents>;
 };
@@ -51,7 +51,7 @@ const errors = {
 };
 const querystring = z.strictObject({});
 
-function unavailable(error: unknown, reply: FastifyReply) {
+function unavailable(error: unknown, reply: FastifyReply): FastifyReply {
   if (error instanceof SessionRejected) {
     if (error.code === "SESSION_CHANGED")
       return reply.code(409).type("application/problem+json").send({
@@ -61,14 +61,17 @@ function unavailable(error: unknown, reply: FastifyReply) {
         title: "Conflict",
         type: "about:blank",
       });
+
     return sendProblem(reply, 401);
   }
   if (error instanceof Throttled) {
     reply.header("retry-after", String(error.seconds));
+
     return sendProblem(reply, 429);
   }
   if (error instanceof AuthUnavailable) {
     if (error.uncertain) reply.log.warn("Authentication commit unconfirmed");
+
     return sendProblem(reply, 503);
   }
   throw error;
@@ -77,7 +80,7 @@ function unavailable(error: unknown, reply: FastifyReply) {
 export async function signInRoutes(
   app: FastifyInstance,
   { env, fromNext, service, delivery, events, sessions, registration }: Options,
-) {
+): Promise<void> {
   const api = app.withTypeProvider<ZodTypeProvider>();
   type Issued = Awaited<ReturnType<typeof sessions.replace>>;
   const pending = new WeakMap<FastifyRequest, Issued>();
@@ -90,6 +93,7 @@ export async function signInRoutes(
     if (reply.statusCode === 200 && !reply.raw.destroyed && !request.signal.aborted) {
       try {
         reply.header("set-cookie", issueCookie(env.APP_URL, session.token, session.expiresAt));
+
         return payload;
       } catch {
         reply.removeHeader("set-cookie");
@@ -97,10 +101,12 @@ export async function signInRoutes(
     }
     await session.discard().catch(() => request.log.warn("Undelivered session cleanup failed"));
     if (reply.statusCode === 200) throw new AuthUnavailable(false);
+
     return payload;
   });
 
-  const trustedIp = (request: FastifyRequest) => trustedAddress(request, env, fromNext);
+  const trustedIp = (request: FastifyRequest): string | undefined =>
+    trustedAddress(request, env, fromNext);
 
   async function record(
     request: FastifyRequest,
@@ -108,7 +114,7 @@ export async function signInRoutes(
     outcome: "blocked" | "failure" | "success",
     eventType: "account_register" | "sign_in" = "sign_in",
     userId: string | null = null,
-  ) {
+  ): Promise<void> {
     const ipAddress = trustedIp(request);
     if (!ipAddress) return;
     await events.record(
@@ -133,6 +139,7 @@ export async function signInRoutes(
   });
   api.addHook("onSend", async (request, reply, payload) => {
     if (reply.statusCode === 429) await record(request, reply, "blocked");
+
     return payload;
   });
   api.addHook("preParsing", async (request, reply, payload) => {
@@ -152,6 +159,7 @@ export async function signInRoutes(
         return unavailable(error, reply);
       }
     }
+
     return payload;
   });
   api.get(
@@ -187,7 +195,7 @@ export async function signInRoutes(
     reply: FastifyReply,
     email: string,
     intent: Intent | SessionContext,
-  ) {
+  ): Promise<void> {
     const ip = trustedIp(request);
     if (!ip) return sendProblem(reply, 503);
     const slot = delivery.reserve();
@@ -200,8 +208,10 @@ export async function signInRoutes(
     } catch (error) {
       if (error instanceof AuthUnavailable && error.uncertain) slot.hold();
       else slot.release();
+
       return unavailable(error, reply);
     }
+
     return reply.code(202).send({ resendAfterSeconds: 60, status: "accepted" });
   }
   api.post(
@@ -217,9 +227,14 @@ export async function signInRoutes(
     (request, reply) => sendCode(request, reply, request.body.email, request.body.intent),
   );
 
-  async function initiatingSession(request: FastifyRequest, reply: FastifyReply, expected: string) {
+  async function initiatingSession(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    expected: string,
+  ): Promise<AuthenticatedSession> {
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     if (!token) throw new SessionRejected();
+
     return sessions.authenticate(
       token.digest,
       expected,
@@ -239,6 +254,7 @@ export async function signInRoutes(
     async (request, reply) => {
       try {
         const context = await initiatingSession(request, reply, request.body.expectedSessionId);
+
         return await sendCode(request, reply, context.email, context);
       } catch (error) {
         return unavailable(error, reply);
@@ -262,6 +278,7 @@ export async function signInRoutes(
         const proof = await service.consume(context.email, context, request.body.code, budget);
         if (proof?.kind !== "sign-in") {
           await record(request, reply, "failure");
+
           return reply.code(400).type("application/problem+json").send({
             code: invalid,
             requestId: request.id,
@@ -281,6 +298,7 @@ export async function signInRoutes(
         );
         pending.set(request, session);
         await record(request, reply, "success", "sign_in", context.userId);
+
         return session.metadata;
       } catch (error) {
         return unavailable(error, reply);
@@ -319,6 +337,7 @@ export async function signInRoutes(
           if (session) {
             pending.set(request, session);
             await record(request, reply, "success", "sign_in", identity.userId);
+
             return session.metadata;
           }
         }
@@ -328,6 +347,7 @@ export async function signInRoutes(
           "failure",
           intent === "register" ? "account_register" : "sign_in",
         );
+
         return reply.code(400).type("application/problem+json").send({
           code: invalid,
           requestId: request.id,

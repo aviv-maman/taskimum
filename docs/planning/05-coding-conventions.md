@@ -24,6 +24,23 @@ function, including nested functions. Skip the gap at the start of a file or blo
 after [file-level directives](#import-organization). Keep comments with the declaration they
 describe.
 
+Leave one blank line before a standalone `return` when another statement precedes it in the same
+block. Keep a comment with its return. Skip the gap for the first statement and inline guards.
+
+Leave one blank line before and after a standalone `useEffect` call when another statement appears
+on that side in the same block. Adjacent effects share one blank line. Keep leading comments with
+the effect.
+
+## Function types
+
+Declare return types on named functions, methods, hooks and handlers in application source and
+scripts. Use `void` or `Promise<void>` for side effects. Allow contextual typing of inline
+callbacks. Prefer existing domain types and schema outputs for complex results. Set
+[useExplicitReturnType](https://biomejs.dev/linter/rules/use-explicit-return-type/) to `"error"`
+with `allowExpressions: true`. Verify named arrows still fail without a type in the hook tests. Keep
+tests and generated code outside this requirement. Run the
+[source checks](../../scripts/check-conventions.mts) for spacing and React conventions.
+
 ## Imports
 
 | Import scenario                | Preferred approach       |
@@ -190,6 +207,30 @@ Markdown files. Set Markdown formatter options `proseWrap: "always"`, `lineWidth
 
 Render JSX directly when a helper component adds no behavior. When a separate component is useful,
 give it its own file. Keep component definitions out of other components and page modules.
+
+Use one primary component per file. Export ordinary components as named arrow functions typed with
+`FC<ComponentNameProps>`, or `FC` when there are no props. Use explicit signatures for generic
+components or narrower results. Keep the
+[client boundary](https://nextjs.org/docs/app/getting-started/server-and-client-components) as small
+as practical.
+
+Define a private `type ComponentNameProps = Readonly<...>` above its component. Export the type only
+when other modules need it. Declare `children: ReactNode` only where accepted, mark optional
+children explicitly and use readonly collections for immutable inputs. Prefer type aliases for
+application data. Reserve interfaces for inheritance, augmentation or extension. Follow
+[React's TypeScript guidance](https://react.dev/learn/typescript).
+
+Use `is`, `has` or `can` for boolean component props, `on` for callbacks and `handle` for local
+event handlers. Preserve framework, library and API contracts.
+
+Give each application context a descriptive name ending in `Context`. Read it through a
+[custom hook](https://react.dev/learn/reusing-logic-with-custom-hooks) defined alongside the
+context. Keep required provider checks in that module. Preserve nullable results for optional
+providers.
+
+Default-export [Next.js pages](https://nextjs.org/docs/app/api-reference/file-conventions/page) as
+named function declarations ending in `Page`. Use generated `PageProps<"/route">` for route inputs.
+Return `ReactElement`, `Promise<ReactElement>` or `never` for redirect-only pages.
 
 Set `lint/style/useComponentExportOnlyModules` to `error` for React frontend code in `apps/web/`
 only. Keep exported utility functions in separate files. Allow documented Next.js framework exports

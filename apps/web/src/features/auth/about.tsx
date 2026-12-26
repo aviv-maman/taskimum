@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { type FC, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { HStack } from "@astryxdesign/core/Stack";
@@ -7,19 +7,19 @@ import { Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import type { GetAdminAboutResponse } from "@/lib/api/generated/types.gen";
 import { Administration } from "./administration";
-import { Notice } from "./form";
+import { Notice } from "./notice";
 
-export function About({
-  build,
-  frontend,
-}: {
+type AboutProps = Readonly<{
   build: GetAdminAboutResponse;
   frontend: string | null;
-}) {
+}>;
+
+export const About: FC<AboutProps> = ({ build, frontend }) => {
   const t = useTranslations("Admin");
   const auth = useTranslations("Auth");
   const [message, setMessage] = useState("");
-  async function copy(label: string, value: string) {
+
+  async function handleCopy(label: string, value: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(value);
       setMessage(t("copied", { label }));
@@ -27,6 +27,7 @@ export function About({
       setMessage(t("copyFailed"));
     }
   }
+
   return (
     <Administration page="about">
       <MetadataList columns={1} label={{ position: "top" }}>
@@ -43,7 +44,7 @@ export function About({
               {value ? (
                 <Button
                   label={t("copy", { label: t(key) })}
-                  onClick={() => void copy(t(key), value)}
+                  onClick={() => void handleCopy(t(key), value)}
                 />
               ) : null}
             </HStack>
@@ -53,4 +54,4 @@ export function About({
       <Notice message={message} />
     </Administration>
   );
-}
+};

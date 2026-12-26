@@ -27,7 +27,7 @@
     "env:check": "node scripts/check-env.mts",
     "format": "biome format --write .",
     "hooks:install": "node scripts/install-hooks.mts",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-conventions.mts",
     "quality": "pnpm lint && markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/*.md\" && cspell --no-progress && pnpm env:check",
     "test:api": "playwright test --project=api",
     "test:e2e": "playwright test --config=playwright.e2e.config.ts",

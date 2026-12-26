@@ -1,23 +1,23 @@
+import type { ReactElement } from "react";
 import { Protected } from "@/features/auth/access";
-import { Profile } from "@/features/auth/account";
-import { Unavailable } from "@/features/auth/browser";
 import { destination } from "@/features/auth/destination";
+import { Profile } from "@/features/auth/profile";
+import { Unavailable } from "@/features/auth/unavailable";
 import { currentSession, recoveryStatus } from "@/lib/api/client";
 
-export default async function Onboarding({
+export default async function OnboardingPage({
   searchParams,
-}: {
-  searchParams: Promise<{ next?: string | string[] }>;
-}) {
+}: PageProps<"/onboarding">): Promise<ReactElement> {
   const session = await currentSession();
   const status = session.ok && !session.data.user.owner ? await recoveryStatus() : undefined;
+
   return (
     <Protected path="/onboarding">
       {status && !status.ok ? (
         <Unavailable />
       ) : (
         <Profile
-          onboarding
+          isOnboarding
           returnTo={destination((await searchParams).next)}
           {...(status?.ok ? { status: status.data } : {})}
         />

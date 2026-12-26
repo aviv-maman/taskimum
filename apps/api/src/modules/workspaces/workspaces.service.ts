@@ -9,7 +9,23 @@ import {
   updateOwned,
 } from "./workspaces.repository.ts";
 
-export function workspaceZone(value: string | undefined) {
+type WorkspaceService = {
+  read: (
+    actor: Actor,
+    budget: Budget,
+    slug?: string,
+  ) => Promise<{ name: string; slug: string; timeZone: string } | undefined>;
+  save: (
+    actor: Actor,
+    budget: Budget,
+    slug: string,
+    changes: Changes,
+  ) => Promise<
+    { name: string; slug: string; timeZone: string } | { conflicts: Field[] } | undefined
+  >;
+};
+
+export function workspaceZone(value: string | undefined): string | undefined {
   if (!value || /^[+-]/.test(value)) return;
   try {
     return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone;
@@ -18,8 +34,9 @@ export function workspaceZone(value: string | undefined) {
   }
 }
 
-export function isSlugCollision(error: unknown) {
+export function isSlugCollision(error: unknown): boolean {
   const cause = error instanceof Error && error.cause ? error.cause : error;
+
   return (
     cause instanceof Error &&
     "code" in cause &&
@@ -34,8 +51,9 @@ export async function createPersonalWorkspace(
   ownerUserId: string,
   zone: string | undefined,
   budget: Budget,
-) {
+): Promise<{ pid: number; workspaceId: string }> {
   await budget.beforeStatement(tx);
+
   return insertWorkspace(tx, {
     name: "Personal workspace",
     ownerUserId,
@@ -52,16 +70,29 @@ export type Actor = {
 type Field = "name" | "timeZone";
 type Changes = Partial<Record<Field, { original: string; value: string } | undefined>>;
 
-export function createWorkspaceService(db: PostgresJsDatabase) {
-  async function read(actor: Actor, budget: Budget, slug?: string) {
+export function createWorkspaceService(db: PostgresJsDatabase): WorkspaceService {
+  async function read(
+    actor: Actor,
+    budget: Budget,
+    slug?: string,
+  ): Promise<{ name: string; slug: string; timeZone: string } | undefined> {
     budget.check();
     const workspace = await readOwned(db, actor.userId, slug);
     budget.check();
+
     return workspace;
   }
 
-  async function save(actor: Actor, budget: Budget, slug: string, changes: Changes) {
+  async function save(
+    actor: Actor,
+    budget: Budget,
+    slug: string,
+    changes: Changes,
+  ): Promise<
+    { name: string; slug: string; timeZone: string } | { conflicts: Field[] } | undefined
+  > {
     budget.check();
+
     return db.transaction(
       async (tx) => {
         await actor.lock(tx);
@@ -82,6 +113,7 @@ export function createWorkspaceService(db: PostgresJsDatabase) {
         await budget.beforeStatement(tx);
         const updated = await updateOwned(tx, actor.userId, slug, values);
         budget.check();
+
         return updated;
       },
       { isolationLevel: "read committed" },
