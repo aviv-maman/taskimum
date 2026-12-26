@@ -150,6 +150,249 @@ export type GetVersionResponses = {
 
 export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
 
+export type GetAdminAboutData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/admin/about';
+};
+
+export type GetAdminAboutErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetAdminAboutError = GetAdminAboutErrors[keyof GetAdminAboutErrors];
+
+export type GetAdminAboutResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    commit: string | null;
+    version: string;
+  };
+};
+
+export type GetAdminAboutResponse = GetAdminAboutResponses[keyof GetAdminAboutResponses];
+
+export type GetRegistrationModeData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/admin/registration';
+};
+
+export type GetRegistrationModeErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type GetRegistrationModeError = GetRegistrationModeErrors[keyof GetRegistrationModeErrors];
+
+export type GetRegistrationModeResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    registrationMode: 'open' | 'disabled';
+  };
+};
+
+export type GetRegistrationModeResponse = GetRegistrationModeResponses[keyof GetRegistrationModeResponses];
+
+export type UpdateRegistrationModeData = {
+  body: {
+    registrationMode: {
+      original: 'open' | 'disabled';
+      value: 'open' | 'disabled';
+    };
+  };
+  path?: never;
+  query?: never;
+  url: '/api/v1/admin/registration';
+};
+
+export type UpdateRegistrationModeErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'REAUTHENTICATION_REQUIRED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Conflict
+   */
+  409: {
+    code: 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT' | 'PAYLOAD_TOO_LARGE' | 'URI_TOO_LONG' | 'UNSUPPORTED_MEDIA_TYPE' | 'RATE_LIMIT_EXCEEDED' | 'INTERNAL_SERVER_ERROR' | 'SERVICE_UNAVAILABLE' | 'VALIDATION_ERROR' | 'SESSION_CHANGED' | 'RECOVERY_CODES_CHANGED';
+    errors?: Array<{
+      code: string;
+      field: string;
+    }>;
+    requestId: string;
+    status: number;
+    title: string;
+    type: 'about:blank';
+  };
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type UpdateRegistrationModeError = UpdateRegistrationModeErrors[keyof UpdateRegistrationModeErrors];
+
+export type UpdateRegistrationModeResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    registrationMode: 'open' | 'disabled';
+  };
+};
+
+export type UpdateRegistrationModeResponse = UpdateRegistrationModeResponses[keyof UpdateRegistrationModeResponses];
+
 export type GetCurrentSessionData = {
   body?: never;
   path?: never;
@@ -216,6 +459,73 @@ export type GetCurrentSessionResponses = {
 };
 
 export type GetCurrentSessionResponse = GetCurrentSessionResponses[keyof GetCurrentSessionResponses];
+
+export type ListSecurityEventsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/v1/users/me/security-events';
+};
+
+export type ListSecurityEventsErrors = {
+  /**
+   * Bad Request
+   */
+  400: Problem;
+  /**
+   * Unauthorized
+   */
+  401: Problem;
+  /**
+   * Forbidden
+   */
+  403: Problem;
+  /**
+   * Not Found
+   */
+  404: Problem;
+  /**
+   * Payload Too Large
+   */
+  413: Problem;
+  /**
+   * Unsupported Media Type
+   */
+  415: Problem;
+  /**
+   * Too Many Requests
+   */
+  429: Problem;
+  /**
+   * Internal Server Error
+   */
+  500: Problem;
+  /**
+   * Service Unavailable
+   */
+  503: Problem;
+};
+
+export type ListSecurityEventsError = ListSecurityEventsErrors[keyof ListSecurityEventsErrors];
+
+export type ListSecurityEventsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    events: Array<{
+      browserFamily: 'Edge' | 'Firefox' | 'Chrome' | 'Safari' | null;
+      createdAt: string;
+      ipAddress: string | string | null;
+      osFamily: 'Windows' | 'Android' | 'iOS' | 'macOS' | 'Linux' | null;
+      eventType: 'sign_in' | 'sign_out' | 'sign_out_all' | 'session_revoke' | 'account_register' | 'email_change' | 'account_recovery' | 'owner_recovery' | 'recovery_codes_regenerate' | 'registration_mode_change';
+      outcome: 'success' | 'blocked' | 'failure' | 'unconfirmed';
+    }>;
+    retentionDays: number;
+  };
+};
+
+export type ListSecurityEventsResponse = ListSecurityEventsResponses[keyof ListSecurityEventsResponses];
 
 export type ListSessionsData = {
   body?: never;

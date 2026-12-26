@@ -20,8 +20,9 @@ tests and documentation.
 ## Blank lines
 
 Leave one blank line after the last import and before each function declaration or named arrow
-function, including nested functions. Skip the gap at the start of a file or block. Keep comments
-with the declaration they describe.
+function, including nested functions. Skip the gap at the start of a file or block and immediately
+after [file-level directives](#import-organization). Keep comments with the declaration they
+describe.
 
 ## Imports
 
@@ -87,7 +88,7 @@ Inclusion in Biome checks does not authorize sorting order-sensitive data.
 ### Import organization
 
 Keep file-level directives such as `"use client"` and `"use server"` together at the top of the
-file. Leave exactly one blank line after the last directive, including before a comment. Set
+file. Leave no blank line after the last directive, including before a comment. Set
 [`useImportsFirst`](https://biomejs.dev/linter/rules/use-imports-first/) to `error` so imports
 precede other statements.
 
@@ -109,9 +110,13 @@ When stylesheet order matters, import a single CSS file and put its `@import` ru
 order, as in [globals.css](../../apps/web/src/styles/globals.css). Use inline `type` for mixed
 imports and `import type` for type-only statements.
 
+Use named imports from `react` for components, hooks and types. Avoid default and namespace React
+imports. The [security page](../../apps/web/src/app/settings/security/page.tsx) uses
+`import React from "react";` for `React.Suspense` while Biome 2.6.12 incorrectly flags the
+[named export](https://react.dev/reference/react/Suspense) under `noUnresolvedImports`.
+
 ```tsx
 "use client";
-
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -182,6 +187,9 @@ Markdown files. Set Markdown formatter options `proseWrap: "always"`, `lineWidth
 [markdownlint](10-development-workflow.md#markdown-linting) for diagnostics.
 
 ### React component exports
+
+Render JSX directly when a helper component adds no behavior. When a separate component is useful,
+give it its own file. Keep component definitions out of other components and page modules.
 
 Set `lint/style/useComponentExportOnlyModules` to `error` for React frontend code in `apps/web/`
 only. Keep exported utility functions in separate files. Allow documented Next.js framework exports

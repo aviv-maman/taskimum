@@ -1,3 +1,4 @@
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 import { securityEvents } from "../../db/schema/security-events.ts";
@@ -30,6 +31,49 @@ const authEvent = z.discriminatedUnion("eventType", [
   }),
 ]);
 export type AuthEvent = z.infer<typeof authEvent>;
+
+export async function recentEvents(
+  db: PostgresJsDatabase,
+  userId: string,
+  retentionDays: number,
+  budget: Budget,
+) {
+  budget.check();
+  const { eventType, outcome, browserFamily, osFamily, ipAddress, createdAt, id } = securityEvents;
+  const rows = await db
+    .select({ browserFamily, createdAt, eventType, ipAddress, osFamily, outcome })
+    .from(securityEvents)
+    .where(
+      and(
+        eq(securityEvents.userId, userId),
+        sql`${createdAt} > statement_timestamp() - ${retentionDays}::int * interval '24 hours'`,
+      ),
+    )
+    .orderBy(desc(createdAt), desc(id))
+    .limit(10);
+  budget.check();
+  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt).toISOString() }));
+}
+export type EventSource = Omit<z.infer<typeof eventFields>, "userId" | "outcome">;
+
+export async function insertModeChange(
+  tx: Parameters<Budget["beforeStatement"]>[0],
+  source: EventSource,
+  userId: string,
+  metadata: NonNullable<typeof securityEvents.$inferInsert.metadata>,
+) {
+  const [event] = await tx
+    .insert(securityEvents)
+    .values({
+      ...source,
+      eventType: "registration_mode_change",
+      metadata,
+      outcome: "success",
+      userId,
+    })
+    .returning({ id: securityEvents.id });
+  if (!event) throw new Error("Missing registration event");
+}
 
 export async function insertEvent(db: PostgresJsDatabase, event: AuthEvent, budget: Budget) {
   budget.check();

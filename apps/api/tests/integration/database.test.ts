@@ -253,9 +253,12 @@ test("accounting, events and expiry checks reject invalid records", async () => 
       "insert into otp_limits(scope,identifier) values('other',decode(repeat('af',32),'hex'))",
     );
     await invalid("insert into otp_limits(scope,identifier) values('ip','x')");
-    await invalid(
-      "insert into otp_limits(scope,identifier,registration_verification_id) values('ip',decode(repeat('af',32),'hex'),uuidv7())",
-    );
+    for (const pair of ["'email',uuidv7(),null", "'email',null,now()", "'ip',uuidv7(),now()"]) {
+      await invalid(
+        `insert into otp_limits(identifier,scope,registration_verification_id,registration_expires_at)
+         values(decode(repeat('af',32),'hex'),${pair})`,
+      );
+    }
     for (const deadline of ["now()", "now()+interval '300.000001 seconds'", "'infinity'"]) {
       await invalid(
         `insert into verifications(identifier,code_digest,kind,created_at,updated_at,expires_at) values(repeat('a',64),decode(repeat('af',32),'hex'),'registration',now(),now(),${deadline})`,

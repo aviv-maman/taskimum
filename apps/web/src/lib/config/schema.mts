@@ -6,7 +6,14 @@ const origin = z
   .pipe(z.url({ protocol: /^https?$/ }))
   .transform((value) => new URL(value).origin);
 
-const schema = z.object({ API_BASE_URL: origin, APP_URL: origin });
+const schema = z.object({
+  API_BASE_URL: origin,
+  APP_URL: origin,
+  GIT_COMMIT_SHA: z
+    .string()
+    .regex(/^[a-f\d]{40}$/i)
+    .optional(),
+});
 export const webVariableNames = schema.keyof().options;
 
 export class WebEnvironmentError extends Error {}
@@ -17,12 +24,13 @@ export function readWebEnv(source: NodeJS.ProcessEnv) {
     .default("development")
     .safeParse(source.NODE_ENV);
   if (!mode.success) throw new WebEnvironmentError("Invalid NODE_ENV");
-  const result = schema.safeParse(source);
+  const result = schema.safeParse({
+    ...source,
+    GIT_COMMIT_SHA: source.GIT_COMMIT_SHA?.trim() ? source.GIT_COMMIT_SHA : undefined,
+  });
   if (!result.success) {
     const keys = new Set(result.error.issues.map((issue) => issue.path[0]));
-    throw new WebEnvironmentError(
-      `Invalid web environment: ${[...keys].join(", ")} (expected HTTP or HTTPS origins)`,
-    );
+    throw new WebEnvironmentError(`Invalid web environment: ${[...keys].join(", ")}`);
   }
   if (mode.data === "production") {
     if (!result.data.APP_URL.startsWith("https://"))

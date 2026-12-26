@@ -208,7 +208,7 @@ export function createIdentityService(
         end = await deadline(tx, budget, stamp, binding?.initiatingSessionId ?? null);
       }
       if (previous) await store.remove(previous.id);
-      await store.chargeRequests(address.id, client.id, stamp, address.marker);
+      await store.chargeRequests(address.id, client.id, stamp);
       if (!binding || !end) return;
       const { validMs, ...authorization } = end;
       const proof = { ...binding, ...authorization, id, identifier: target, kind: flow.kind };

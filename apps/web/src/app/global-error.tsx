@@ -1,5 +1,4 @@
 "use client";
-
 import { VStack } from "@astryxdesign/core/Stack";
 import { Theme } from "@astryxdesign/core/theme";
 import { NextIntlClientProvider } from "next-intl";

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ApiEnv } from "../../config/env.ts";
+import { administrationRoutes } from "./administration.routes.ts";
 import type { Budget } from "./auth.repository.ts";
 import { signInRoutes } from "./auth.routes.ts";
 import { createOtpService } from "./auth.service.ts";
@@ -18,6 +19,7 @@ import { readSessionCookie } from "./session-cookie.ts";
 import { lockIdentity, SessionRejected } from "./session-guard.ts";
 import { smtpSender } from "./smtp.ts";
 
+export { backendBuild } from "./auth.schemas.ts";
 export { initializeOwner } from "./registration.service.ts";
 
 export function registerAuthentication(
@@ -25,14 +27,16 @@ export function registerAuthentication(
   db: SessionDatabase,
   env: ApiEnv,
   fromNext: (request: FastifyRequest) => boolean,
+  build: { version: string; commit: string | null },
 ) {
   const delivery = createDelivery(smtpSender(env.smtp), (outcome) => {
     if (outcome !== "accepted") app.log.warn(`authentication_email_${outcome}`);
   });
   const sessions = createSessionService(db);
   const settings = { APP_URL: env.APP_URL, NODE_ENV: env.NODE_ENV };
+  app.register(administrationRoutes, { build, db, env: settings, fromNext, sessions });
   app.register(sessionRoutes, {
-    env: settings,
+    env: { ...settings, SECURITY_EVENT_RETENTION_DAYS: env.SECURITY_EVENT_RETENTION_DAYS },
     events: authEvents(db, (fields) => app.log.warn(fields, "Session event unavailable")),
     fromNext,
     service: sessions,

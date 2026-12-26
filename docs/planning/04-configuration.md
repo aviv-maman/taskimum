@@ -751,10 +751,11 @@ excluded.
 
 ### Cleanup timeouts
 
-For [scheduled cleanup](08-security.md#scheduled-cleanup), use a provisional application-managed
-execution budget of `4_000` ms starting when the pooled connection is acquired. Measure pool wait
-separately and total elapsed time from the start of the run through commit or rollback and
-connection release. The budget cannot guarantee a wall-clock limit on shutdown.
+Keep the following provisional [scheduled cleanup](08-security.md#scheduled-cleanup) limits for the
+MVP. Start the application-managed execution budget of `4_000` ms when the pooled connection is
+acquired. Measure pool wait separately and total elapsed time from the start of the run through
+commit or rollback and connection release. The budget cannot guarantee a wall-clock limit on
+shutdown.
 
 Use [transaction-local settings](https://www.postgresql.org/docs/19/sql-set.html) so ordinary
 requests retain their existing limits. Set `lock_timeout` to `500` ms per lock attempt. Before each

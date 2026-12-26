@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { buildApp } from "../../src/app.ts";
 import { recoveryCodes } from "../../src/db/schema/auth.ts";
 import { recoverySet } from "../../src/modules/auth/auth.schemas.ts";
@@ -109,6 +109,51 @@ test("repair rechecks freshness after locking and refuses stale or incomplete pr
   );
   assert(results.some((result) => result.status === "fulfilled"));
   assert.equal((await service.status(context, budget())).status, "complete");
+});
+
+test("repair rolls back database failures and withholds codes on interrupted commit", async () => {
+  const { context } = await grant();
+  const { userId } = context;
+  await service.write(context, issue, budget());
+  await pool`delete from recovery_codes where user_id=${userId} and slot=1`;
+  const ids = async () => (await records(userId)).map((row) => row.id).sort();
+  const damaged = await ids();
+  const limits = budget();
+  let failedAfterDelete = false;
+  await assert.rejects(
+    service.write(context, repair, {
+      ...limits,
+      async beforeStatement(tx) {
+        await limits.beforeStatement(tx);
+        if (
+          !(
+            await tx
+              .select({ id: recoveryCodes.id })
+              .from(recoveryCodes)
+              .where(eq(recoveryCodes.userId, userId))
+          ).length
+        ) {
+          failedAfterDelete = true;
+          await tx.execute(sql`select 1/0`);
+        }
+      },
+    }),
+    AuthUnavailable,
+  );
+  assert(failedAfterDelete);
+  assert.deepEqual(await ids(), damaged);
+  const fault = await lostCommit(env);
+  try {
+    const interrupted = createRecoveryService(fault.db, () => {});
+    await assert.rejects(
+      interrupted.write(context, repair, budget()),
+      (error: unknown) => error instanceof AuthUnavailable && error.uncertain,
+    );
+    assert.equal((await service.status(context, budget())).status, "complete");
+    await assert.rejects(service.write(context, repair, budget()), CodesChanged);
+  } finally {
+    await fault.close();
+  }
 });
 
 test("lost commit acknowledgements withhold recovery sets without replay", async () => {

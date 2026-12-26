@@ -15,6 +15,8 @@ export async function Protected({
     | "/onboarding"
     | "/settings/profile"
     | "/settings/security"
+    | "/admin/about"
+    | "/admin/registration"
     | `/workspaces/${string}/settings`;
 }) {
   const session = await currentSession();
@@ -25,6 +27,7 @@ export async function Protected({
   if (path !== "/onboarding" && !session.data.user.onboardingComplete)
     redirect(withDestination("/onboarding", path));
   if (path === "/onboarding" && session.data.user.onboardingComplete) redirect("/");
+  if (path.startsWith("/admin/") && !session.data.user.owner) redirect("/");
   return (
     <AccountBoundary
       key={session.data.user.id}

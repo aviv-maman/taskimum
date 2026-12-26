@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "@playwright/test";
 import { z } from "zod";
-import { buildApp } from "../../src/app.ts";
+import { buildApp, buildInfo } from "../../src/app.ts";
 import { readEnv, testSettings } from "../../src/config/env.ts";
 import { createDatabase } from "../../src/db/client.ts";
 import { registerAuthentication } from "../../src/modules/auth/index.ts";
@@ -36,7 +36,7 @@ async function deliveredCode() {
     if (!(await hasDisposableDatabase(pool))) return;
     const email = `${randomUUID()}@example.invalid`;
     await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
-    registerAuthentication(app, database.db, env, () => false);
+    registerAuthentication(app, database.db, env, () => false, buildInfo(env));
     const headers = { origin: env.APP_URL };
     const start = performance.now();
     const issued = await app.inject({

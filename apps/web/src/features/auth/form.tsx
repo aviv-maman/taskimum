@@ -1,5 +1,4 @@
 "use client";
-
 import type { ReactNode } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";

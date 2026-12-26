@@ -225,6 +225,50 @@ export const recoveryStatus = () =>
 export const listSessions = () =>
   callApi("/api/v1/sessions" satisfies Api.ListSessionsData["url"], list);
 
+export const registrationSetting = z.strictObject({
+  registrationMode: z.enum(["open", "disabled"]),
+}) satisfies z.ZodType<Api.GetRegistrationModeResponse>;
+export const adminPath = "/api/v1/admin/registration" satisfies Api.GetRegistrationModeData["url"];
+export const adminAbout = () =>
+  callApi(
+    "/api/v1/admin/about" satisfies Api.GetAdminAboutData["url"],
+    z.strictObject({
+      commit: z
+        .string()
+        .regex(/^[a-f\d]{12}$/i)
+        .nullable(),
+      version: z.string(),
+    }) satisfies z.ZodType<Api.GetAdminAboutResponse>,
+  );
+
+const activity = z.strictObject({
+  events: z
+    .array(
+      list.element
+        .pick({ browserFamily: true, createdAt: true, ipAddress: true, osFamily: true })
+        .extend({
+          eventType: z.enum([
+            "sign_in",
+            "sign_out",
+            "sign_out_all",
+            "session_revoke",
+            "account_register",
+            "email_change",
+            "account_recovery",
+            "owner_recovery",
+            "recovery_codes_regenerate",
+            "registration_mode_change",
+          ]),
+          outcome: z.enum(["success", "failure", "blocked", "unconfirmed"]),
+        }),
+    )
+    .max(10),
+  retentionDays: z.int().min(1).max(365),
+}) satisfies z.ZodType<Api.ListSecurityEventsResponse>;
+
+export const securityActivity = () =>
+  callApi("/api/v1/users/me/security-events" satisfies Api.ListSecurityEventsData["url"], activity);
+
 export function renewSession(body: Api.RenewSessionData["body"]) {
   return callApi("/api/v1/sessions/current/renew" satisfies Api.RenewSessionData["url"], schedule, {
     body,

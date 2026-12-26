@@ -32,7 +32,7 @@ export function sendProblem(
   reply: FastifyReply,
   status: number,
   error?: unknown,
-  conflicts?: ("name" | "timeZone")[],
+  conflicts?: ("name" | "timeZone" | "registrationMode")[],
 ) {
   const errors = hasZodFastifySchemaValidationErrors(error)
     ? error.validation.map((issue) => ({

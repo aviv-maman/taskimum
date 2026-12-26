@@ -119,7 +119,16 @@ export function createOtpService(
           if (wait) throw new Throttled(wait);
           const open = typeof intent === "string" && (await store.registrationOpen());
           let accepted = false;
-          if (current && matches(secret, current, code)) accepted = await store.consume(current.id);
+          if (current && matches(secret, current, code)) {
+            accepted =
+              current.kind === "registration"
+                ? await store.consumeRegistration(
+                    current.id,
+                    address.id,
+                    intent === "register" && open,
+                  )
+                : await store.consume(current.id);
+          }
           if (!accepted) await store.chargeFailure(address.id, stamp, current?.id);
           budget.check();
           committing = true;

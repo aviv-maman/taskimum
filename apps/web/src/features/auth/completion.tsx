@@ -1,5 +1,4 @@
 "use client";
-
 import { type ReactNode, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { useTranslations } from "next-intl";

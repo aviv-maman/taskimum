@@ -9,6 +9,7 @@ import {
   renewal,
   revocationTarget,
   schedule,
+  securityActivity,
   sessionList,
 } from "./auth.schemas.ts";
 import { AuthUnavailable } from "./auth.service.ts";
@@ -18,7 +19,7 @@ import type { createSessionService, Revocation } from "./session.service.ts";
 import { issueCookie, readSessionCookie, removeCookie } from "./session-cookie.ts";
 
 type Options = {
-  env: Pick<ApiEnv, "APP_URL" | "NODE_ENV">;
+  env: Pick<ApiEnv, "APP_URL" | "NODE_ENV" | "SECURITY_EVENT_RETENTION_DAYS">;
   service: ReturnType<typeof createSessionService>;
   events: ReturnType<typeof authEvents>;
   fromNext: (request: FastifyRequest) => boolean;
@@ -78,6 +79,26 @@ export async function sessionRoutes(
         requestBudget(request.signal, reply.elapsedTime),
       );
       return current ?? sendProblem(reply, 401);
+    },
+  );
+  api.get(
+    "/api/v1/users/me/security-events",
+    {
+      schema: {
+        operationId: "listSecurityEvents",
+        querystring: empty,
+        response: { 200: securityActivity, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const token = read(request);
+      if (!token) return sendProblem(reply, 401);
+      const result = await service.activity(
+        token.digest,
+        env.SECURITY_EVENT_RETENTION_DAYS,
+        requestBudget(request.signal, reply.elapsedTime),
+      );
+      return result ? securityActivity.parse(result) : sendProblem(reply, 401);
     },
   );
   api.get(

@@ -1,5 +1,4 @@
 "use server";
-
 import { headers } from "next/headers";
 import { sameOrigin } from "@/lib/api/auth-headers";
 import { currentSession, failure } from "@/lib/api/client";

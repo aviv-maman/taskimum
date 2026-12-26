@@ -48,14 +48,21 @@ export function repository(tx: Transaction, budget: Budget) {
           where id = ${addressId} returning id`),
       );
     },
-    async chargeRequests(addressId: string, ipId: string, stamp: string, marker: string | null) {
+    async chargeRequests(addressId: string, ipId: string, stamp: string, marker?: string | null) {
       await before();
+      // Identity challenges charge the same histories without replacing a registration.
+      const registration =
+        marker === undefined
+          ? sql``
+          : sql`,
+        registration_verification_id = case when scope = 'email' then ${marker}::uuid end,
+        registration_expires_at = case when scope = 'email' and ${marker}::uuid is not null
+          then ${stamp}::timestamptz + interval '300 seconds' end`;
       const rows = await tx.execute(sql`
         update otp_limits set request_times = array(
           select x from unnest(request_times) x
           where x > ${stamp}::timestamptz - interval '15 minutes'
-        ) || array[${stamp}::timestamptz],
-        registration_verification_id = case when scope = 'email' then ${marker}::uuid end
+        ) || array[${stamp}::timestamptz]${registration}
         where id in (${addressId}::uuid, ${ipId}::uuid) returning id`);
       if (rows.length !== 2) throw new Error("Incomplete OTP accounting");
     },
@@ -72,6 +79,21 @@ export function repository(tx: Transaction, budget: Budget) {
         )
         .returning({ id: verifications.id });
       return deleted.length === 1;
+    },
+    async consumeRegistration(id: string, addressId: string, eligible: boolean) {
+      await before();
+      const rows = await tx.execute(sql`
+        with spent as (
+          delete from verifications where id=${id} and kind='registration'
+            and failed_attempts < 3 and expires_at > clock_timestamp()
+          returning id, clock_timestamp() as consumed
+        )
+        update otp_limits set
+          registration_verification_id = case when ${eligible} then spent.id end,
+          registration_expires_at = case when ${eligible} then spent.consumed + interval '45 seconds' end
+        from spent where otp_limits.id=${addressId} and registration_verification_id=spent.id
+        returning spent.id`);
+      return rows.length === 1;
     },
     async current(identifier: string): Promise<StoredProof | undefined> {
       await before();

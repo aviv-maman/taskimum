@@ -23,10 +23,19 @@ export function registrationStore(tx: Transaction, budget: Budget) {
       await before();
       await tx
         .update(otpLimits)
-        .set({ registrationVerificationId: null })
+        .set({ registrationExpiresAt: null, registrationVerificationId: null })
         .where(and(eq(otpLimits.scope, "email"), eq(otpLimits.identifier, key)));
     },
-    async eligible(key: Buffer, verificationId: string) {
+    async insertOwner(email: string) {
+      await before();
+      const [user] = await tx
+        .insert(users)
+        .values({ email, emailVerified: false, name: "User" })
+        .onConflictDoNothing({ target: users.email })
+        .returning({ authVersion: users.authVersion, userId: users.id });
+      return user;
+    },
+    async register(key: Buffer, verificationId: string, email: string) {
       await before();
       const [address] = await tx
         .select({ id: otpLimits.id })
@@ -39,23 +48,23 @@ export function registrationStore(tx: Transaction, budget: Budget) {
           ),
         )
         .for("update");
-      if (!address) return false;
+      if (!address) return;
       await before();
       const [row] = await tx
         .select({ mode: applicationSettings.registrationMode })
         .from(applicationSettings)
         .where(eq(applicationSettings.id, 1))
         .for("share");
-      return row?.mode === "open";
-    },
-    async insertUser(email: string, emailVerified: boolean) {
+      if (row?.mode !== "open") return;
+      // Either lock may have used the remaining handoff time. Check at the insert itself.
       await before();
-      const [user] = await tx
-        .insert(users)
-        .values({ email, emailVerified, name: "User" })
-        .onConflictDoNothing({ target: users.email })
-        .returning({ authVersion: users.authVersion, userId: users.id });
-      return user;
+      const [user] = await tx.execute<{ userId: string; authVersion: string }>(sql`
+        insert into users(email,email_verified,name)
+        select ${email},true,'User' from otp_limits
+        where id=${address.id} and registration_verification_id=${verificationId}
+          and registration_expires_at > clock_timestamp()
+        on conflict (email) do nothing returning id as "userId", auth_version::text as "authVersion"`);
+      return user && { authVersion: BigInt(user.authVersion), userId: user.userId };
     },
     async saveOwner(userId: string, mode: "open" | "disabled") {
       await before();

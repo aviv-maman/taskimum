@@ -5,10 +5,10 @@ import { z } from "zod";
 import { checkPrivate } from "./auth-test";
 
 // Prepare isolated sessions without consuming registration OTPs or changing the server clock.
-export async function browserAccount(page: Page, older = false, second?: Page) {
+export async function browserAccount(page: Page, older: boolean | "owner" = false, second?: Page) {
   const child = fork(
     "apps/api/tests/integration/browser-account.ts",
-    [older ? "older" : "current"],
+    [older === "owner" ? "owner" : older ? "older" : "current"],
     {
       env: { ...process.env, APP_URL: "http://test.taskimum.localhost:3100", NODE_ENV: "test" },
       execArgv: [],
@@ -39,7 +39,7 @@ export async function browserAccount(page: Page, older = false, second?: Page) {
     });
   }
 
-  await install(page, older ? result.data.older : result.data.current);
+  await install(page, older === true ? result.data.older : result.data.current);
   if (second) await install(second, result.data.current);
   return result.data.email;
 }

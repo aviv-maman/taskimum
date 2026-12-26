@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "@playwright/test";
-import { buildApi, buildApp } from "../../src/app.ts";
+import { buildApi, buildApp, buildInfo } from "../../src/app.ts";
 import { createDatabase } from "../../src/db/client.ts";
 import { registerAuthentication } from "../../src/modules/auth/index.ts";
 import { workspaceRoutes } from "../../src/modules/workspaces/index.ts";
@@ -10,7 +10,7 @@ import { recoveryFixture } from "./recovery-fixture.ts";
 
 const { budget, database, env, grant, pool, prepareRecovery } = recoveryFixture();
 const app = buildApp(env);
-const auth = registerAuthentication(app, database.db, env, () => false);
+const auth = registerAuthentication(app, database.db, env, () => false, buildInfo(env));
 const service = createWorkspaceService(database.db);
 
 app.register(workspaceRoutes, { auth, db: database.db });

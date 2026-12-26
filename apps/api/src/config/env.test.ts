@@ -9,6 +9,29 @@ const settings = {
   OTP_RATE_LIMIT_SECRET: Buffer.alloc(32, 2).toString("base64"),
 };
 
+test("build commit accepts a full hexadecimal SHA and treats an empty value as unavailable", () => {
+  const read = (value: string) => readEnv({ ...settings, GIT_COMMIT_SHA: value }).GIT_COMMIT_SHA;
+  expect(read("")).toBeUndefined();
+  expect(read(" \t ")).toBeUndefined();
+  const sha = "Ab12".repeat(10);
+  expect(read(sha)).toBe(sha);
+  for (const invalid of [sha.slice(1), `${sha}a`, ` ${sha}`, "g".repeat(40)])
+    expect(() => read(invalid)).toThrow(EnvironmentError);
+});
+
+test("security event retention defaults only when omitted", () => {
+  expect(readEnv(settings).SECURITY_EVENT_RETENTION_DAYS).toBe(30);
+  for (const days of [1, 365])
+    expect(
+      readEnv({ ...settings, SECURITY_EVENT_RETENTION_DAYS: String(days) })
+        .SECURITY_EVENT_RETENTION_DAYS,
+    ).toBe(days);
+  for (const value of ["", " ", "0", "-1", "1.5", "1e2", "days", "366"])
+    expect(() => readEnv({ ...settings, SECURITY_EVENT_RETENTION_DAYS: value })).toThrow(
+      EnvironmentError,
+    );
+});
+
 test("OTP keys are independent canonical Base64 and diagnostics omit values", () => {
   for (const value of [
     "",
