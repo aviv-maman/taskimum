@@ -1,88 +1,62 @@
-# Taskimum planning index
+# Taskimum
 
 Taskimum is an open-source project management application for individuals and small teams.
 
 ## Current topic
 
-**M1.3 is in local review at
-[checkpoint 9](planning/12-implementation-plan.md#m13-implementation-checkpoints).** Review the 25
-Fastify operations, generated TypeScript contracts and
-[authentication UI](planning/07-ui-ux.md#authentication-entry). Follow the specifications for
-[session cookie validation](planning/08-security.md#session-cookies),
-[session transaction boundaries](planning/03-architecture.md#session-creation-and-account-wide-revocation),
-[session lookup and renewal](planning/03-architecture.md#browser-session-renewal),
-[sign-out and revocation](planning/08-security.md#session-management),
-[browser cleanup](planning/07-ui-ux.md#session-expiry-and-sign-out),
-[recent authentication](planning/08-security.md#recent-authentication),
-[recovery code issuance, regeneration and repair](planning/03-architecture.md#recovery-code-contracts),
-[account recovery and email replacement](planning/08-security.md#identity-changes) and
-[explicit sign-in and registration intent](planning/03-architecture.md#sign-in-contracts).
+**Personal workspace integration and isolation.** Plan how to restrict access to each user's
+[personal workspace](planning/03-architecture.md#workspace-ownership) and how to preserve
+[appearance preferences](planning/07-ui-ux.md#appearance-preferences) across reloads. Implementation
+requires separate approval.
 
-Keep changes local, unstaged and uncommitted. Apply the [reviewed skills](development/skills.md).
-Require independent review and explicit approval before opening a PR. Preserve the
-[verification deferrals](planning/deferred-decisions.md).
+## Local development
 
-For new pages and significant UI changes, follow the
-[Astryx workflow](planning/11-ai-agents.md#astryx-workflow) and consult the
-[template references by milestone](planning/07-ui-ux.md#astryx-template-references). Implement
-[appearance persistence](planning/07-ui-ux.md#appearance-preferences) at M1.4.
+Run commands from the repository root. Check the
+[first-use requirements](planning/01-product-vision.md#m3-first-usable-version) before storing real
+project data.
 
-Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
-`pnpm install --frozen-lockfile`, `pnpm peers check`, `pnpm audit` and `pnpm check` at the root.
-Restore [project skills](development/skills.md) separately. Configure
-[branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone. Follow
-the [hook setup](../CONTRIBUTING.md#git-hooks) and run `pnpm check:hooks`. If VS Code omits
-installed versions on Windows,
-[verify them with pnpm](../CONTRIBUTING.md#missing-installed-versions-in-vs-code-on-windows).
+### Setup
 
-For local API development, [configure PostgreSQL](development/postgresql.md) and start the Windows
-service manually. Initialize the
-[authentication keys](planning/04-configuration.md#authentication-configuration) on new
-installations. Run `pnpm env:check` and `pnpm dev:api`. Check
-[liveness](http://127.0.0.1:8000/health/live) and [readiness](http://127.0.0.1:8000/health/ready).
-Readiness runs `SELECT 1`. Liveness works independently of PostgreSQL.
+1. Use the [workspace toolchain](planning/04-configuration.md#workspace-toolchain). Run
+   `pnpm install --frozen-lockfile`, `pnpm peers check` and `pnpm audit`.
+2. Configure [Git hooks](../CONTRIBUTING.md#git-hooks) and
+   [branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone. Run
+   `pnpm check:hooks`.
+3. Follow the [PostgreSQL setup guide](development/postgresql.md) to configure the database,
+   environment files and permissions. For a new installation, initialize the
+   [authentication keys](planning/04-configuration.md#authentication-configuration) and configure
+   the [initial owner](planning/08-security.md#initial-application-owner).
+4. Copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run `pnpm env:check`.
 
-Run `pnpm test:unit` without servers. Follow the
-[local test instructions](planning/09-testing.md#local-test-runs) to run `pnpm test:api` and
-`pnpm test:e2e` on separate disposable PostgreSQL 19 instances. Install
+### Run the application
+
+Start PostgreSQL manually on Windows. Run `pnpm dev:api` and `pnpm dev:web` in separate terminals.
+Open [Taskimum](http://taskimum.localhost:3000).
+
+Check [API liveness](http://127.0.0.1:8000/health/live) to see whether the server responds.
+[API readiness](http://127.0.0.1:8000/health/ready) also checks the database with `SELECT 1`.
+
+### Verify changes
+
+Run `pnpm check` and `pnpm build`. Run `pnpm audit` again when dependencies change. Follow the
+[local test instructions](planning/09-testing.md#local-test-runs) for each suite.
+
+| Command          | Requirements                                                          |
+| ---------------- | --------------------------------------------------------------------- |
+| `pnpm test:unit` | No servers required                                                   |
+| `pnpm test:api`  | A fresh disposable PostgreSQL 19 instance and Mailpit                 |
+| `pnpm test:e2e`  | A separate fresh PostgreSQL 19 instance, Mailpit and browser binaries |
+
+After installing or upgrading Playwright, install the
 [browser binaries](https://playwright.dev/docs/browsers) with
-`pnpm exec playwright install chromium firefox webkit` after installing or upgrading Playwright. Run
-`pnpm test:e2e --project=chromium` for a quick browser check or `pnpm test:e2e` for all four browser
-projects.
+`pnpm exec playwright install chromium firefox webkit`. Use `pnpm test:e2e --project=chromium` for a
+quick check or `pnpm test:e2e` for all four browser projects.
 
-For web development, copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run
-`pnpm dev:web` and open [Taskimum locally](http://taskimum.localhost:3000). Verify a production
-build with `pnpm build`. See the
-[runtime URL requirements](planning/04-configuration.md#environment-validation) before starting a
-production server. Follow the [skill schedule](planning/11-ai-agents.md#milestone-skill-workflow)
-and [dependency policy](planning/decisions.md#dependency-selection). Verify
-[M3 first-use requirements](planning/01-product-vision.md#m3-first-usable-version) before storing
-real project data.
+Before deployment, verify the [runtime URLs](planning/04-configuration.md#environment-validation)
+and [network isolation](planning/08-security.md#network-isolation), including client IP handling
+through the production reverse proxy.
 
-The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defined. Review the
-[authorization integration](planning/deferred-decisions.md#open-planning-questions) before M5.
-
-- Follow the
-  [handoff and code review rules](planning/11-ai-agents.md#agent-instructions-handoffs-and-code-review)
-  and
-  [testing and infrastructure skill schedule](planning/11-ai-agents.md#testing-debugging-and-infrastructure).
-- Complete [UX reviews](planning/09-testing.md#ux-reviews) for milestones that change user
-  workflows.
-- Use the [development skill guide](development/skills.md) for manual restore and verification.
-  Recheck [Drizzle skill compatibility](planning/11-ai-agents.md#additional-guidance) on upgrades.
-- Follow the [security verification workflow](planning/08-security.md#security-verification) and
-  [security skill instructions](planning/11-ai-agents.md#security-skills).
-- At M1, review authentication security and follow the
-  [email guidance](planning/11-ai-agents.md#email-skills).
-- Repeat
-  [SMTP delivery and authentication checks](planning/deferred-decisions.md#open-planning-questions)
-  on upgrades and when enabling new entry points.
-- Apply the [dependency policy](planning/decisions.md#dependency-selection) with the
-  [Hey API release channel exception](planning/02-technology-stack.md#tooling-constraints).
-- Decide the [post-release upgrade strategy](planning/deferred-decisions.md#deferred-decisions)
-  before important data or release preparation, whichever comes first (DEF-038).
-
-## Planning sequence
+## Documentation
 
 | Document                                                          | Scope                                                                  |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -97,30 +71,6 @@ The [M5 development guidance](planning/11-ai-agents.md#mcp-development) is defin
 | [09-testing.md](planning/09-testing.md)                           | Strategy, tools, coverage expectations and quality checks              |
 | [10-development-workflow.md](planning/10-development-workflow.md) | Git workflow, CI/CD, infrastructure, deployment and contributions      |
 | [11-ai-agents.md](planning/11-ai-agents.md)                       | AI tooling, MCP servers, skills and agent workflows                    |
-| [12-implementation-plan.md](planning/12-implementation-plan.md)   | Milestones, dependencies, priorities and implementation sequence       |
+| [12-implementation-plan.md](planning/12-implementation-plan.md)   | Scope, dependencies, priorities and implementation order               |
 
-See the [policy guide](planning/decisions.md), [open decisions](planning/deferred-decisions.md) and
-[agent instructions](../AGENTS.md).
-
-## Review checkpoints
-
-- **Regression coverage** — Retain the
-  [foundation checks](planning/09-testing.md#foundation-acceptance-checks),
-  [database safeguards](planning/12-implementation-plan.md#product-sub-milestones),
-  [cancellation tests](planning/09-testing.md#database-cancellation-tests) and
-  [authentication checks](planning/09-testing.md#product-coverage). Keep
-  [verification deferrals](planning/deferred-decisions.md) open until their review conditions are
-  met.
-- **CI** — Check the first [Renovate PR](planning/deferred-decisions.md#open-planning-questions) and
-  its required checks. Measure [CI timings](planning/10-development-workflow.md#main-ci-jobs) across
-  representative PRs.
-- **Production routing** — Include scaling in the
-  [deployment review](planning/deferred-decisions.md#open-planning-questions).
-
-## Documentation conventions
-
-- Write English Markdown with UTF-8 encoding without BOM and LF line endings.
-- Use lowercase kebab-case filenames except established names such as `README.md` and `AGENTS.md`.
-- Use relative Markdown links and repository-relative paths with forward slashes.
-- Cite official documentation for technical claims.
-- Use placeholders for secrets. Never record actual credentials.
+See the [policy guide](planning/decisions.md) and [open decisions](planning/deferred-decisions.md).
