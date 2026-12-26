@@ -189,9 +189,44 @@ Preserve and extend the 69-test baseline (18 unit, 35 API and 16 browser tests).
 PostgreSQL 19 and isolated Mailpit. Leave existing local databases and the separate provisioning
 issue untouched. Keep all seven existing verification deferrals open.
 
-Schedule workspace integration, isolation and
-[appearance persistence](07-ui-ux.md#appearance-preferences) for M1.4. Administration screens,
-personal security activity and scheduled cleanup remain at M1.5.
+### M1.4 Personal workspace integration and isolation
+
+Follow the [current review scope](../README.md#current-topic). Complete and verify each checkpoint
+in order. Keep the existing dependencies, database schema and infrastructure.
+
+1. **Readiness.** Review applicable [skills](11-ai-agents.md#milestone-skill-workflow),
+   dependencies, architecture and [security risks](08-security.md#security-verification). Trace the
+   seven existing verification deferrals through the [open decisions](deferred-decisions.md) and
+   merged PRs. Report any uncertainty before closing this checkpoint. Keep every unresolved
+   restriction in force, including unidentified deferrals.
+2. **Workspace integration.** Establish the
+   [workspace module](03-architecture.md#workspace-ownership) and preserve atomic creation. Test
+   [slug collision warnings](03-architecture.md#workspace-slugs) on both creation paths and complete
+   [bounded reconciliation](03-architecture.md#interrupted-authentication) for interrupted
+   [registration](03-architecture.md#public-registration).
+3. **Isolation.** Enforce [workspace authorization](08-security.md#workspace-authorization),
+   including onboarding, ownership, resource concealment and session checks after lock waits.
+4. **API contracts.** Add the three [workspace operations](03-architecture.md#workspace-settings).
+   Verify validation and field conflicts. Regenerate OpenAPI and web types for all 28 operations.
+5. **Workspace settings.** Link All projects to the [settings form](07-ui-ux.md#workspace-settings).
+   Verify renaming, time zone changes, explicit saves, cancellation, disabled controls during saves
+   and per-field conflict resolution.
+6. **Appearance.** Implement the
+   [cookie and serialized saves](04-configuration.md#appearance-cookie). Verify
+   [first paint, state preservation and failures](07-ui-ux.md#appearance-preferences).
+7. **Final verification.** Complete [regression coverage](09-testing.md#product-coverage),
+   [UI checks](#ui-checks-before-each-milestone), [Astryx Doctor](11-ai-agents.md#astryx-workflow)
+   and [sub-milestone review](#sub-milestone-completion). Require independent review and explicit
+   approval before opening a PR.
+
+Preserve and extend the 135-test baseline (28 unit, 73 API and 34 browser tests). Run all four
+browser projects. Follow the [isolated test setup](09-testing.md#local-test-runs) with separate
+fresh PostgreSQL 19 instances and isolated Mailpit. Leave existing databases and the separate
+provisioning issue untouched. Keep production IP-dependent authentication restricted until the
+[reverse proxy and trust boundaries](08-security.md#client-ip-handling) are verified.
+
+Administration screens, personal security activity and scheduled cleanup remain at M1.5. The
+application shell, sidebar and project management remain at M2.
 
 ### Sub-milestone completion
 

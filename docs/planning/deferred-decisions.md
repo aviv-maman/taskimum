@@ -105,6 +105,10 @@ verification and approval.
   [personal workspace coverage](09-testing.md#product-coverage) to simultaneous authorized human
   edits, removal of project access, cross-author attribution and deletion of shared content. The MVP
   permits only one workspace owner without collaborators.
+- **Appearance preferences** — Keep [appearance](07-ui-ux.md#appearance-preferences) browser-local.
+  When account preferences are introduced, decide how device and account choices interact before
+  adding PostgreSQL storage and signed-in device synchronization. Revisit live cross-tab updates if
+  reloads prove insufficient and additional themes if Neutral no longer meets user needs.
 - **View preferences** — Before saving [view preferences](03-architecture.md#view-preferences),
   define their schema and cleanup so settings remain isolated by user and project.
 - **Document attribution** — Review both

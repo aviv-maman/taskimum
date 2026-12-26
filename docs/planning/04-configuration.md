@@ -300,8 +300,32 @@ at their definition, for example `const projectsRoute = "/" satisfies Route;`.
 Inspect rendered links for the extra `to` attribute and verify keyboard navigation and external
 links. Between regular pages, verify that the document and appearance selection survive navigation.
 For an unknown URL, keep the standard Next.js 404 page. Verify the HTTP 404 status and keyboard
-navigation back to Projects. Next.js can reload the document on this path, resetting appearance to
-System until [preference persistence](07-ui-ux.md#appearance-preferences) at M1.4.
+navigation back to Projects, including [appearance persistence](07-ui-ux.md#appearance-preferences)
+when Next.js reloads the document.
+
+### Appearance cookie
+
+Read the [appearance preference](07-ui-ux.md#appearance-preferences) in the root layout with
+[Next.js cookies](https://nextjs.org/docs/app/api-reference/functions/cookies). This makes routes
+dynamic under the current [caching settings](#caching). Use a dedicated Next.js Server Action with
+the existing [origin and CSRF checks](08-security.md#csrf-protection). Accept only `system`, `light`
+and `dark`. Keep this separate from authentication and Fastify.
+
+| Setting         | Value                                                         |
+| --------------- | ------------------------------------------------------------- |
+| Local HTTP name | `taskimum.appearance`                                         |
+| HTTPS name      | `__Host-taskimum.appearance`                                  |
+| Stored values   | `light` or `dark` only, unsigned and unencrypted              |
+| Lifetime        | 365 days (`Max-Age=31536000`), renewed only on explicit saves |
+| Scope           | `Path=/`, omit `Domain` and `Partitioned`                     |
+| Attributes      | `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS only            |
+| System          | Clear the matching name and scope with `Max-Age=0`            |
+
+Follow the
+[cookie prefix requirements](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes).
+Allow one appearance save in flight per tab. While it runs, retain only the latest pending choice
+and submit it after the current request finishes. This avoids
+[racing cookie responses](https://datatracker.ietf.org/doc/html/rfc6265#section-4.1.1).
 
 ### Internationalization
 

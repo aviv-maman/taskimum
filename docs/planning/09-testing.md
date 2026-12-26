@@ -426,7 +426,9 @@ the applicable checks with each real workflow as it becomes available.
   unsent queries, confirmed cancellation and uncertain writes through nested driver errors. Check
   that diagnostics expose no SQL, parameters or sensitive data.
 - Interrupt registration during locking and insertion. Confirm failed transactions release row
-  locks. Verify a lost commit acknowledgement never causes automatic replay and a fresh sign-in can
+  locks. Lose the registration commit acknowledgement and check
+  [bounded reconciliation](03-architecture.md#interrupted-authentication) against the original user
+  and workspace IDs. Verify no automatic replay or session issuance and confirm a fresh sign-in can
   recover access to an already-created account.
 - Exercise slow request bodies, sequential queries, handler deadlines and client disconnects. Once
   cancellation is observable, start no further application work. Verify interrupted requests never
@@ -462,6 +464,17 @@ value.
 - Cover [shared interface states](07-ui-ux.md#shared-interface-states) and
   [milestone UI checks](12-implementation-plan.md#ui-checks-before-each-milestone), including
   clearing empty searches, archive visibility, focus, reduced motion and System theme overrides.
+- Test [appearance preferences](07-ui-ux.md#appearance-preferences) in all four browser projects.
+  Check all three modes, operating system changes, first paint and hydration across reloads,
+  navigation, new tabs, sign-out, account switches and 404s. Check the standalone error fallback.
+  Verify [cookie attributes](04-configuration.md#appearance-cookie), expiry, removal, invalid
+  values, rejected origins and unchanged CSP. Simulate a failed save and silent cookie rejection.
+  Verify local selection survives both, only the failed action warns and neither triggers a retry or
+  a verification request.
+- Delay the first save while selecting Light → Dark → System by keyboard and pointer. Verify one
+  in-flight save per tab, only the final pending choice is sent and System survives reload. Confirm
+  response updates preserve unsaved forms, focus, scroll, navigation, authentication and onboarding
+  even when effects run again.
 
 For the personal-workspace MVP, exercise competing edits in two tabs or sessions of the same
 account. Use separate accounts for access-denial tests. Keep human and AI attribution, authorization
@@ -1377,9 +1390,47 @@ truncation.
 
 Verify registration saves the [browser time zone](03-architecture.md#workspace-time-zone) when it
 differs from the server time zone and uses `UTC` for missing or unsupported values. Confirm a later
-browser time zone change leaves the workspace unchanged. Test owner updates with `Asia/Jerusalem`
-and `UTC`. Verify unknown names and `+02:00` produce a validation message without changing the saved
-value. Reject changes by other users.
+browser time zone change leaves the workspace unchanged. Test owner updates with `Asia/Jerusalem`,
+`Etc/GMT+2` and `UTC`. Verify unknown names, `+02:00`, `+0200` and `+02` produce a validation
+message without changing the saved value. Reject changes by other users.
+
+Check all three [workspace contracts](03-architecture.md#workspace-settings) against the generated
+types and exact response fields. Reject malformed slugs, query parameters, empty updates, nulls,
+extra fields and incomplete pairs. Reject control characters even at the edges of a name. Verify a
+trimmed name that matches the saved value returns 200 without a write. Repeat with a stale original
+and expect 409 even when the proposed value matches the stored one. Check `CONFLICT` and one
+`FIELD_CONFLICT` entry per affected field. Verify a fresh authorized read supplies the current
+values and ordinary validation errors retain their existing format.
+
+Test [workspace authorization](08-security.md#workspace-authorization) through Fastify directly and
+in the browser with an application owner and two regular users. Each can read and update only their
+own workspace. Compare denied and unknown slug responses for equivalent 404 errors without ownership
+details, including on stale edits. Verify other accounts' rows stay unchanged. Check missing,
+expired and revoked sessions, incomplete onboarding, unavailable authentication and failed origin
+checks against the [workspace contracts](03-architecture.md#workspace-settings).
+
+Race saves with revocation in both lock orders and expire sessions during lock waits. Verify
+authorization precedes conflict reporting. Switch accounts with pending reads, saves and conflicts.
+Reject stale forms and verify delayed responses cannot restore private data. Check the web API
+client retains allowed validation and conflict details and discards unexpected fields and codes.
+
+Test [workspace settings](07-ui-ux.md#workspace-settings) with a valid owner session older than 15
+minutes. Verify **Save changes** is disabled until the form changes. Check local cancellation,
+unsaved changes warnings and confirmation without navigation. Submit one invalid field alongside a
+valid change and verify neither is saved. Edit different fields in two tabs and verify the second
+save returns and displays both changes.
+
+Delay the save response in a browser test. Verify both submitted values arrive intact, both fields
+and **Cancel** are disabled and a duplicate submission is blocked. Check visible keyboard focus,
+restored controls after success and failure, and draft preservation on failure. Move focus outside
+the form while waiting and verify the response leaves it there.
+
+Race edits to one field and then both. Verify HTTP 409 preserves the entire draft and neither choice
+writes data. Mix **Use saved value** and **Keep my change** across fields. Block saving until every
+conflict is resolved. When no edits remain, verify the form sends no empty PATCH. Change a resolved
+field in another tab before saving again and expect another conflict. Also submit edits to both
+fields, trigger a name conflict and change the saved time zone before the fresh read. Resolving the
+name alone must leave the time zone change detectable on resubmission.
 
 Verify PostgreSQL generates the
 [workspace ID and timestamps](03-architecture.md#workspace-ids-and-timestamps) on insert. Check for
@@ -1390,6 +1441,12 @@ Verify registration creates one directly owned personal workspace per account wi
 defaults and no membership row. Fail workspace creation and confirm the user insert rolls back. Fail
 session creation after registration and confirm both rows survive. Test fresh sign-in and concurrent
 creation attempts. Confirm PostgreSQL rejects duplicates and permits different owners.
+
+Verify the All projects page loads the signed-in user's workspace independently of `user.owner`.
+Follow **Workspace settings** by keyboard and verify the URL uses that workspace's slug. Check the
+link is absent when the workspace is unavailable. With a missing personal workspace, verify
+workspace operations fail with a clear message and a sanitized warning. Confirm the workspace stays
+missing, the session stays valid and account security settings and sign-out remain available.
 
 Test the [unique index](03-architecture.md#project-name-uniqueness) with concurrent equivalent names
 in one workspace. Only one insert may succeed. Check final comparison values at 2,047, 2,048 and

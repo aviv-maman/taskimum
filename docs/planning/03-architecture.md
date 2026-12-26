@@ -464,7 +464,7 @@ stack traces.
 ### Sign-in contracts
 
 Keep Fastify private behind Next.js. Follow the
-[activation sequence](12-implementation-plan.md#m13-implementation-checkpoints). The 25 Fastify
+[activation sequence](12-implementation-plan.md#m13-implementation-checkpoints). The 25 M1.3 Fastify
 operations comprise the three foundation endpoints, three entry operations below, two
 [reauthentication](#reauthentication-contracts), two [current session](#browser-session-renewal),
 four [session management](08-security.md#session-management), four
@@ -610,6 +610,65 @@ code setup. Only the backend sets [completion](#users).
 
 Apply the [identity change proofs and deadlines](08-security.md#identity-changes) throughout. Use
 the [shared account transaction](#account-email-update) after independent OTP consumption.
+
+### Workspace settings
+
+Use the [Next.js data flow](#frontend) for initial reads and saves. Require
+[workspace authorization](08-security.md#workspace-authorization) and apply the
+[validation and error rules](#validation-and-error-handling). Use strict Zod schemas, generated
+OpenAPI and TypeScript contracts and `Cache-Control: no-store` throughout.
+
+| Method | Path                          | Purpose                                         |
+| ------ | ----------------------------- | ----------------------------------------------- |
+| GET    | `/api/v1/workspaces/personal` | Resolve the signed-in user's personal workspace |
+| GET    | `/api/v1/workspaces/{slug}`   | Load settings for the specified workspace       |
+| PATCH  | `/api/v1/workspaces/{slug}`   | Save changes to the workspace name or time zone |
+
+Reject query parameters and validate the [slug](#workspace-slugs) on both slug routes. Return HTTP
+200 with exactly three strings on success, including any concurrent changes to fields left
+untouched.
+
+```json
+{
+  "slug": "ws-a73f19c82d46b051ef9037ac",
+  "name": "Personal workspace",
+  "timeZone": "Asia/Jerusalem"
+}
+```
+
+For [PATCH](https://www.rfc-editor.org/rfc/rfc5789.html#section-2), require a JSON object with one
+or both of `name` and `timeZone`. Send only changed fields. Each requires exactly two strings,
+`original` (the stored value the user edited) and the proposed `value`. After a conflict, use the
+newly read value as `original` only for fields the user explicitly resolves. Preserve the originals
+of other unsaved edits so the next save still detects intervening changes.
+
+```json
+{
+  "name": { "original": "Personal workspace", "value": "My projects" },
+  "timeZone": { "original": "UTC", "value": "Asia/Jerusalem" }
+}
+```
+
+Apply [name](#workspace-and-project-names) and [time zone](#workspace-time-zone) validation. Compare
+every submitted original with the stored value under the [concurrent edit rules](#concurrent-edits)
+before accepting even an unchanged save. Save all changes atomically. If normalization leaves no
+changes, return the current representation with HTTP 200 without writing or changing `updated_at`.
+
+- Return 400 for malformed slugs, invalid values, empty updates, incomplete pairs, nulls or
+  unexpected fields. Use 401 for missing, expired or revoked sessions and 403 for incomplete
+  onboarding or failed [origin or CSRF checks](08-security.md#csrf-protection). Preserve 413, 415
+  and 429 for size, media type and rate limits. Use 503 for temporary dependency failures, including
+  unavailable session validation.
+- Return 404 for a missing or inaccessible workspace addressed by slug. Return 500 if the personal
+  lookup confirms the signed-in user's required workspace is missing.
+- On a stale original, return 409 with standard Problem Details and top-level `code: "CONFLICT"`.
+  Extend `sendProblem()` in `apps/api/src/plugins/errors.ts` to include one `errors` entry per
+  conflicting field, such as `{"field":"name","code":"FIELD_CONFLICT"}`. Retrieve current values
+  through a fresh authorized read for [field resolution](07-ui-ux.md#workspace-settings). Save
+  nothing on validation failure or conflict.
+
+In `apps/web/src/lib/api/client.ts`, preserve only explicitly allowed workspace validation and
+conflict field and code pairs. Discard unexpected details.
 
 ### Task search
 
@@ -760,7 +819,7 @@ registration code to sign into an existing account.
    Require exactly one insertion. Never adopt a conflicting account.
 2. Create the [personal workspace](#workspace-ownership), clear the registration identifier and
    commit together. Roll back the whole registration on failure. On uncertain commit, withhold
-   access and reconcile on the primary without replay.
+   access and follow the [bounded reconciliation rules](#interrupted-authentication) without replay.
 3. After confirmed commit, pass the exact user UUID and initial `auth_version` returned by the
    insert into a separate [session transaction](#session-creation-and-account-wide-revocation).
    Never substitute a version read after registration.
@@ -1378,8 +1437,9 @@ Creating or editing a task leaves both workspace timestamps unchanged.
 Store `workspaces.slug TEXT NOT NULL UNIQUE`. Generate 96 random bits with
 [`crypto.randomBytes(12)`](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) and
 prefix the lowercase hexadecimal encoding with `ws-`. Enforce 27 characters and `^ws-[0-9a-f]{24}$`
-in PostgreSQL. Use the unique index alone for lookup. Never accept a client value, edit or
-regenerate the slug. Check ownership independently of [routing](07-ui-ux.md#routing).
+in PostgreSQL. Use the unique index alone for lookup. Allow clients to reference an existing slug
+only. Never let them choose it at creation, edit it or regenerate it. Check ownership independently
+of [routing](07-ui-ux.md#routing).
 
 On collision, roll back the entire registration or initial owner setup transaction and emit a
 sanitized warning. Keep consumed codes spent. Require a fresh user attempt or deliberate startup
@@ -1399,8 +1459,11 @@ Store the [workspace time zone](06-product-requirements.md#workspaces-and-projec
 `workspaces.time_zone` as `TEXT NOT NULL`. Use an
 [IANA time zone identifier](https://www.iana.org/time-zones) such as `Asia/Jerusalem` so overdue
 calculations follow daylight saving changes. Validate on the backend with built-in
-[`Intl`](https://tc39.es/ecma402/). Accept supported named IANA identifiers and `UTC`. Exclude
-numeric offsets such as `+02:00` even if the runtime accepts them.
+[`Intl`](https://tc39.es/ecma402/). Accept `UTC` and supported named IANA identifiers, including
+names containing signs such as `Etc/GMT+2`. Reject standalone numeric offsets such as `+02:00`,
+`+0200` and `+02` even when
+[`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat)
+accepts them.
 
 ### Workspace ownership
 
@@ -1412,10 +1475,26 @@ user while they own any workspace.
 
 For the MVP, add
 [`UNIQUE (owner_user_id)`](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)
-to `workspaces`. Create the [personal workspace](06-product-requirements.md#workspaces-and-projects)
-in the same transaction as the user during both [registration](#public-registration) and
-[owner setup](08-security.md#initial-application-owner). The constraint prevents a second workspace
-for the same account, including during concurrent requests.
+to `workspaces`. This prevents a second workspace for the same account, including during concurrent
+requests. For both [registration](#public-registration) and
+[initial owner setup](08-security.md#initial-application-owner), `auth/` creates the user and passes
+the [same transaction](#shared-transactions) to one creation operation exported by
+`workspaces/index.ts`. The [workspace module](#backend-modules) applies the
+[personal workspace defaults](06-product-requirements.md#workspaces-and-projects), generates the
+[slug](#workspace-slugs) and manages ownership and settings.
+
+At startup, [inject](#dependency-injection) only the authentication operations `workspaces/` needs
+to validate requests and recheck identity within an existing transaction. Keep
+[module imports](#cross-module-communication) one-way from `auth/` to `workspaces/index.ts`.
+
+Resolve the personal workspace in Fastify by the authenticated user's UUID when a workspace is
+needed, including on All projects. Keep workspace data out of session responses. The session's
+`user.owner` flag indicates [application ownership](08-security.md#application-administration) only.
+
+If a signed-in user's personal workspace is missing, block workspace operations, tell the user the
+workspace is unavailable and log a sanitized warning. Never recreate the workspace automatically or
+invalidate an otherwise valid session. Keep account security settings and sign-out available. The
+[startup checks](08-security.md#initial-application-owner) still apply to the initial owner.
 
 Centralize workspace permission checks in the backend. Check ownership directly and use
 `workspace_members` for additional members when teams are supported. Never duplicate ownership as a

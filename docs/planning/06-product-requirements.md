@@ -3,12 +3,13 @@
 ## Workspaces and projects
 
 Create one workspace per account with a generated ID, owner and timestamps. Default its name to
-`Personal workspace` and allow renaming. Workspace names may repeat.
+`Personal workspace` and allow renaming. Preserve capitalization. Workspace names may repeat.
 
-For both workspace and project names, reject line breaks and control characters. Trim surrounding
-whitespace and require 1–100 [visible characters](03-architecture.md#workspace-and-project-names)
-after trimming. Allow Unicode, including emoji. If a name exceeds either the byte or character
-limit, explain which limit was exceeded. Never truncate it.
+For both workspace and project names, reject line breaks and control characters before trimming
+surrounding whitespace. Require 1–100
+[visible characters](03-architecture.md#workspace-and-project-names) after trimming. Allow Unicode,
+including emoji. If a name exceeds either the byte or character limit, explain which limit was
+exceeded. Never truncate it.
 
 Apply the [single-owner rule](03-architecture.md#workspace-ownership) to personal and shared
 workspaces. Support multiple workspace administrators and ownership transfer after the MVP. Allow
