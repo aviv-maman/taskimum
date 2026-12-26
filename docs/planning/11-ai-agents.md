@@ -53,63 +53,29 @@ example `.agents/skills/taskimum-review/SKILL.md`. The
 
 Maintain the [root instructions](../../AGENTS.md#development-skills) and
 [skill guide](../development/skills.md) as each milestone adds skills. Include purpose, source,
-milestone, security review, installation, verification, when to use or skip the skill and how to
-handle missing or conflicting guidance.
-
-### Implementation readiness
-
-Use this sequence for the M0.1 readiness review. Follow the
-[current milestone](../README.md#current-topic) for subsequent work.
-
-1. Read all twelve planning topics, the policy guide and deferred decisions.
-2. Verify the development environment, current dependency versions and compatibility.
-3. Investigate and security-check the skills needed initially.
-4. Install only approved, verified initial skills and create the [skill lockfile](#skill-lockfile).
-5. Prepare `AGENTS.md` and `docs/development/skills.md` for implementation.
-6. Reassess every decision and configuration value under the
-   [development skills rules](#development-skills) using relevant skills and official documentation.
-7. Complete the [security review and threat modeling](#security-skills).
-8. Present a concise readiness report in chat. Group findings into **Confirmed**, **Recommended
-   changes**, **Deferred** and **Blockers**. Explain proposed changes, when to revisit deferred
-   items and what would resolve each blocker.
-
-Wait for explicit user approval of the report and resolve blocking issues before coding. Keep review
-history out of Markdown. Save approved changes and open decisions in their authoritative documents.
+security review, installation, verification, when to use or skip the skill and how to handle missing
+or conflicting guidance.
 
 ### Milestone skill workflow
 
-Before each subsequent milestone, read the relevant plan, review and install newly required skills,
-and recheck applicable decisions against current guidance and the actual codebase. Proceed under the
-approved plan without another routine approval. Report blockers and obtain approval before material
-changes. Update documentation and verify results against acceptance criteria.
+Before each milestone, review the [current scope](../README.md#current-topic), environment,
+dependencies and applicable decisions against official guidance and the codebase. Verify newly
+required skills under the [development skills rules](#development-skills). Review
+[security and threats](#security-skills) before coding. Report blockers and obtain approval for
+material changes. Proceed within the authorized scope and verify the acceptance criteria.
 
-| Stage         | Skills and guidance to evaluate                                                               |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| Before coding | Security review, threat modeling and agent instructions                                       |
-| M0.1–M0.2     | TypeScript project setup, strictness, configuration and debugging                             |
-| M0.3          | React, Next.js, Astryx, frontend design and accessibility                                     |
-| M0.4          | Fastify, Node.js and API security                                                             |
-| M0.5          | PostgreSQL and selected database tools                                                        |
-| M0.6          | OpenAPI, Hey API and contract validation                                                      |
-| M0.7          | Playwright, testing and debugging                                                             |
-| M0.8          | GitHub Actions, dependency security and workflow security                                     |
-| M1            | Authentication security, session management and [transactional email guidance](#email-skills) |
-| M5            | [MCP Builder and authorization guidance](#mcp-development)                                    |
+Use the [project skill guide](../development/skills.md) for TypeScript, frontend, backend, security,
+review and debugging. Check database tools, generated contracts, tests and CI when relevant. Include
+[transactional email](#email-skills) in authentication reviews and
+[MCP authorization](#mcp-development) at M5.
 
 ### Planned skills and references
 
-| Skill or resource                                                                                                                 | Source | Plan                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| [`frontend-app-builder`](https://github.com/openai/plugins/blob/main/plugins/build-web-apps/skills/frontend-app-builder/SKILL.md) | OpenAI | Primary visual design skill from M0.3 for new screens, substantial layout changes and approved redesigns |
-| `vercel-react-best-practices`                                                                                                     | Vercel | Adopt                                                                                                    |
-| `vercel-composition-patterns`                                                                                                     | Vercel | Adopt                                                                                                    |
-| `web-design-guidelines`                                                                                                           | Vercel | Adopt                                                                                                    |
-| Next.js bundled documentation                                                                                                     | Vercel | Use natively                                                                                             |
-| Astryx CLI and agent guidance                                                                                                     | Meta   | Use natively                                                                                             |
-
-Defer `frontend-app-builder` until its free license, individual installation, security and
-compatibility with the image generation policy are verified. Use the reviewed Vercel skills and
-browser checks for frontend reviews.
+Use the [reviewed frontend skills](../development/skills.md#frontend), bundled Next.js
+documentation, the Astryx CLI and browser checks. Defer
+[`frontend-app-builder`](https://github.com/openai/plugins/blob/main/plugins/build-web-apps/skills/frontend-app-builder/SKILL.md)
+for new screens and approved redesigns until its free license, individual installation, security and
+compatibility with the image generation policy are verified.
 
 Keep Next.js, Astryx components and tokens, [plain CSS](07-ui-ux.md#styles) and
 [Astryx and Lucide icons](07-ui-ux.md#icons). Require approval for redesigns and additional UI
@@ -117,13 +83,7 @@ libraries. Keep image generation off by default. Verify responsive layouts with 
 browser screenshots, and test
 [WCAG 2.2 AA accessibility](07-ui-ux.md#interaction-and-accessibility).
 
-| Skill                      | Source         | Decision    |
-| -------------------------- | -------------- | ----------- |
-| `fastify-best-practices`   | Matteo Collina | Adopt       |
-| `node`                     | Matteo Collina | Adopt       |
-| `typescript-project-setup` | Microsoft      | Adopt       |
-| `typescript-strict`        | Microsoft      | Adopt       |
-| `typescript-update`        | Microsoft      | When needed |
+Evaluate Microsoft's `typescript-update` when needed.
 
 ### Astryx workflow
 
@@ -147,13 +107,26 @@ from `apps/web`.
    before layout changes and `pnpm exec astryx docs theme` before theme changes. Prefer Astryx
    components, props and tokens. Use [plain CSS](07-ui-ux.md#styles) for application-specific
    details and accessibility needs.
-4. After building, run `pnpm exec astryx doctor --built .` locally. Target the project directory
-   because `.next` alone skips source inspection. Keep Doctor out of CI. Use `pnpm typecheck` for
-   component props because Doctor cannot inspect them with TypeScript 7.
+4. From the repository root, run `pnpm check`, `pnpm build` and `pnpm check:astryx` in order. Keep
+   the last command local and explicit, outside CI, Git hooks and `pnpm check`. Keep the TypeScript
+   checks for component props because Doctor cannot inspect them with TypeScript 7.
 5. Resolve failures and review every finding, including those omitted from the warning summary.
-   Target zero failures and zero findings. Prefer Astryx components, conventions and tokens. Never
-   suppress findings or add wrappers solely to satisfy Doctor. Investigate any unavoidable finding
-   with the maintainer and obtain explicit approval for each exception before proceeding.
+   Report new findings promptly. Target zero failures and zero findings. Prefer Astryx components,
+   conventions and tokens. Never suppress findings or add wrappers solely to satisfy Doctor.
+   Investigate any unavoidable finding with the maintainer and obtain explicit approval for each
+   exception before proceeding.
+
+`scripts/check-astryx.mts` requires a production build and runs `astryx doctor --built . --json`
+from `apps/web`. Targeting `.next` alone skips source inspection. Reject malformed reports,
+warnings, failures and incomplete inspection. Require explicit passes for `built-astryx-usage`,
+`built-astryx-styles` and `built-astryx-purity` without pinning check or file counts.
+
+Check [the approved global imports](07-ui-ux.md#styles) and application source separately. Exclude
+generated and third-party code. Report extra stylesheets, custom CSS, inline styles and unauthorized
+styling properties with file paths and line numbers. When changing the check, run
+`node scripts/check-astryx-fixtures.mts` to test rejected styling and incomplete reports.
+Accessibility and security take priority. Obtain explicit approval for any necessary exception
+before changing the check.
 
 After an Astryx upgrade, preview `pnpm exec astryx upgrade --from <previous-version>`, then run
 `pnpm exec astryx upgrade --from <previous-version> --apply`. Review the diff and rerun the preview
@@ -177,11 +150,11 @@ permissions and content. Before coding, review all decisions and model threats t
 authorization, database isolation and MCP access. Report findings and obtain approval before
 material changes.
 
-| Resource                                                                                                               | Initial approach                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI [`security-best-practices`](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices) | At M0.1, review and pin the exact bundle before project-local installation. Use it for secure coding guidance before and during relevant work, especially React and Next.js. Verify recommendations against current official documentation. Flag outdated or conflicting advice before applying it. |
-| [Codex Security](https://github.com/openai/plugins/tree/main/plugins/codex-security/skills)                            | Use `check-skills` before skill installation or updates. Use `define-security-policy` for project requirements and `threat-model` before coding and major architecture changes.                                                                                                                     |
-| [Security reviews](08-security.md#security-verification)                                                               | Use `propose-security-hardening` for improvements. Review changes and milestones locally. Apply `security-diff-scan`, `security-scan` and pre-release `deep-security-scan` only if they meet the local, no-cost rule. Validate AI findings independently.                                           |
+| Resource                                                                                                               | Guidance                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| OpenAI [`security-best-practices`](https://github.com/openai/skills/tree/main/skills/.curated/security-best-practices) | Review and pin the exact bundle before project-local installation. Use it for secure coding guidance before and during relevant work, especially React and Next.js. Verify recommendations against current official documentation. Flag outdated or conflicting advice before applying it. |
+| [Codex Security](https://github.com/openai/plugins/tree/main/plugins/codex-security/skills)                            | Use `check-skills` before skill installation or updates. Use `define-security-policy` for project requirements and `threat-model` before coding and major architecture changes.                                                                                                            |
+| [Security reviews](08-security.md#security-verification)                                                               | Use `propose-security-hardening` for improvements. Review changes and milestones locally. Apply `security-diff-scan`, `security-scan` and pre-release `deep-security-scan` only if they meet the local, no-cost rule. Validate AI findings independently.                                  |
 
 ### Email skills
 
@@ -206,28 +179,27 @@ and pnpm documentation.
 
 ### Agent instructions, handoffs and code review
 
-| Stage | Skill and source                                                                                                                     | When to use                                                                                                                                                                                                   |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0.1  | Matt Pocock’s [`writing-for-agents`](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-for-agents/SKILL.md) | Maintain concise `AGENTS.md` and `docs/development/skills.md` instructions. Link to authoritative specifications instead of repeating them.                                                                   |
-| M0.1  | Matt Pocock’s [`handoff`](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)                       | Only on explicit request, save a redacted handoff in the OS temporary directory outside the repository. Reference existing plans, omit secrets and personal details, and recheck current state when resuming. |
-| M0.2  | [`ponytail-review`](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md)                            | Review substantial changes and their impact on related code before completing each sub-milestone.                                                                                                             |
-| M0.9  | [`ponytail-audit`](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-audit/SKILL.md)                              | At major milestone reviews, rank issues across the repository or relevant packages, accounting for Taskimum’s expected scale.                                                                                 |
-
-Install only the two individual Ponytail skills after security and lockfile verification. Keep
-reviews read-only, with no automatic hooks or session recording. Explain findings in plain English
-and verify them before acting.
+Follow the [core skill guidance](../development/skills.md#core-skills) for agent instructions and
+explicitly requested handoffs. Recheck the current state when resuming work. Use the two
+[Ponytail skills](../development/skills.md#review-and-debugging) individually after security and
+lockfile verification. Keep reviews read-only, with no automatic hooks or session recording. Explain
+findings in plain English and verify them before acting.
 
 ### Testing, debugging and infrastructure
 
-Install each skill at the indicated stage after security review and
-[lockfile verification](#skill-lockfile).
+Require security review and [lockfile verification](#skill-lockfile) before installation.
 
-| Stage                                 | Skill and source                                                                                                                    | When to use                                                                                                                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M0.2                                  | Matt Pocock’s [`diagnosing-bugs`](https://github.com/mattpocock/skills/blob/main/docs/engineering/diagnosing-bugs.md)               | Reproduce nontrivial bugs and performance regressions, isolate the cause, add a regression test and remove temporary diagnostics.                                                          |
-| M0.7                                  | Microsoft’s [`playwright-cli`](https://github.com/microsoft/playwright-cli)                                                         | Inspect browser workflows interactively and debug failures with disposable test data. Keep Playwright Test as the [sole automated test runner](09-testing.md#test-runner-and-methodology). |
-| M0.8                                  | GitHub’s [`github-actions-hardening`](https://github.com/github/awesome-copilot/blob/main/skills/github-actions-hardening/SKILL.md) | Review workflow changes for unsafe triggers, untrusted inputs, excessive permissions, secret exposure and third-party action risks.                                                        |
-| Docker Compose hosting implementation | Docker’s [`docker-compose-patterns`](https://github.com/docker/skills/blob/main/skills/docker-compose-patterns/SKILL.md)            | Review service dependencies, health checks, networking and persistent storage when creating or changing Compose configurations.                                                            |
+- Use [`diagnosing-bugs`](../development/skills.md#review-and-debugging) for difficult failures.
+- Use Microsoft's [`playwright-cli`](https://github.com/microsoft/playwright-cli) for interactive
+  browser debugging with disposable data. Keep Playwright Test as the
+  [sole automated test runner](09-testing.md#test-runner-and-methodology).
+- Use GitHub's
+  [`github-actions-hardening`](https://github.com/github/awesome-copilot/blob/main/skills/github-actions-hardening/SKILL.md)
+  for workflow changes involving triggers, untrusted inputs, permissions, secrets and third-party
+  actions.
+- At Docker Compose hosting implementation, use Docker's
+  [`docker-compose-patterns`](https://github.com/docker/skills/blob/main/skills/docker-compose-patterns/SKILL.md)
+  to review service dependencies, health checks, networking and isolation.
 
 ### MCP development
 

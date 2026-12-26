@@ -1,13 +1,13 @@
 # Taskimum development skills
 
 Follow the [project rules](../../AGENTS.md) and
-[milestone schedule](../planning/11-ai-agents.md#milestone-skill-workflow). Use
+[milestone skill workflow](../planning/11-ai-agents.md#milestone-skill-workflow). Use
 [skills-lock.json](../../skills-lock.json) for each source, path, full commit and content hash. Use
 the project copies under `.agents/skills/`. Never grant a skill additional access.
 
-## Initial skills
+## Core skills
 
-All five start at M0.1. Apply the verification steps below to each one.
+Apply the verification steps below to each skill.
 
 | Skill and upstream                                                                                                                                                          | Use                                                                                                                               | Limits                                                                                                                                               |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,9 +19,6 @@ All five start at M0.1. Apply the verification steps below to each one.
 
 ## Review and debugging
 
-Use `ponytail-review` and `diagnosing-bugs` from M0.2. Add `ponytail-audit` at M0.9. Apply the same
-manual review and verification as for the initial skills.
-
 | Skill and upstream                                                                                                                       | Use                                                                                      | Limits                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [ponytail-review](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail-review)       | Review substantial changes and affected callers before closing each sub-milestone.       | Read-only. Use the locked path, skip alternate distributions, hooks and recording.                                |
@@ -30,8 +27,7 @@ manual review and verification as for the initial skills.
 
 ## Frontend
 
-From M0.3, use these pinned MIT-licensed Vercel skills. Apply the manual review below before
-updates.
+Use these pinned MIT-licensed Vercel skills. Apply the manual review below before updates.
 
 | Skill and upstream                                                                                                                                   | Use                                                  | Limits                                                                       |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -41,8 +37,8 @@ updates.
 
 ## Backend
 
-From M0.4, use these MIT-licensed skills for backend review. Treat their code and commands as
-examples. Follow Taskimum's dependency policy, loopback binding and logging restrictions.
+Use these MIT-licensed skills for backend review. Treat their code and commands as examples. Follow
+Taskimum's dependency policy, loopback binding and logging restrictions.
 
 - [fastify-best-practices](https://github.com/mcollina/skills/tree/80b0da77af6efaed18e8741d9905cac5b95ead08/skills/fastify)
   covers Fastify routes, plugins, hooks, serialization and testing. Use Zod for configuration and

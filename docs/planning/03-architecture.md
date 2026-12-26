@@ -464,20 +464,11 @@ stack traces.
 
 ### Sign-in contracts
 
-Keep Fastify private behind Next.js. Follow the
-[activation sequence](12-implementation-plan.md#m13-implementation-checkpoints). The 25 M1.3 Fastify
-operations comprise the three foundation endpoints, three entry operations below, two
-[reauthentication](#reauthentication-contracts), two [current session](#browser-session-renewal),
-four [session management](08-security.md#session-management), four
-[recovery code](#recovery-code-contracts) and seven
-[onboarding and identity change](#onboarding-and-identity-change-contracts) operations. Next.js
-handlers and the owner CLI are outside this inventory.
-
-Before implementing each operation, specify strict request and allowlisted response schemas,
-including [errors](#validation-and-error-handling), required confirmations and checks against
-trusted account, session or verification context. Apply
-[intent-aware eligibility](08-security.md#registration) before activation. Expose no standalone
-registration or sign-in verification mutation.
+Keep Fastify private behind Next.js. Specify strict request and allowlisted response schemas for
+each operation, including [errors](#validation-and-error-handling), required confirmations and
+checks against trusted account, session or verification context. Apply
+[intent-aware eligibility](08-security.md#registration). Expose no standalone registration or
+sign-in verification mutation.
 
 | Method and path                              | Request                                                          |
 | -------------------------------------------- | ---------------------------------------------------------------- |
@@ -505,7 +496,7 @@ Return 415 for an unsupported type or a body without a type. Keep the
 [trusted IP rules](08-security.md#client-ip-handling). Derive purpose, identity, profile and
 registration eligibility on the server.
 
-At M1.3, pass the browser-detected `timeZone` only to personal workspace creation. Validate the
+Pass the browser-detected `timeZone` only to personal workspace creation. Validate the
 [time zone](#workspace-time-zone) independently on the backend and use `UTC` when missing or
 unsupported. Ignore it for existing users and never overwrite saved settings on sign-in.
 
@@ -919,8 +910,8 @@ matching replacement committed before releasing the new cookie. Apply
 
 ### Authentication tables
 
-Include exactly nine tables at M1.1 with the
-[PostgreSQL conventions](05-coding-conventions.md#postgresql) and all database safeguards.
+Use the following nine tables with the [PostgreSQL conventions](05-coding-conventions.md#postgresql)
+and all database safeguards.
 
 - [`users`](#users) (shared identity), [`sessions`](#sessions), [`verifications`](#verifications),
   [`otp_limits`](#otp-coordination) and [`recovery_codes`](#recovery-codes).
@@ -1334,7 +1325,7 @@ After confirmed matching consumption, construct a server-only TypeScript discrim
 variants carry the normalized email. The `sign-in` variant carries the original user UUID and exact
 `bigint` authentication version. The `registration` variant carries the consumed verification UUID.
 Keep the result in this invocation only. Never serialize, log, persist or exchange it for a
-temporary browser credential. At M1.3 require the final locked
+temporary browser credential. Require the final locked
 [identity and session checks](#session-creation-and-account-wide-revocation) and, for registration,
 the [registration transaction](#public-registration) before granting access. Later failures leave
 the code spent.

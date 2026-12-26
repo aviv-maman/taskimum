@@ -23,6 +23,7 @@
       "ignoreWords": ["AEIMQU", "Ycgkosw"]
     },
     { "filename": "apps/web/tests/e2e/entry.spec.ts", "words": ["ßeta"] },
+    { "filename": "scripts/check-astryx*.mts", "words": ["pcss", "styl", "xstyle"] },
     { "filename": "scripts/check-hooks.mts", "ignoreWords": ["Qzxwvvzz"] }
   ],
   "useGitignore": true,
