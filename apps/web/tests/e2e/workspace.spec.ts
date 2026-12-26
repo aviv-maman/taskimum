@@ -146,7 +146,11 @@ authTest(
     await expect(other.getByText(/saved value is First/)).toBeVisible();
     await name(other).fill("Draft");
     await expect(save(other)).toBeDisabled();
-    await other.getByRole("button", { name: "Keep my change" }).click();
+    const conflict = other.getByRole("group", { name: "Workspace name" });
+    await conflict.getByRole("button", { name: "Keep my change" }).click();
+    await expect(name(other)).toBeFocused();
+    await expect(name(other)).toHaveValue("Draft");
+    await expect(conflict).toHaveCount(0);
     await expect(save(other)).toBeEnabled();
     await authTest.step("Cancel after Keep my change restores the reviewed value", async () => {
       await other.getByRole("button", { name: "Cancel" }).click();
@@ -160,7 +164,9 @@ authTest(
     await expect(page.getByText("Changes saved.")).toBeVisible();
     await save(other).click();
     await expect(other.getByText(/saved value is Second/)).toBeVisible();
-    await other.getByRole("button", { name: "Use saved value" }).click();
+    await conflict.getByRole("button", { name: "Use saved value" }).click();
+    await expect(name(other)).toBeFocused();
+    await expect(conflict).toHaveCount(0);
     await expect(name(other)).toHaveValue("Second");
     await expect(save(other)).toBeDisabled();
     await authTest.step("Cancel after Use saved value restores the reviewed value", async () => {

@@ -28,7 +28,7 @@ export const Providers: FC<ProvidersProps> = ({ children, initialMode }) => {
     else document.documentElement.setAttribute("data-theme", mode);
   }, [mode, initialMode]);
 
-  async function handleChange(next: Appearance): Promise<void> {
+  const handleChange = async (next: Appearance): Promise<void> => {
     setMode(next);
     setWarning(false);
     pending.current = next;
@@ -44,7 +44,7 @@ export const Providers: FC<ProvidersProps> = ({ children, initialMode }) => {
     } finally {
       saving.current = false;
     }
-  }
+  };
 
   return (
     <InternationalizationProvider locale={locale}>

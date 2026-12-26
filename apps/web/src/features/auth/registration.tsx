@@ -25,7 +25,7 @@ export const Registration: FC = () => {
   const dirty = selection !== saved || !!draft.conflict;
   useUnsavedChanges(dirty);
 
-  async function handleSave(): Promise<void> {
+  const handleSave = async (): Promise<void> => {
     if (!dirty || !saved || !selection) return;
     const result = await saveRegistration(sessionId, {
       registrationMode: { original: saved, value: selection },
@@ -46,7 +46,7 @@ export const Registration: FC = () => {
         selection,
       });
     } else state.error(result);
-  }
+  };
 
   return (
     <Administration page="registration">

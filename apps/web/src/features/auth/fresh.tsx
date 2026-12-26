@@ -41,13 +41,13 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
     };
   }, []);
 
-  function handleCancel(): void {
+  const handleCancel = (): void => {
     cancelled.current = true;
     setCode("");
     onClose();
-  }
+  };
 
-  async function handleSend(): Promise<void> {
+  const handleSend = async (): Promise<void> => {
     const result = await requestFresh({ expectedSessionId });
     if (cancelled.current || !mounted.current) return;
     if (!result.ok) {
@@ -60,9 +60,9 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
     setCode("");
     state.wait();
     state.setMessage(t("accepted"));
-  }
+  };
 
-  async function handleConfirm(): Promise<void> {
+  const handleConfirm = async (): Promise<void> => {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setCodeError(t("badCode"));
 
@@ -114,7 +114,7 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
       return;
     }
     onClose("fresh", replacement);
-  }
+  };
 
   return (
     <Dialog

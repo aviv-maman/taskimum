@@ -1,7 +1,66 @@
 import { randomUUID } from "node:crypto";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { inboxCode, register } from "./registration";
+
+// Runs in the browser. Only the boolean result crosses into Playwright diagnostics.
+function trackDownloadUrls() {
+  const create = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  const pending = new Set<string>();
+  let created = false;
+  URL.createObjectURL = (blob) => {
+    const url = create.call(URL, blob);
+    if (blob instanceof Blob && blob.type === "text/plain") {
+      created = true;
+      pending.add(url);
+    }
+
+    return url;
+  };
+  URL.revokeObjectURL = (url) => {
+    revoke.call(URL, url);
+    pending.delete(url);
+  };
+
+  return {
+    released: () => created && pending.size === 0,
+    restore: () => {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    },
+  };
+}
+
+async function downloadMatchesCodes(page: Page): Promise<boolean> {
+  const codes = page.getByRole("textbox", { name: "Recovery codes" });
+  await codes.focus();
+  await page.waitForFunction(() => {
+    const field = document.activeElement;
+
+    return (
+      field instanceof HTMLTextAreaElement &&
+      field.selectionStart === 0 &&
+      field.selectionEnd === field.value.length
+    );
+  });
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download codes" }).click();
+  const download = await pending;
+  try {
+    const stream = await download.createReadStream();
+    let text = "";
+    for await (const chunk of stream) text += chunk;
+
+    return (
+      download.suggestedFilename() === "taskimum-recovery-codes.txt" &&
+      text === (await codes.inputValue()) &&
+      (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    );
+  } finally {
+    await download.delete();
+  }
+}
 
 authTest(
   "recovery requires re-entry, replaces every code and returns to sign-in",
@@ -55,32 +114,14 @@ authTest(
     await page.getByText("Codes copied").waitFor();
     await page.getByRole("button", { name: "Copy codes" }).click();
     await page.getByText(/Select and copy them manually/).waitFor();
-    await checkPrivate(async () => {
-      const codes = page.getByRole("textbox", { name: "Recovery codes" });
-      await codes.focus();
-      await page.waitForFunction(() => {
-        const field = document.activeElement;
-        return (
-          field instanceof HTMLTextAreaElement &&
-          field.selectionStart === 0 &&
-          field.selectionEnd === field.value.length
-        );
-      });
-      const pending = page.waitForEvent("download");
-      await page.getByRole("button", { name: "Download codes" }).click();
-      const download = await pending;
-      try {
-        const stream = await download.createReadStream();
-        let text = "";
-        for await (const chunk of stream) text += chunk;
-        return (
-          text === (await codes.inputValue()) &&
-          (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-        );
-      } finally {
-        await download.delete();
-      }
-    });
+    const urls = await page.evaluateHandle(trackDownloadUrls);
+    try {
+      await checkPrivate(() => downloadMatchesCodes(page));
+      await expect.poll(() => urls.evaluate((tracker) => tracker.released())).toBe(true);
+    } finally {
+      await urls.evaluate((tracker) => tracker.restore());
+      await urls.dispose();
+    }
     await page.getByRole("button", { name: "I've saved my codes" }).click();
     await page.getByRole("heading", { exact: true, name: "Sign in" }).waitFor();
     await checkPrivate(

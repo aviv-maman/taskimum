@@ -73,7 +73,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
     state.setMessage(t("unknown"));
   }
 
-  async function handleSubmit(resend = false): Promise<void> {
+  const handleSubmit = async (resend = false): Promise<void> => {
     if (!email || !replacementEmail || replacementEmail === email) {
       state.setMessage(t("badEmail"));
 
@@ -159,7 +159,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
     setStep(session && (step === "details" || (step === "current" && resend)) ? "current" : "new");
     state.wait();
     state.setMessage(t(!session ? "requestHelp" : resend ? "latest" : "checkEmail"));
-  }
+  };
 
   return (
     <Panel step={index} steps={steps} title={title}>

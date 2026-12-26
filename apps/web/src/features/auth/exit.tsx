@@ -32,7 +32,7 @@ export const Exit: FC<ExitProps> = ({ isGlobal = false, isDirty = false }) => {
   const show = useCompletion();
   const label = isGlobal ? t("all") : t("signOut");
 
-  async function handleLeave(): Promise<void> {
+  const handleLeave = async (): Promise<void> => {
     if (pending) return;
     setConfirm(false);
     setPending(true);
@@ -88,7 +88,7 @@ export const Exit: FC<ExitProps> = ({ isGlobal = false, isDirty = false }) => {
     } finally {
       setPending(false);
     }
-  }
+  };
 
   return (
     <VStack gap={2}>

@@ -14,28 +14,33 @@ type CodesProps = Readonly<{
   isPending: boolean;
 }>;
 
+function downloadRecoveryCodes(text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "taskimum-recovery-codes.txt";
+    link.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
 export const Codes: FC<CodesProps> = ({ set, onSave, isPending }) => {
   const t = useTranslations("Auth");
   const [message, setMessage] = useState("");
   const text = set.codes.join("\n");
 
-  async function handleCopy(): Promise<void> {
+  const handleCopy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(text);
       setMessage(t("copied"));
     } catch {
       setMessage(t("copyFailed"));
     }
-  }
+  };
 
-  function handleDownload(): void {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "taskimum-recovery-codes.txt";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const handleDownload = (): void => downloadRecoveryCodes(text);
 
   return (
     <VStack gap={3}>

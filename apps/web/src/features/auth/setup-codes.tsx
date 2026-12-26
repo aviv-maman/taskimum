@@ -56,13 +56,13 @@ export const SetupCodes: FC<SetupCodesProps> = ({ initial, isOnboarding, returnT
   const broken = initial.status === "inconsistent";
   const uncertain = t(first ? "newUnknown" : "replaceUnknown");
 
-  function handleDiscard(): void {
+  const handleDiscard = (): void => {
     setCodes(undefined);
     setConfirmation(undefined);
     setStale(true);
-  }
+  };
 
-  async function handleGenerate(): Promise<void> {
+  const handleGenerate = async (): Promise<void> => {
     const selected = confirmation ?? initial;
     setConfirmation(undefined);
     const result = await (first
@@ -95,9 +95,9 @@ export const SetupCodes: FC<SetupCodesProps> = ({ initial, isOnboarding, returnT
       return;
     }
     setCodes(result.data);
-  }
+  };
 
-  async function handleComplete(): Promise<void> {
+  const handleComplete = async (): Promise<void> => {
     if (!isOnboarding) {
       setCodes(undefined);
       location.reload();
@@ -116,7 +116,7 @@ export const SetupCodes: FC<SetupCodesProps> = ({ initial, isOnboarding, returnT
     }
     setCodes(undefined);
     await leaveOnboarding(sessionId, returnTo);
-  }
+  };
 
   return (
     <VStack gap={3}>

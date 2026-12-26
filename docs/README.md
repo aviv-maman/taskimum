@@ -4,8 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**[Coding conventions](planning/05-coding-conventions.md) are approved for implementation.** Keep
-the changes local for review before opening a separate PR.
+**[Function scope and React handlers](planning/05-coding-conventions.md#function-scope) are approved
+for implementation.** Keep the refactor local for review before opening a PR.
 
 ## Local development
 

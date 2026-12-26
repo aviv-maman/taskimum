@@ -23,7 +23,7 @@ export const RecentActivity: FC<RecentActivityProps> = ({ initial }) => {
   const t = useTranslations("Activity");
   const auth = useTranslations("Auth");
 
-  async function handleRetry(): Promise<void> {
+  const handleRetry = async (): Promise<void> => {
     setPending(true);
     try {
       const next = await loadActivity(sessionId).catch(() => undefined);
@@ -31,7 +31,7 @@ export const RecentActivity: FC<RecentActivityProps> = ({ initial }) => {
     } finally {
       setPending(false);
     }
-  }
+  };
   const occurrences = new Map<string, number>();
 
   return (

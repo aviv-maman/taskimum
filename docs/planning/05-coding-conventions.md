@@ -31,6 +31,16 @@ Leave one blank line before and after a standalone `useEffect` call when another
 on that side in the same block. Adjacent effects share one blank line. Keep leading comments with
 the effect.
 
+## Function scope
+
+Use the narrowest sensible scope. Extract a helper when it makes the caller easier to follow or
+enables reuse. A short, single-use callback can stay beside its operation, even inside an event
+handler. Keep functions that share an
+[effect's lifecycle](https://react.dev/reference/react/useEffect) with the effect. Extract reusable
+stateful logic into [custom hooks](https://react.dev/learn/reusing-logic-with-custom-hooks).
+
+Review these choices and handler style in code review. Do not impose an automatic nesting limit.
+
 ## Function types
 
 Declare return types on named functions, methods, hooks and handlers in application source and
@@ -205,8 +215,9 @@ Markdown files. Set Markdown formatter options `proseWrap: "always"`, `lineWidth
 
 ### React component exports
 
-Render JSX directly when a helper component adds no behavior. When a separate component is useful,
-give it its own file. Keep component definitions out of other components and page modules.
+Define components at [module scope](https://react.dev/learn/preserving-and-resetting-state) to
+preserve their identity across renders. Render simple JSX directly. Extract cohesive UI with its own
+behavior into a component in its own file. Keep helper components out of page modules.
 
 Use one primary component per file. Export ordinary components as named arrow functions typed with
 `FC<ComponentNameProps>`, or `FC` when there are no props. Use explicit signatures for generic
@@ -220,8 +231,10 @@ children explicitly and use readonly collections for immutable inputs. Prefer ty
 application data. Reserve interfaces for inheritance, augmentation or extension. Follow
 [React's TypeScript guidance](https://react.dev/learn/typescript).
 
-Use `is`, `has` or `can` for boolean component props, `on` for callbacks and `handle` for local
-event handlers. Preserve framework, library and API contracts.
+Use `is`, `has` or `can` for boolean component props and `on` for callbacks. Prefix named
+[component-local event handlers](https://react.dev/learn/responding-to-events) with `handle`. Prefer
+arrow functions with an explicit `void` or `Promise<void>` return type. Preserve framework, library
+and API contracts.
 
 Give each application context a descriptive name ending in `Context`. Read it through a
 [custom hook](https://react.dev/learn/reusing-logic-with-custom-hooks) defined alongside the
