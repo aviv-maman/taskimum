@@ -14,6 +14,9 @@
 | Comments                              | Explain non-obvious behavior. Omit milestones, dates and change history.    |
 | Dependencies                          | Prefer native capabilities before introducing packages                      |
 
+Follow the [central spelling rules](10-development-workflow.md#spell-checking) in code, comments,
+tests and documentation.
+
 ## Blank lines
 
 Leave one blank line after the last import and before each function declaration or named arrow

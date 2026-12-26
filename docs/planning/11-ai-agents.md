@@ -151,9 +151,9 @@ from `apps/web`.
    because `.next` alone skips source inspection. Keep Doctor out of CI. Use `pnpm typecheck` for
    component props because Doctor cannot inspect them with TypeScript 7.
 5. Resolve failures and review every finding, including those omitted from the warning summary.
-   Replace unnecessary custom UI with Astryx components and tokens. Warnings may remain for
-   branding, decorative art, accessibility or framework requirements. Summarize the reasons in the
-   implementation PR.
+   Target zero failures and zero findings. Prefer Astryx components, conventions and tokens. Never
+   suppress findings or add wrappers solely to satisfy Doctor. Investigate any unavoidable finding
+   with the maintainer and obtain explicit approval for each exception before proceeding.
 
 After an Astryx upgrade, preview `pnpm exec astryx upgrade --from <previous-version>`, then run
 `pnpm exec astryx upgrade --from <previous-version> --apply`. Review the diff and rerun the preview

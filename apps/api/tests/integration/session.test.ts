@@ -111,7 +111,6 @@ test("a version change while waiting for the user lock blocks stale sign-in", as
     await pool.begin(async (tx) => {
       await tx`update users set auth_version=auth_version+1 where id=${identity.userId}`;
       attempt = createSessionService(other.db).signIn(identity, {}, budget());
-      // cspell:words pids
       const deadline = performance.now() + 3000;
       for (;;) {
         const [waiting] = await tx`select 1

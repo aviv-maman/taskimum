@@ -3,7 +3,6 @@ import { registrationMode } from "./schema/application-settings.ts";
 
 // Reviewed PostgreSQL 19 output for the nine tables. Compare complete definitions, including
 // literals, rather than object names or counts. Recheck on schema or PostgreSQL upgrades.
-// cspell:words masklen ndims isfinite jsonb pkey
 const device = [
   "CHECK ((browser_family = ANY (ARRAY['Edge'::text, 'Firefox'::text, 'Chrome'::text, 'Safari'::text])))",
   `CHECK ((masklen(ip_address) =
@@ -143,10 +142,6 @@ END)`,
   ],
 };
 
-// cspell:words conrelid convalidated conenforced contype condeferrable confrelid
-// cspell:words indrelid indexrelid indisvalid indisready indislive adbin adrelid adnum
-// cspell:words attrelid attnum attname attgenerated relname relnamespace regnamespace regclass
-// cspell:words constraintdef indexdef attrdef enumlabel enumsortorder enumtypid regtype
 export async function verifySchema(sql: TransactionSql) {
   const rows = await sql`with tables as (
     select oid,relname from pg_class where relnamespace='public'::regnamespace

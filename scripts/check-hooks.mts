@@ -136,7 +136,6 @@ try {
   git("commit", "-qm", "Add fixture", "--no-verify");
   git("mv", path, "docs/renamed [two].md");
   run(["pre-commit"], /CSpell.*1/, true);
-  // cspell:ignore Qzxwvvzz
   writeFileSync(join(cwd, "docs/renamed [two].md"), "# Example\n\nQzxwvvzz\n");
   git("add", "docs");
   run(["pre-commit"], /Qzxwvvzz/);

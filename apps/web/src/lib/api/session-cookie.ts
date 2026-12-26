@@ -26,7 +26,6 @@ export function sessionCredential(header: string | null, origin: string) {
   }
   if (value === undefined) return;
   // The last two bits must be zero in a canonical 32-byte base64url value.
-  // cspell:ignore AEIMQU Ycgkosw
   if (value.length !== 43 || !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(value)) return null;
   return value;
 }

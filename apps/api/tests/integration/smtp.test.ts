@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-// cspell:words EMAXRECIPIENTS addext keyout
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";

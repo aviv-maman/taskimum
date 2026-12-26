@@ -38,7 +38,6 @@ export function readSessionCookie(origin: string, header: string | undefined) {
   }
   if (value === undefined) return;
   // The final sextet of a 32-byte token has two unused bits.
-  // cspell:ignore AEIMQU Ycgkosw
   if (value.length !== 43 || !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(value)) return null;
   const bytes = Buffer.from(value, "base64url");
   if (bytes.length !== 32 || bytes.toString("base64url") !== value) return null;

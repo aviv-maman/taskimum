@@ -1,6 +1,5 @@
 "use server";
 
-// cspell:words reauthentications
 import { z } from "zod";
 import { callApi, failure, sessionSchema } from "@/lib/api/client";
 import type * as Api from "@/lib/api/generated/types.gen";

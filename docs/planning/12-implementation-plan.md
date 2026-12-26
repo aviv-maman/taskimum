@@ -228,6 +228,23 @@ provisioning issue untouched. Keep production IP-dependent authentication restri
 Administration screens, personal security activity and scheduled cleanup remain at M1.5. The
 application shell, sidebar and project management remain at M2.
 
+### Spelling and Astryx cleanup
+
+0. Preserve the existing cleanup in its own worktree. Start from clean `main` at `8d14050`.
+1. Centralize [spelling](10-development-workflow.md#spell-checking) in a dedicated PR. Require zero
+   inline directives and spelling errors. Verify the Git hooks still reject misspellings.
+2. In a separate PR, upgrade Astryx Core, CLI and Neutral together from `0.7.35` to `0.7.36`. Follow
+   the [upgrade workflow](11-ai-agents.md#astryx-workflow). Establish the production build's Doctor
+   baseline before changing UI components.
+3. Reassess every finding against the upgraded components. Review the UI specifications before
+   implementation. Prefer Astryx conventions, components and tokens. Remove redundant CSS.
+4. Work through the avatar, application frame, authentication forms, All projects, project
+   illustration, status panel, authentication boundary, global error screen and root layout in
+   order. Preserve accessibility, navigation safeguards, security and useful regression tests.
+5. Run all regression suites, check responsive layouts and accessibility, and run Doctor against the
+   production build. Investigate automated prevention. Require independent review and explicit
+   approval before each PR.
+
 ### Sub-milestone completion
 
 Apply the [security verification workflow](08-security.md#security-verification) throughout each
