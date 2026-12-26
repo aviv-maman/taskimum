@@ -825,9 +825,9 @@ shared workspaces are introduced.
   processes. Verify the runtime role has the required insert, select, update and returning-column
   privileges. Race first requests creating the same accounting row. Test the last shared IP slot
   across addresses and independent progress for unrelated clients. Race cleanup with requests and
-  preserve active accounting. Verify all six columns, exactly two indexes, deterministic lock order
-  across scopes, canonical IP equivalence, stable protected identifiers and scope separation. Remove
-  inactive empty rows only after registration context expires or is invalidated.
+  preserve active accounting. Verify all seven columns, exactly two indexes, deterministic lock
+  order across scopes, canonical IP equivalence, stable protected identifiers and scope separation.
+  Remove inactive empty rows only after registration context expires or is invalidated.
 - Reject unknown scopes, malformed digests, null histories, null or infinite elements, nonstandard
   lower bounds, multidimensional arrays before one-dimensional operations, excess entries and
   prohibited failure histories. Exercise shuffled and repeated timestamps without losing charges.
@@ -868,8 +868,9 @@ shared workspaces are introduced.
   TLS and STARTTLS, missing and invalid `SMTP_TLS_SERVERNAME` values and unencrypted local Mailpit.
   Test two separate notifications, isolated Mailpit instances and synthetic recipients. Verify
   diagnostics and artifacts contain no sensitive data.
-- Measure request-to-issuance and SMTP acceptance separately from observed inbox arrival in
-  controlled tests. Compare median, 90th and 95th percentiles with sufficient samples. Aggregate
+- In controlled tests, report request-to-issuance, SMTP acceptance and observed Mailpit arrival
+  separately. For each measure, give the sample count and report the median, 90th and 95th
+  percentiles where the sample size supports them. Identify insufficient samples. Aggregate
   rejection, timeout, uncertain acceptance, concurrent send and resend counts without identifiers.
 - Run API clocks ahead of and behind PostgreSQL. Verify the persisted issuance deadline, unchanged
   deadline after incorrect attempts and rejection on expiry during a lock wait. Verify cleanup and
@@ -959,7 +960,7 @@ shared workspaces are introduced.
 - Race recovery with ordinary changes, another recovery using the same code and manual regeneration.
   Race recovery with ordinary sign-in and reject sessions based on the previous version. Race two
   accounts claiming one address, opposing changes and registration on each address. Confirm one
-  valid outcome, preserved rate histories and correct invalidation of registration identifiers.
+  valid outcome, preserved rate histories and correct invalidation of both registration fields.
 - Fail the [account update](03-architecture.md#account-email-update) after version increment and
   session deletion. Verify rollback preserves old recovery codes and sessions while consumed OTPs
   stay spent. Lose commit acknowledgements and verify no replay or code release. Confirm success
@@ -1302,6 +1303,24 @@ shared workspaces are introduced.
   (30 days) and both endpoints (1 and 365). Verify startup rejects blank, nonnumeric, fractional,
   zero, negative and above-limit values. Exercise daily cleanup before and after the default and
   configured cutoffs measured from event time.
+- Test the [personal activity API](03-architecture.md#personal-security-activity) with a valid
+  session older than 15 minutes and no OTP. Reject expired and revoked sessions, query parameters
+  and client-supplied user IDs. Verify `Cache-Control: no-store`, generated contracts, the six
+  allowed event fields and `retentionDays` even with an empty array. Exclude identifiers and raw
+  metadata.
+- Mix more than 10 eligible events with newer unattributed events and another user's events. Verify
+  the latest 10 eligible events, breaking timestamp ties by descending ID across the limit. With
+  cleanup overdue, test just before, exactly at and just after the
+  [retention cutoff](03-architecture.md#security-events), including a daylight saving transition.
+  During database integration testing,
+  [inspect the query plan](https://www.postgresql.org/docs/19/using-explain.html) and measure
+  execution time with representative data and tied timestamps using the existing index.
+- Revoke a session from a different device. Verify **Revoked from** describes the initiating device.
+  Test missing device labels and the owner recovery CLI's missing device and IP address.
+- Verify the visible limit and retention text for 1, 30 and 365 days. Check translated actions and
+  outcomes, missing IP addresses and UTC timestamps in a non-UTC browser. Test the empty state and
+  an activity failure followed by a successful inline retry. Keep session controls usable
+  throughout.
 - Test [user-agent privacy](08-security.md#user-agent-privacy) across session creation, renewal,
   security events and logging. Verify no raw user-agent headers persist. Test overlapping
   identifiers (Edge, Chrome and Safari, Android and Linux), partial matches and allowlisted output
@@ -1310,10 +1329,20 @@ shared workspaces are introduced.
   [both family columns](03-architecture.md#device-labels) in both tables for nulls, trimming, empty
   values, lengths 1, 64 and 65 and rejected client writes.
 - Test [scheduled cleanup](08-security.md#scheduled-cleanup) after successful startup, after
-  downtime and at the 24-hour interval. Verify concurrent startup and scheduled runs cannot overlap
-  across instances. Expired sessions and codes must already fail even if cleanup is overdue. Verify
-  cutoff boundaries, preservation of active records, failure logging without secrets and successful
-  retry on the next run.
+  downtime and at each instance's 24-hour interval. A failed startup must never start cleanup. Allow
+  sequential runs from staggered starts. Hold a run open through its last operation and verify that
+  local ticks and competing instances skip without waiting or overlapping.
+- Delay a timer beyond 24 hours. Verify expired sessions and codes already fail and expired events
+  stay hidden. Check cutoff boundaries and preservation of active records. Verify all cleanup
+  statements use one Read Committed transaction on one connection with the runtime grants. Fail the
+  last operation and check full rollback, lock release, sanitized logging and success on the next
+  scheduled run. Check lock release after commit too. During shutdown, verify that no new runs start
+  and active cleanup finishes before the database pool closes.
+- Exercise the [cleanup budget](04-configuration.md#cleanup-timeouts) with lock waits, slow
+  statements and several individually fast statements that exhaust the cumulative budget. Verify
+  time remains for commit or rollback, no zero timeout is sent and pooled connections regain their
+  ordinary limits. Measure pool wait, execution time, total elapsed time, shutdown delay and sign-in
+  latency under representative load and with a backlog after downtime.
 - Force lock waits on
   [session creation and replacement](03-architecture.md#session-creation-and-account-wide-revocation).
   Verify both initial timestamps match the same post-lock instant and that all three deadlines use
@@ -1400,11 +1429,25 @@ shared workspaces are introduced.
   Verify the lock and `users` insert share a connection and transaction, and the lock lasts until
   commit or rollback. Confirm different users can register concurrently and simultaneous attempts
   for one identity create at most one user.
-- Test the [registration identifier](03-architecture.md#otp-coordination) before and after
-  independent consumption. Reject IP-row values and missing or mismatched identifiers. Reject
-  identifier-only requests. Verify a consumed verification can be deleted without losing the
-  identifier. Race cleanup, key rotation and accepted resends between consumption and registration.
-  Preserve valid attempts or require a fresh code after invalidation.
+- Test the [registration pair](03-architecture.md#otp-coordination). Reject either field alone and
+  populated pairs outside `email` in PostgreSQL. Check the new column's runtime update grant and
+  startup verification. Exercise the
+  [migration](10-development-workflow.md#registration-deadline-migration) with a paused
+  registration. Verify the drain finishes before conversion, live matching expiries copy exactly,
+  expired and unmatched pairs clear, histories survive and a failed migration rolls back.
+- Verify issuance and accepted resends store the exact OTP expiry. Only successful matching
+  consumption replaces it with a 45-second deadline. Roll back a failed pair update with the OTP
+  deletion. Preserve the pair through unrelated accounting updates. Reject missing or mismatched
+  identifiers and identifier-only requests. Race rotation and accepted resends against registration.
+  Require a fresh code after invalidation.
+- Pause after consumption commits and before registration locks the accounting row. Run cleanup,
+  resume the valid signup and verify account and workspace creation succeed and clear both fields.
+  Abandon a separate attempt. At expiry, verify cleanup clears both fields, preserves live counters
+  and deletes the row once inactive. Also preserve a live pair with empty histories.
+- Test the [handoff deadline](03-architecture.md#public-registration) immediately before, exactly at
+  and after expiry, including expiry while waiting for either lock. Only the first case can succeed.
+  Simulate 40 seconds spent on consumption and verify at most five seconds remain in the original
+  HTTP budget.
 - Claim, release, delete and recreate accounts between issuance, consumption and registration.
   Reject stale attempts even if the address becomes available again. Race opposing email changes and
   verify both addresses lock in the [same order](03-architecture.md#identity-lock-order). Verify
@@ -1423,12 +1466,32 @@ shared workspaces are introduced.
   consumed code cannot be reused. Confirm existing users can sign in while registration is disabled
   and the security log records the actor and both modes.
 - Repeat registration and transaction tests on relevant database and dependency upgrades.
-- Check that only the application owner can change registration settings, including through direct
-  API requests. Verify that ownership alone cannot read another user's private tasks.
-- Verify that only the application owner can retrieve
-  [About page](07-ui-ux.md#administration-about-page) data through the application. Test direct
-  requests from other users, workspace owners, anonymous visitors and agents. Check that mismatched
-  frontend and backend commits display separately.
+- Verify owner-only [administration](07-ui-ux.md#settings-and-administration) navigation and the
+  `/admin` redirect to `/admin/about`. Test both pages and all three
+  [administration endpoints](03-architecture.md#administration-contracts) as the owner before and
+  after onboarding, other users, workspace owners, anonymous visitors and agents. Verify that
+  application ownership alone cannot read another user's private tasks.
+- Check generated contracts, exact response fields and `Cache-Control: no-store`. Reject extra
+  fields, query parameters, incomplete mode pairs, unsupported modes and client-supplied modes on
+  public signup requests. Verify the owner can propose either supported mode through PATCH.
+- Test independent [build commits](04-configuration.md#build-commit) with different mixed-case SHAs,
+  omitted and blank values, invalid lengths and non-hexadecimal characters. Verify the
+  [About page](07-ui-ux.md#administration-about-page) displays and copies the version and each
+  available 12-character ID. Check **Unavailable** has no copy action and the full SHAs stay
+  private.
+- Exercise [registration settings](07-ui-ux.md#administration-registration-page) with the keyboard.
+  Verify descriptions, unsaved navigation warnings, cancellation and explicit saving. Cross the
+  15-minute boundary while waiting for a lock. Verify OTP confirmation leaves the mode unchanged
+  until another explicit save. Revoke the initiating session during a lock wait and verify the save
+  fails without changing the mode.
+- Have two tabs load `open` and submit `disabled`. Expect one HTTP 200 and one HTTP 409, even though
+  the second request asks for the saved mode. Preserve the selection, explain the conflict and show
+  the current mode without retrying. With all three modes equal, expect HTTP 200, no write,
+  unchanged `updated_at` and no event.
+- Verify each mode change commits exactly one success event with the verified actor and both modes.
+  Force event insertion to fail and verify both the mode and `updated_at` roll back. Race signup
+  against disabling registration in both lock orders and check the
+  [registration rules](08-security.md#registration).
 
 Verify the default workspace name and allow duplicate workspace names across accounts. Test
 [workspace and project names](06-product-requirements.md#workspaces-and-projects) at creation and

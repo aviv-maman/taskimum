@@ -128,6 +128,81 @@ trusted IP handling and SMTP capacity limits. Record
 | M8    | M8.1 Passkeys • M8.2 GitHub sign-in and [provider accounts](03-architecture.md#accounts) • M8.3 Account linking • M8.4 Invitation-only registration • M8.5 Account controls                        | Verify each sign-in method, recovery, linking and account protections.                                                                            |
 | M9    | M9.1 Real-world feedback • M9.2 Security review • M9.3 Performance • M9.4 Recovery and documentation • M9.5 Release readiness                                                                      | Meet all [MVP criteria](01-product-vision.md#m9-complete-mvp), including at least four weeks of real project use.                                 |
 
+### M1.5 implementation checkpoints
+
+Follow the [current scope](../README.md#current-topic). Use the existing dependencies and
+infrastructure. Complete these checkpoints in order, applying the
+[relevant skills](11-ai-agents.md#milestone-skill-workflow) and focused tests at each step. Use
+[separate disposable PostgreSQL 19 instances and isolated Mailpit](09-testing.md#local-test-runs)
+for API and browser verification. Leave existing databases untouched.
+
+1. **Readiness and security.** Review dependencies, configuration, architecture and
+   [security threats](08-security.md#security-verification). Check the outstanding deferrals.
+   Confirm the reported regression baseline of 183 tests (32 unit, 82 API and 69 browser) against
+   the current checkout. Record counts by suite and browser project and explain any discrepancies.
+2. **Registration deadline.** Update the [registration pair](03-architecture.md#otp-coordination),
+   permissions, [migration](10-development-workflow.md#registration-deadline-migration) and all
+   writers together. Verify deadline enforcement, rollback and concurrent registration.
+3. **Scheduled cleanup.** Implement the
+   [schedule and deletion rules](08-security.md#scheduled-cleanup). Verify that runs cannot overlap,
+   [timeouts](04-configuration.md#cleanup-timeouts) apply, shutdown waits for cleanup and valid
+   registrations survive.
+4. **Administration backend.** Implement the
+   [three owner-only operations](03-architecture.md#administration-contracts). Verify authorization,
+   build information, registration changes and atomic security events.
+5. **Personal activity backend.** Implement the
+   [activity endpoint](03-architecture.md#personal-security-activity). Check isolation, retention,
+   device attribution and query performance.
+6. **Generated contracts.** Regenerate [OpenAPI](../../apps/api/openapi.json) and the web TypeScript
+   types. Verify strict response schemas and all 32 operations, preserving the original 28 and
+   adding the four operations from checkpoints 4 and 5.
+7. **Web interface.** Implement [administration](07-ui-ux.md#settings-and-administration) and
+   [personal activity](07-ui-ux.md#personal-security-activity) with Astryx. Verify accessibility,
+   conflict handling, explicit saving after reauthentication and usable session controls when
+   activity fails to load.
+8. **Final verification.** Complete [operational verification](#m15-operational-verification) and
+   the [completion checks](#sub-milestone-completion). Reconcile final counts with checkpoint 1,
+   accounting for added, replaced, skipped and excluded tests by suite and browser project. Explain
+   any coverage gaps. Complete security and quality reviews and update the documentation and
+   [changelog](../../CHANGELOG.md).
+
+Keep changes local, unstaged and uncommitted during review. Require independent review and
+[explicit approval](../../AGENTS.md#scope-and-approval) before opening a PR.
+
+### M1.5 operational verification
+
+Use the [isolated test setup](09-testing.md#local-test-runs) and
+[product coverage](09-testing.md#product-coverage). Report results and gaps for all eight areas in
+the final M1.5 report.
+
+- **Authentication** — Verify registration, sign-in, recovery, sessions and sign-out. Report
+  [recovery code repair](08-security.md#recovery-code-repair) separately for concurrent changes,
+  interrupted requests and database failures.
+- **Administration** — Verify [owner access](08-security.md#application-administration),
+  registration changes and build information.
+- **Security activity** — Check [personal activity](07-ui-ux.md#personal-security-activity)
+  isolation, retention boundaries and device attribution.
+- **Cleanup** — Test [scheduling and concurrency](08-security.md#scheduled-cleanup), rollback,
+  [timeouts](04-configuration.md#cleanup-timeouts), backlog recovery and shutdown. Report each
+  [registration handoff](03-architecture.md#public-registration) result explicitly. A paused signup
+  must survive cleanup and finish within its deadline. Cleanup must remove an abandoned identifier
+  after expiry. Expiry while waiting for either the accounting row or the settings row must block
+  account creation. Test each lock separately.
+- **Database** — Check schema constraints,
+  [migration](10-development-workflow.md#registration-deadline-migration),
+  [permissions](04-configuration.md#permission-provisioning) and query performance.
+- **Email** — Include the three [email timing measurements](09-testing.md#product-coverage), sample
+  counts and supported percentiles.
+- **Workspace** — Verify isolation and [appearance preferences](07-ui-ux.md#appearance-preferences)
+  after reload.
+- **Frontend** — Run all four [browser projects](09-testing.md#playwright-projects). Check
+  responsive layouts, accessibility and [Astryx](11-ai-agents.md#astryx-workflow).
+
+Keep all seven [historical deferrals](deferred-decisions.md#open-planning-questions) open and state
+that their full list remains unconfirmed. Report database provisioning, production proxy
+restrictions, physical-device checks and manual screen-reader checks as separate items outside the
+automated results.
+
 ### Sub-milestone completion
 
 Keep [unresolved verification deferrals](deferred-decisions.md#open-planning-questions) in force.

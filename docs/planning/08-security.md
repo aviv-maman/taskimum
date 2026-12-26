@@ -604,10 +604,14 @@ incorrect codes and rate-limited attempts. Leave the ID null whenever identity i
 infer identity from a submitted email or client-supplied ID. Exclude names and email addresses from
 event metadata. Record the full trusted IP for each event when available. Omit it when unavailable,
 including local CLI operations. Never record tokens, cookies, OTPs, recovery codes or unnecessary
-personal data. Restrict personal activity views to the user's own attributable events. Workspace
-administrators cannot view activity belonging to other users. Do not provide unrestricted log access
-in the application owner UI. Only [scheduled cleanup](#scheduled-cleanup) may delete events through
-the backend, and only after their retention cutoff.
+personal data. Only [scheduled cleanup](#scheduled-cleanup) may delete events through the backend,
+and only after their retention cutoff.
+
+Require a valid session for [personal security activity](07-ui-ux.md#personal-security-activity).
+Viewing activity requires no additional OTP. Return only events whose `user_id` matches the
+authenticated user and whose retention period has not expired, even when cleanup is overdue. Exclude
+unattributed events. Application ownership and workspace administration grant no additional access.
+Never return internal identifiers, request IDs or raw event metadata in this view.
 
 The [cleanup job](#scheduled-cleanup) applies
 [`SECURITY_EVENT_RETENTION_DAYS`](04-configuration.md#api-variables-from-planning) to events and
@@ -666,24 +670,41 @@ history during outages without a separate queue or storage system. Test
 
 Enforce
 [session expiration on the server](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
-immediately, independently of cleanup. Reject expired verification codes even when their rows
-remain.
+immediately, independently of cleanup. Reject expired verification codes and exclude expired
+[personal activity](03-architecture.md#personal-security-activity) even when their rows remain.
 
-For the MVP, provisionally run one maintenance job after successful
-[server initialization](03-architecture.md#backend-startup-and-shutdown) and every 24 hours
-thereafter. Prevent overlapping runs, including across API instances. Delete sessions that have
-reached [either expiry limit](#session-lifetime-and-renewal), eligible verification records,
-inactive [OTP accounting rows](03-architecture.md#otp-coordination) and security events past their
-retention cutoff. Lock and recheck OTP rows before deletion. After pruning expired entries, remove
-empty accounting rows once no valid registration context remains. Preserve each active cooldown,
-unexpired counter, active session and unexpired record. Log failures without sensitive data and
-retry on the next scheduled run. Physical deletion can lag the cutoff by almost 24 hours under
-normal operation and longer after failures.
+On Windows and Raspberry Pi, each API instance runs cleanup after
+[successful startup](03-architecture.md#backend-startup-and-shutdown) and every 24 hours thereafter
+using a native [Node.js timer](https://nodejs.org/api/timers.html) (`86_400_000` ms). Staggered
+starts can produce several sequential runs in one day. Late timers, downtime and failures can delay
+physical deletion beyond 24 hours.
 
-For [verifications](03-architecture.md#verifications), use OTP expiry for registration, sign-in and
-reauthentication. For email changes and both recovery flows, retain the row until the original
-authorization deadline to support an authorized resend. Retention never extends code validity.
-Delete successfully consumed records immediately in the consumption transaction.
+Skip a tick if cleanup is already running locally. Run all set-based cleanup statements in one
+[Read Committed transaction](https://www.postgresql.org/docs/19/transaction-iso.html#XACT-READ-COMMITTED)
+on one connection from the [shared pool](04-configuration.md#postgresql-pool). Apply the
+[cleanup timeouts](04-configuration.md#cleanup-timeouts). Acquire
+[`pg_try_advisory_xact_lock(1, 2)`](https://www.postgresql.org/docs/19/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS)
+before cleanup. If unavailable, skip the run without waiting. Commit once after all work succeeds.
+On failure, roll back the whole run, log a sanitized error and retry only at the next scheduled run.
+[Commit or rollback releases the lock](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS).
+
+Use PostgreSQL time for eligibility. Follow the
+[identity lock order](03-architecture.md#identity-lock-order).
+
+- **OTP accounting** — Lock and recheck [accounting rows](03-architecture.md#otp-coordination).
+  Prune expired entries under the [rolling limits](#otp-rate-limits). Preserve each active counter
+  and cooldown. After locking, clear both registration fields only when
+  `registration_expires_at <= clock_timestamp()`. Preserve an unexpired pair and its row even when
+  the verification is gone and both histories are empty. Delete the row only when both histories are
+  empty and both registration fields are null.
+- **Verifications** — Use [OTP expiry](03-architecture.md#verifications) for registration, sign-in
+  and reauthentication. For email changes and both recovery flows, retain the row until the original
+  authorization deadline to support an authorized resend. Retention never extends code validity.
+  Delete successfully consumed records immediately in the consumption transaction.
+- **Sessions** — Delete sessions at [either expiry limit](#session-lifetime-and-renewal).
+- **Security events** — Delete events at or beyond the
+  [retention cutoff](03-architecture.md#security-events). Keep the existing
+  [runtime grants](04-configuration.md#postgresql-roles) and avoid explicit event row locks.
 
 ## Security headers
 
@@ -1042,10 +1063,12 @@ The MVP supports one application owner per installation. All other accounts are 
 Application ownership grants no automatic access to private workspace or project data. Workspace
 ownership grants no application administration rights.
 
-For all [administration pages](07-ui-ux.md#settings-and-administration), verify owner access in
-Next.js and independently authorize every administrative request in Fastify. Deny anonymous
-visitors, other users and external agents. Keep the internal `/version` endpoint private. Never
-proxy it directly to the browser.
+Require a valid session for the application owner and completed onboarding. Check access to all
+[administration pages](07-ui-ux.md#settings-and-administration) in
+[Next.js](https://nextjs.org/docs/app/guides/authentication) and independently authorize
+[every administrative request](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request)
+in Fastify. Deny anonymous visitors, other users and external agents. Keep the internal `/version`
+endpoint private. Never proxy it directly to the browser.
 
 ### Owner account protection
 
@@ -1096,16 +1119,19 @@ ownership in the [shared account update](03-architecture.md#account-email-update
 
 On first setup, save the mode from `INITIAL_REGISTRATION_MODE` or its default in PostgreSQL. After
 setup, use the saved mode across restarts and deployments. Changing or removing the variable cannot
-override it. Only the application owner can change the saved mode through `/admin/registration`.
-Record the actor and [mode change details](03-architecture.md#security-events) in the security log.
+override it. Only the application owner can change the saved mode through `/admin/registration`. The
+[owner-only PATCH](03-architecture.md#administration-contracts) accepts a proposed change. Fastify
+reads the authoritative mode from PostgreSQL. Require
+[recent authentication](#recent-authentication) on save and commit each change and its security
+event [atomically](https://www.postgresql.org/docs/19/tutorial-transactions.html).
 
 Apply saved changes immediately across all API instances, including for previously issued codes.
 Never cache registration decisions or require a restart. Keep
 [initial owner setup](#initial-application-owner) separate from public registration.
 
-Fastify reads the current PostgreSQL mode only for operations that depend on registration, including
-each sign-in code request, resend and submission. Never accept a mode from the client. Share
-[OTP rate limits](#otp-rate-limits) across API processes and mode changes.
+For public signup decisions, reject client-supplied modes. Read the current PostgreSQL mode for each
+sign-in code request, resend and submission. Share [OTP rate limits](#otp-rate-limits) across API
+processes and mode changes.
 
 | Saved mode                         | Public registration                     |
 | ---------------------------------- | --------------------------------------- |

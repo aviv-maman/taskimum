@@ -503,6 +503,14 @@ isolation without editing the Windows hosts file.
 Ports are configurable. Use separate per-app environment files with committed placeholder-only
 `.env.example` files. Never log or commit secrets. Keep development and test databases separate.
 
+### Build commit
+
+Supply `GIT_COMMIT_SHA` independently for each deployed application through its build or deployment
+pipeline. Keep the full value server-only. Require no runtime Git access. Treat an omitted, empty or
+whitespace-only value as unavailable. Otherwise require exactly 40 hexadecimal characters,
+case-insensitive. Reject invalid values at startup. Use `GIT_COMMIT_SHA=` in both applications'
+`.env.example` files. See [build identification](03-architecture.md#build-identification).
+
 ### API variables from planning
 
 | Variable                                        | Purpose                                                                                                                                                                                                                                                       |
@@ -510,7 +518,7 @@ Ports are configurable. Use separate per-app environment files with committed pl
 | `NODE_ENV`                                      | Use `development` (default), `test` or `production`. Set `production` explicitly in deployment.                                                                                                                                                               |
 | `HOST`                                          | Bind to `127.0.0.1` in development and tests. Production may specify a different IP on a private network.                                                                                                                                                     |
 | `PORT`                                          | Server port                                                                                                                                                                                                                                                   |
-| `GIT_COMMIT_SHA`                                | Full commit SHA supplied by the build or deployment pipeline for [build identification](03-architecture.md#build-identification). Optional. No runtime Git dependency.                                                                                        |
+| `GIT_COMMIT_SHA`                                | Optional backend [build commit](#build-commit)                                                                                                                                                                                                                |
 | [`DATABASE_URL`](#postgresql-connection)        | Required server-only PostgreSQL connection URL                                                                                                                                                                                                                |
 | [`DATABASE_SSL`](#postgresql-encryption)        | Boolean. Default to `false` in development and `true` in production.                                                                                                                                                                                          |
 | `DATABASE_SSL_CA_FILE`                          | Optional path to a trusted CA certificate for PostgreSQL                                                                                                                                                                                                      |
@@ -577,7 +585,7 @@ Apply these [privileges](https://www.postgresql.org/docs/19/sql-grant.html) to `
 | `users`                    | All                                  | `name`, `email`, `email_verified`, `updated_at`, `onboarding_completed_at`, `last_login_at`, `auth_version` | —      |
 | `sessions`                 | All                                  | `expires_at`, `updated_at`                                                                                  | Yes    |
 | `verifications`            | All                                  | `failed_attempts`, `updated_at`                                                                             | Yes    |
-| `otp_limits`               | All                                  | `request_times`, `failure_times`, `registration_verification_id`                                            | Yes    |
+| `otp_limits`               | All                                  | `request_times`, `failure_times`, `registration_verification_id`, `registration_expires_at`                 | Yes    |
 | `recovery_codes`           | All                                  | `slot` (locking only)                                                                                       | Yes    |
 | `authentication_key_state` | —                                    | —                                                                                                           | —      |
 | `application_settings`     | `owner_user_id`, `registration_mode` | `registration_mode`, `updated_at`                                                                           | —      |
@@ -741,6 +749,22 @@ transactions, timing starts when each query is sent. Transaction control stateme
 are covered. Pipelining can delay cancellation. Cursors, streams and listening connections are
 excluded.
 
+### Cleanup timeouts
+
+For [scheduled cleanup](08-security.md#scheduled-cleanup), use a provisional application-managed
+execution budget of `4_000` ms starting when the pooled connection is acquired. Measure pool wait
+separately and total elapsed time from the start of the run through commit or rollback and
+connection release. The budget cannot guarantee a wall-clock limit on shutdown.
+
+Use [transaction-local settings](https://www.postgresql.org/docs/19/sql-set.html) so ordinary
+requests retain their existing limits. Set `lock_timeout` to `500` ms per lock attempt. Before each
+cleanup statement, reserve time for commit or rollback and cap `statement_timeout` at the lesser of
+`3_000` ms and the remaining usable budget in whole milliseconds. Stop and roll back if no positive
+limit remains.
+[Zero disables the timeout](https://www.postgresql.org/docs/19/runtime-config-client.html). Recheck
+the budget before committing. Review these limits against
+[integration measurements](09-testing.md#product-coverage).
+
 ### Database cancellation
 
 Individual limits do not enforce a cumulative transaction deadline.
@@ -874,7 +898,7 @@ Provisionally replace annually during coordinated maintenance. Reassess based on
    isolation or timing is uncertain, reestablish isolation and restart the full wait.
 4. Verify expiration on the primary. For rate-limit changes, require all active windows to expire
    naturally, including OTP, saved code and owner CLI accounting. Never reset live counters.
-   Invalidate remaining OTPs, registration identifiers and identity change authorizations. Require
+   Invalidate remaining OTPs, both registration fields and identity change authorizations. Require
    fresh attempts. Preserve sessions and saved codes in routine rotation.
 5. Deploy and validate consistent effective keys across every API and CLI environment. In one
    transaction verify the expected maintenance state, publish the fingerprint and clear the
@@ -902,10 +926,11 @@ Validate private runtime variables at
 when browser code needs the value. Validate them during the build because Next.js embeds their
 values in the browser bundle. Never expose secrets this way.
 
-| Variable       | Purpose                                                                               |
-| -------------- | ------------------------------------------------------------------------------------- |
-| `API_BASE_URL` | Required Fastify address for the Next.js server only. Never expose it to the browser. |
-| `APP_URL`      | Application base URL shared with Fastify                                              |
+| Variable         | Purpose                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `API_BASE_URL`   | Required Fastify address for the Next.js server only. Never expose it to the browser. |
+| `APP_URL`        | Application base URL shared with Fastify                                              |
+| `GIT_COMMIT_SHA` | Optional frontend [build commit](#build-commit)                                       |
 
 Use `API_BASE_URL=http://127.0.0.1:8000` in development. In production, require HTTPS unless traffic
 stays within a trusted, isolated network where HTTP is permitted. Allow custom ports. Reject
