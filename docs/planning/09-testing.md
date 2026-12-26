@@ -161,7 +161,7 @@ to skip `.env.local`. Keep production HTTPS validation unchanged. Fastify uses t
 | Fastify                                                              | `http://127.0.0.1:8100`               |
 
 Verify readiness over `127.0.0.1` and navigation through the browser hostname on each supported
-browser. Check cookie isolation and trusted origins with real sign-in and sign-out at M1.
+browser. Check cookie isolation and trusted origins with real sign-in and sign-out.
 
 Use a fresh [Playwright browser context](https://playwright.dev/docs/browser-contexts) per test. Use
 the same configured Next.js port for navigation and readiness. Keep the loopback probe separate from
@@ -348,8 +348,7 @@ IPv4 and IPv6 grouping and confirm that untrusted forwarding headers cannot rese
 
 ### Request logging tests
 
-At M0.4, capture [Fastify logs](10-development-workflow.md#logging) with logging enabled for these
-checks.
+Capture [Fastify logs](10-development-workflow.md#logging) with logging enabled for these checks.
 
 - Verify serializers and redaction on success and failure. Include fake secrets and sensitive
   content and confirm none appear in logs.
@@ -367,7 +366,7 @@ checks.
 
 ### Database permission tests
 
-At M0.5, verify the [database roles](04-configuration.md#postgresql-roles) and
+Verify the [database roles](04-configuration.md#postgresql-roles) and
 [test credentials](04-configuration.md#test-database-configuration) on disposable PostgreSQL
 instances only.
 
@@ -495,8 +494,8 @@ value.
 - Verify
   [production CSS order](https://nextjs.org/docs/app/getting-started/css#ordering-and-merging) and
   [Neutral styles](07-ui-ux.md#styles), including Figtree fonts in both light and dark modes on the
-  application and standalone global error screen. Check for references to removed stylesheets and
-  CSS variables in source and tests.
+  application and standalone global error screen. Check source and tests for missing stylesheets and
+  undefined CSS variables.
 - Verify visible keyboard focus on Astryx controls and programmatically focused native elements.
   Check pending forms including the workspace form during a delayed save, and authentication
   recovery controls after private content is hidden.
@@ -721,13 +720,9 @@ shared workspaces are introduced.
   Recreate the pair in a later transaction and verify that `created_at` reflects the new transaction
   start time. Require one project per idea and enforce current project permissions. Reject
   cross-project links even when the user can access both projects.
-- Follow the [M1.3 activation sequence](12-implementation-plan.md#m13-implementation-checkpoints).
-  Through checkpoint 8, verify the ordinary API still exposes three endpoints and the published
-  OpenAPI and checked-in TypeScript contracts remain unchanged. At checkpoint 8, type-check the web
-  application with the temporary contracts and run browser tests against the production web build
-  connected to the isolated Fastify composition. At checkpoint 9, repeat against the ordinary
-  application and compare all 25 method/path pairs across the specification, OpenAPI and generated
-  TypeScript contracts. Keep the owner CLI outside the API.
+- Compare every Fastify method and path across the specification, OpenAPI and generated TypeScript
+  contracts. Keep Next.js handlers and the owner CLI outside that inventory. Type-check the web
+  application against the generated contracts and test its production build with the isolated API.
 - For [sign-in mutations](03-architecture.md#sign-in-contracts), accept `application/json` and
   `application/json; charset=utf-8`. Reject missing content types with bodies, plain text, forms,
   malformed or oversized bodies, query parameters, extra properties and client-controlled identity,
@@ -739,13 +734,12 @@ shared workspaces are introduced.
   and accounting. Suppress a registration resend, reopen registration and reject the old code.
   Preserve the previous code on rejected or rolled-back resends. Fail authentication immediately
   after successful consumption and verify the code stays spent.
-- At M1.3, verify browser detection and backend validation of registration time zones, fallback to
-  UTC for missing or unsupported values, unchanged existing workspace settings, translated errors
-  and activation of the intended routes and generated contracts only.
-- Before activation, test the [amended contracts](03-architecture.md#sign-in-contracts) through
-  production Next.js Server Actions, Proxy and direct Fastify requests. Reject missing or unknown
-  intents. Test both verification kind mismatches, generic rejection, consumed versus incorrect code
-  accounting and no user, workspace or session creation on rejection.
+- Verify browser detection and backend validation of registration time zones, fallback to UTC for
+  missing or unsupported values, unchanged existing workspace settings and translated errors.
+- Test the [sign-in contracts](03-architecture.md#sign-in-contracts) through production Next.js
+  Server Actions, Proxy and direct Fastify requests. Reject missing or unknown intents. Test both
+  verification kind mismatches, generic rejection, consumed versus incorrect code accounting and no
+  user, workspace or session creation on rejection.
 - Switch intents in both directions, including a live reauthentication code. Check local form
   clearing, shared histories and cooldown, rotation, suppressed cleanup and preservation after
   rejection or rollback. Verify static registration versus shared sign-in email wording.
@@ -787,11 +781,10 @@ shared workspaces are introduced.
   verification UUIDs, unchanged authorization deadlines and rejection after elapsed authorization.
   Replace the session between steps, regenerate recovery codes before resend and remove or recreate
   referenced records. Reject missing or stale live references at each step and under final locks.
-- At M1, verify [identifier hashing](08-security.md#verification-identifiers) across enabled
-  verification flows. Check that stored identifiers omit the original email or token, different
-  purposes for one address remain distinct, and lookup, resend, consumption and cleanup work. Check
-  application and database logs for exposed identifiers, including on failed lookups. Repeat when
-  adding providers.
+- Verify [identifier hashing](08-security.md#verification-identifiers) across enabled verification
+  flows. Check that stored identifiers omit the original email or token, different purposes for one
+  address remain distinct, and lookup, resend, consumption and cleanup work. Check application and
+  database logs for exposed identifiers, including on failed lookups. Repeat when adding providers.
 - Test [OTP generation and storage](08-security.md#email-verification-codes) on disposable
   PostgreSQL with controlled clocks and synthetic codes. Check secure generation, leading zeros and
   rejection of non-string input, whitespace, signs, non-ASCII digits and incorrect lengths. Verify
@@ -848,12 +841,12 @@ shared workspaces are introduced.
   authentication without confirmed consumption. Distinguish database failures from wrong codes.
   Verify SMTP holds no connection or transaction and failed delivery preserves the charge and
   replacement.
-- Before adopting [Nodemailer](02-technology-stack.md#authentication-dependencies), verify bundled
-  declarations with strict TypeScript and test real SMTP delivery and per-message cancellation.
-  Reject malformed input, repeated recipients even when identical, caller-controlled headers and
-  attachments. Test the transport limit independently with two distinct recipients. Verify the
-  actual envelope and header target exactly the intended mailbox. Interrupt delivery and check
-  uncertain acceptance never causes a resend.
+- Verify [Nodemailer's](02-technology-stack.md#authentication-dependencies) bundled declarations
+  with strict TypeScript and test real SMTP delivery and per-message cancellation. Reject malformed
+  input, repeated recipients even when identical, caller-controlled headers and attachments. Test
+  the transport limit independently with two distinct recipients. Verify the actual envelope and
+  header target exactly the intended mailbox. Interrupt delivery and check uncertain acceptance
+  never causes a resend.
 - Exercise [delivery admission](03-architecture.md#authentication-email-delivery) with eligible,
   suppressed and mixed bursts and sustained traffic. Compare public responses, timing distributions
   and subsequent availability. Exhaust all five slots and verify uniform 503 responses without
@@ -1259,14 +1252,14 @@ shared workspaces are introduced.
   replay. Deliver a delayed response after account switching. Test Back and Forward restoration
   during slow or unavailable validation. Verify no flash of previous-account data, automatic renewal
   or polling.
-- At M1, verify [both IP columns](03-architecture.md#ip-address-columns) round-trip IPv4 and IPv6
-  through Drizzle. Test empty-string normalization, missing values and rejection of client writes.
-  Verify direct database writes reject malformed addresses and ranges such as IPv4 /24 and IPv6 /64.
-- At M1.2, test [client IP handling](08-security.md#client-ip-handling) through Next.js and Fastify.
-  Verify fixed loopback behavior in development and Playwright production builds. Use controlled
-  fixtures for distinct client addresses. Across independent API processes, verify separate clients
-  have independent budgets, compressed and expanded IPv6 share one budget and IPv4-mapped IPv6
-  shares its IPv4 budget. Separate ordinary OTP, recovery and owner CLI accounting.
+- Verify [both IP columns](03-architecture.md#ip-address-columns) round-trip IPv4 and IPv6 through
+  Drizzle. Test empty-string normalization, missing values and rejection of client writes. Verify
+  direct database writes reject malformed addresses and ranges such as IPv4 /24 and IPv6 /64.
+- Test [client IP handling](08-security.md#client-ip-handling) through Next.js and Fastify. Verify
+  fixed loopback behavior in development and Playwright production builds. Use controlled fixtures
+  for distinct client addresses. Across independent API processes, verify separate clients have
+  independent budgets, compressed and expanded IPv6 share one budget and IPv4-mapped IPv6 shares its
+  IPv4 budget. Separate ordinary OTP, recovery and owner CLI accounting.
 - Verify the proxy replaces forged values. Reject identical and conflicting duplicates on trusted
   hops and every invalid format. Test unexpected direct access. Missing or invalid trusted IPs must
   give 503 before dependent issuance or accounting writes, without fallback or sensitive
@@ -1351,8 +1344,8 @@ shared workspaces are introduced.
   repeat sign-in and recovery. Confirm there is no password storage or route to create, reset or
   sign in with a password.
 - Exercise the [authentication tables](03-architecture.md#authentication-tables) against disposable
-  PostgreSQL. Check UUIDv7 generation on all seven non-singleton M1.1 tables and fixed keys on both
-  singletons. Exercise OTP verification, sign-in, session lookup and sign-out as implemented. Reject
+  PostgreSQL. Check UUIDv7 generation on all seven non-singleton authentication tables and fixed
+  keys on both singletons. Exercise OTP verification, sign-in, session lookup and sign-out. Reject
   client-supplied verification IDs and check that logs and public responses omit stored IDs.
 - Test [email changes](08-security.md#email-changes) for regular users and the owner. Reject
   skipped, invalid or reused codes without changing the address. After success, verify all sessions
@@ -1386,7 +1379,7 @@ shared workspaces are introduced.
   settings row without a session. Fail first session creation and verify email verification and both
   sign-in timestamps roll back. Complete a fresh sign-in and verify all three fields commit with the
   session.
-- At M0.5, verify inferred TypeScript types for the
+- Verify inferred TypeScript types for the
   [registration mode enum](03-architecture.md#application-settings) accept only supported values.
   Reconsider the enum if inference produces unrestricted `string`. Test database rejection of null,
   omitted and unknown modes. Verify `invitation-only` is rejected before the M8 migration and

@@ -13,6 +13,7 @@
     "build": "pnpm --filter @taskimum/api typecheck && pnpm --filter @taskimum/web build",
     "build:ci": "pnpm --filter @taskimum/api exec tsc --noEmit --incremental false && pnpm --filter @taskimum/web build",
     "check": "pnpm quality && pnpm check:types && pnpm typecheck && pnpm --filter @taskimum/api check:timeout",
+    "check:astryx": "node scripts/check-astryx.mts",
     "check:hooks": "node scripts/check-hooks.mts",
     "check:types": "pnpm api:spec --check && pnpm api:types --check && node scripts/check-boundaries.mts",
     "db:generate": "pnpm --filter @taskimum/api db:generate",

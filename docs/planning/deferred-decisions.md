@@ -21,16 +21,16 @@ verification and approval.
 | DEF-010 | Public deployment, preview environments and stable SMTP depend on hosting. Verify [backup defaults](10-development-workflow.md#hosting-and-recovery-direction), storage capacity, manual retention, failure notification and acceptable data loss without enabling scheduling by default. | Before stable hosting or exposure. Verify the Pi environment, provider, isolation and recovery first                                                                                                                                                                                                                                                                                             |
 | DEF-011 | Interactive API reference is unnecessary for initial generated contracts.                                                                                                                                                                                                                 | Post-MVP evaluate Scalar, keep Swagger UI out                                                                                                                                                                                                                                                                                                                                                    |
 | DEF-012 | Advanced views, analytics, notifications, customization, global search and exports broaden MVP scope.                                                                                                                                                                                     | Reassess the [post-MVP list](01-product-vision.md#post-mvp-possibilities) against actual use after M9                                                                                                                                                                                                                                                                                            |
-| DEF-013 | Exact OTP, cookie, rate limit and session parameters depend on provider and threat model.                                                                                                                                                                                                 | Before M1 authentication and again for account linking and external access                                                                                                                                                                                                                                                                                                                       |
+| DEF-013 | Exact OTP, cookie, rate limit and session parameters depend on provider and threat model.                                                                                                                                                                                                 | Review with authentication changes, account linking and external access                                                                                                                                                                                                                                                                                                                          |
 | DEF-014 | Reassess [interface and CSS sorting](05-coding-conventions.md#sorting-actions) independently on Biome upgrades.                                                                                                                                                                           | Before enabling either action, verify the upstream fix in the CLI and VS Code. Reparse sorted single-line interfaces without a final semicolon. Check CSS fallbacks, shorthand precedence and rendered width with overlapping logical and physical properties.                                                                                                                                   |
-| DEF-015 | Postgres.js is provisional pending authentication and deployment checks.                                                                                                                                                                                                                  | At M1 verify [authentication ID generation](03-architecture.md#authentication-tables) on actual inserts. Recheck [pool behavior](04-configuration.md#postgresql-pool), connection lifetime, TLS and prepared statements on the deployment platform. Reconsider `pg` if compatibility fails.                                                                                                      |
+| DEF-015 | Postgres.js is provisional pending authentication and deployment checks.                                                                                                                                                                                                                  | Verify [authentication ID generation](03-architecture.md#authentication-tables) on actual inserts. Recheck [pool behavior](04-configuration.md#postgresql-pool), connection lifetime, TLS and prepared statements on the deployment platform. Reconsider `pg` if compatibility fails.                                                                                                            |
 | DEF-018 | HSTS duration and subdomain coverage depend on the deployment domain and reliable HTTPS.                                                                                                                                                                                                  | During HTTPS deployment, verify TLS and domain coverage before setting HSTS.                                                                                                                                                                                                                                                                                                                     |
 | DEF-019 | Public pages could benefit from static HTML caching.                                                                                                                                                                                                                                      | If public pages are introduced, evaluate rendering and CSP separately from authenticated pages.                                                                                                                                                                                                                                                                                                  |
 | DEF-020 | Astryx injects an inline `astryx-layer-slide-rules` stylesheet. Report-Only `style-src 'self'` flags it. A [Next.js nonce](https://nextjs.org/docs/app/guides/content-security-policy) does not cover arbitrary style attributes.                                                         | Before enforcement, verify a narrow policy for the positioning rules, retest themes and popovers, and check Lexical and drag interactions as introduced.                                                                                                                                                                                                                                         |
 | DEF-021 | A language selector has no function while English is the only locale.                                                                                                                                                                                                                     | Introduce the selector when adding a second language.                                                                                                                                                                                                                                                                                                                                            |
 | DEF-022 | External avatars introduce privacy and remote image risks. Uploads require storage and validation.                                                                                                                                                                                        | At M8, review GitHub avatars, required origins, Next.js `remotePatterns` and CSP `img-src` before allowing any hosts. After the MVP, revisit uploads, storage and image validation.                                                                                                                                                                                                              |
 | DEF-023 | Persistent application caching adds invalidation and user isolation risks.                                                                                                                                                                                                                | Revisit only if measurements show repeated reads are a bottleneck. Verify freshness and isolation before introducing a shared cache.                                                                                                                                                                                                                                                             |
-| DEF-025 | [Client IP forwarding](08-security.md#client-ip-handling) depends on which servers handle each request.                                                                                                                                                                                   | At M1.2 verify trusted IP accounting across Next.js and Fastify. Before deployment, verify sender isolation and the complete proxy chain, reassess Fastify proxy trust and evaluate HTTP/2 at the reverse proxy.                                                                                                                                                                                 |
+| DEF-025 | [Client IP forwarding](08-security.md#client-ip-handling) depends on which servers handle each request.                                                                                                                                                                                   | Verify trusted IP accounting across Next.js and Fastify. Before deployment, verify sender isolation and the complete proxy chain, reassess Fastify proxy trust and evaluate HTTP/2 at the reverse proxy.                                                                                                                                                                                         |
 | DEF-027 | [Rate limits](08-security.md#rate-limiting) depend on normal traffic and abuse risks.                                                                                                                                                                                                     | Measure API traffic. Test thresholds and windows for authentication at M1 and agents at M5. Review IPv6 `/64` grouping under load and before deployment. Before production, reassess rate limits, the shared general API counter and [SMTP capacity](03-architecture.md#authentication-email-delivery) under bursts and degradation.                                                             |
 | DEF-028 | In-memory counters are local to one instance.                                                                                                                                                                                                                                             | Before running multiple API instances, assess shared storage, including Redis.                                                                                                                                                                                                                                                                                                                   |
 | DEF-029 | MCP clients may have different [cross-origin requirements](08-security.md#cross-origin-access) from the web app.                                                                                                                                                                          | At M5, check client types and origin validation requirements before allowing any cross-origin access.                                                                                                                                                                                                                                                                                            |
@@ -45,7 +45,12 @@ verification and approval.
 
 ## Open planning questions
 
-- **Recovery code repair verification** — During M1.3, verify the
+- **Verification deferrals** — Keep all seven deferrals open. Their full list is unconfirmed. Check
+  the available documentation and merged PRs before closing any item. Report gaps and preserve
+  unresolved restrictions, including those not yet identified.
+- **Database provisioning** — Keep the separate provisioning issue open. Leave existing databases
+  untouched and use [disposable test instances](09-testing.md#local-test-runs) for verification.
+- **Recovery code repair verification** — Verify the
   [repair safeguards](09-testing.md#product-coverage) under concurrent changes, interrupted requests
   and database failures. Before public deployment, reassess whether a
   [fresh session](08-security.md#recovery-code-repair) should still permit repair after loss of
@@ -78,7 +83,7 @@ verification and approval.
   major release, reconsider only if an unmet audit need justifies a separate review of costs,
   isolation and the exact bundle.
 
-- **SMTP delivery** — Immediately before installation, recheck the newest eligible stable
+- **SMTP delivery** — Before upgrading, recheck the newest eligible stable
   [Nodemailer release](02-technology-stack.md#authentication-dependencies), both
   [release age safeguards](04-configuration.md#workspace-toolchain) and
   [advisories](https://github.com/nodemailer/nodemailer/security/advisories), including
@@ -89,12 +94,11 @@ verification and approval.
   and bundled declarations. Require a frozen install, peer checks, audits and
   [SMTP integration tests](09-testing.md#product-coverage). Verify the
   [capacity policy](03-architecture.md#authentication-email-delivery) under suppression and delayed
-  settlement during M1.2. Reassess timeouts and concurrency from measurements under DEF-027.
-- **Session cookie verification** — During M1.3, run the
-  [end-to-end checks](09-testing.md#product-coverage) for
+  settlement. Reassess timeouts and concurrency from measurements under DEF-027.
+- **Session cookie verification** — Run the [end-to-end checks](09-testing.md#product-coverage) for
   [Proxy and Fastify validation](08-security.md#session-cookies). Repeat through the production
   reverse proxy before deployment because intermediaries can change how cookie fields arrive.
-- **Authentication verification** — At M1.2 and M1.3, assess any supporting components under the
+- **Authentication verification** — Assess any supporting components under the
   [dependency policy](decisions.md#dependency-selection). Test sign-in and email verification
   independently. Verify password routes are absent, reject caller-supplied profile overrides and
   check registration and rate limits across entry points. Verify
@@ -187,7 +191,7 @@ verification and approval.
   [Next.js](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins)
   accepts localhost subdomains in development.
   [Node lookup](https://nodejs.org/api/dns.html#dnslookuphostname-options-callback) can still return
-  `ENOTFOUND` on Windows. At M1.3 test sign-in, sign-out,
+  `ENOTFOUND` on Windows. Test sign-in, sign-out,
   [browser navigation](09-testing.md#browser-test-servers), exact trusted origins and cookie
   isolation because [cookies span ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5).
 - **Session caching** — Reconsider [caching](08-security.md#session-cookies) only if measurements
@@ -340,7 +344,7 @@ verification and approval.
   alongside pnpm. Confirm the first monthly lockfile refresh works without a release timestamp. On
   the first applicable vulnerability alert, verify that
   [security updates](10-development-workflow.md#security-updates) bypass the weekly schedule while
-  pnpm keeps its age check. Both Renovate checks can proceed independently of M1.
+  pnpm keeps its age check.
 
 - **GitHub Actions advisory monitoring** — Keep the
   [manual review](10-development-workflow.md#ci-security) for the three external actions. Offline
@@ -361,13 +365,12 @@ actions (especially composite actions), when GitHub or Renovate substantially im
 support, if manual monitoring becomes unreliable, and before production deployment.
 
 - **Rebase reminders** — Defer [`post-rewrite`](https://git-scm.com/docs/githooks#_post_rewrite) for
-  the MVP. The five planned hooks cover the current workflow. If rebases become frequent or leave
-  local dependencies, skills, configuration or migrations out of sync, reconsider extending the
+  the MVP. The five hooks cover the current workflow. If rebases become frequent or leave local
+  dependencies, skills, configuration or migrations out of sync, reconsider extending the
   [shared reminders](10-development-workflow.md#checkout-and-merge-reminders) to rebases.
 
-- **Environment synchronization** — Reconsider `pnpm env:sync` once M1 authentication and SMTP
-  settings are established, if manual updates repeatedly cause mistakes or if frequent template
-  changes justify automation. Keep
+- **Environment synchronization** — Reconsider `pnpm env:sync` if manual updates repeatedly cause
+  mistakes or if frequent template changes justify automation. Keep
   [environment checks](10-development-workflow.md#environment-checks) read-only. Any future
   synchronization must be explicit and offer a dry-run preview before writes. Preserve existing
   values and quoting, add missing entries and restore template order, comments and spacing. Report

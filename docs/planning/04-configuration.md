@@ -120,7 +120,7 @@ Define the API alias in `apps/api/package.json` so native Node.js resolves impor
 | `jsx`           | `"react-jsx"`                       | Unset        |
 
 Type declarations do not provide runtime support. Verify newer APIs against the selected Node.js
-release and supported browsers during Foundation.
+release and supported browsers.
 
 ### JavaScript and asset imports
 
@@ -131,8 +131,8 @@ release and supported browsers during Foundation.
 | `allowArbitraryExtensions`     | `true`  | `false` |
 | `noUncheckedSideEffectImports` | `true`  | `true`  |
 
-Verify missing CSS imports during Foundation. Wildcard declarations can hide missing files from
-TypeScript, so check the Next.js build too.
+Check CSS imports in the Next.js build. Wildcard declarations can hide missing files from
+TypeScript.
 
 ### Compilation
 
@@ -194,9 +194,8 @@ Define these shared compiler options in `tsconfig.base.json`.
 Omit optional properties when no value is intended. Assigning `undefined` explicitly requires the
 property type to allow it. This distinction prevents accidental overwrites during object merges.
 
-Verify both apps against third-party and generated types during Foundation. Report incompatibilities
-before relaxing any flag. See the
-[TypeScript compiler reference](https://www.typescriptlang.org/tsconfig/).
+Verify both apps against third-party and generated types. Report incompatibilities before relaxing
+any flag. See the [TypeScript compiler reference](https://www.typescriptlang.org/tsconfig/).
 
 ## Next.js
 

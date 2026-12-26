@@ -71,6 +71,7 @@ Introduce each script only at the milestone that needs it.
 | `pnpm api:spec`            | Generate the OpenAPI specification                                                                                         |
 | `pnpm api:types`           | Generate frontend API types                                                                                                |
 | `pnpm check`               | Run applicable local verification checks                                                                                   |
+| `pnpm check:astryx`        | Verify the web production build and [Astryx styling](11-ai-agents.md#astryx-workflow) locally                              |
 
 After changing Fastify routes or schemas, run `pnpm api:spec` then `pnpm api:types`. Review both
 [generated artifacts](03-architecture.md#file-locations) together. Neither command requires a
@@ -329,15 +330,17 @@ through the [skill guide](../development/skills.md), outside pre-commit.
 
 Run Biome formatting, linting and import checks on applicable staged files, markdownlint on staged
 Markdown, [CSpell](#spell-checking) on applicable staged files and LF checks on staged text files.
-Run [environment checks](#environment-checks) on every commit. Aim for 1–3 seconds total.
+Apply the shared [Astryx source checks](11-ai-agents.md#astryx-workflow) to staged web source and
+stylesheets. Leave the production build and Doctor to the explicit local workflow. Run
+[environment checks](#environment-checks) on every commit. Aim for 1–3 seconds total.
 
 Read the staged contents from Git’s index, including added and renamed files. Respect `.gitignore`
 and tool exclusions. Never auto-fix, rewrite, restage or disturb unstaged work. Block the commit on
 failed checks or missing required tools and explain how to resolve the problem.
 
-At M0.8, verify Windows and Linux handling of spaces, special characters, renames and partial
-staging. Test both a staged error corrected only in the working tree and a clean staged file with an
-unstaged error.
+Verify Windows and Linux handling of spaces, special characters, renames and partial staging. Test
+both a staged error corrected only in the working tree and a clean staged file with an unstaged
+error.
 
 ### Environment checks
 
@@ -397,9 +400,8 @@ entire applicable codebase in GitHub Actions.
 
 ### VS Code integration
 
-Provide optional VS Code support. During implementation, commit project settings in
-`.vscode/settings.json` and extension recommendations in `.vscode/extensions.json`. Keep personal
-preferences out. Debug and task files remain proposals.
+Keep optional VS Code project settings in `.vscode/settings.json` and extension recommendations in
+`.vscode/extensions.json`. Keep personal preferences out. Debug and task files remain proposals.
 
 - Use Biome as the default formatter for supported project files with `editor.formatOnSave: true`.
   Keep formatting rules in root `biome.json`.
@@ -809,7 +811,7 @@ missing resource.
 
 Exclude request and response bodies, task descriptions, comments and document contents. Redact
 cookies, authorization headers, OTPs, tokens, session IDs, credentials and other secrets. See
-[M0.4 request logging tests](09-testing.md#request-logging-tests).
+[request logging tests](09-testing.md#request-logging-tests).
 
 ## Monitoring and privacy
 

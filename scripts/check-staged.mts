@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { sourceFindings } from "./check-astryx.mts";
 
 // Git hooks may inherit a temporary index (for example during a partial commit).
 const root = resolve(".tmp-review");
@@ -31,10 +32,19 @@ function check(bin: string, args: string[]) {
 }
 
 function checkFiles(paths: string[]) {
+  const prefix = "apps/web/";
+  const web = paths
+    .filter((path) => path.startsWith(prefix))
+    .map((path) => path.slice(prefix.length));
+  if (web.length) {
+    const findings = sourceFindings(join(cwd, prefix), web);
+    if (findings.length) throw new Error(findings.map((message) => prefix + message).join("\n"));
+  }
+
   const files: string[] = [];
   for (const path of paths) {
     const file = join(cwd, path);
-    if (!lstatSync(file).isFile()) continue;
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) continue;
     const data = readFileSync(file);
     if (data.subarray(0, 8000).includes(0)) continue;
     if (data.includes(13)) throw new Error(`Use LF line endings in ${path}`);
@@ -68,7 +78,8 @@ try {
   for (const path of ["node_modules", "apps/api/node_modules", "apps/web/node_modules"]) {
     symlinkSync(realpathSync.native(path), join(cwd, path), "junction");
   }
-  const paths = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=d", "-z"], {
+  // Include deletions and both sides of renames so required web entries cannot disappear.
+  const paths = execFileSync("git", ["diff", "--cached", "--name-only", "--no-renames", "-z"], {
     encoding: "utf8",
   })
     .split("\0")

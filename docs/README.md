@@ -4,8 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**Astryx UI cleanup.** [Local implementation](planning/12-implementation-plan.md#astryx-ui-cleanup)
-is approved. A PR requires independent review and separate approval.
+**Astryx regression prevention.** The [local check](planning/11-ai-agents.md#astryx-workflow) and
+documentation cleanup await independent review and separate PR approval.
 
 ## Local development
 
@@ -36,7 +36,8 @@ Check [API liveness](http://127.0.0.1:8000/health/live) to see whether the serve
 
 ### Verify changes
 
-Run `pnpm check` and `pnpm build`. Run `pnpm audit` again when dependencies change. Follow the
+Run `pnpm check` and `pnpm build`. For web UI changes, follow with `pnpm check:astryx`. Run
+`pnpm audit` again when dependencies change. Follow the
 [local test instructions](planning/09-testing.md#local-test-runs) for each suite.
 
 | Command          | Requirements                                                          |

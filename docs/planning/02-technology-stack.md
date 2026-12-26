@@ -34,12 +34,13 @@ here.
 
 Use native Node TypeScript execution for Fastify, native fetch and generated types. Let pnpm resolve
 the openapi-types peer. Use
-[Astryx prebuilt CSS](https://github.com/meta/astryx/blob/main/packages/core/README.md) and plain
-CSS for application styles. Use Fastify for the independent backend. Validate route data with Zod
-through [@fastify/type-provider-zod](https://www.npmjs.com/package/%40fastify/type-provider-zod).
-Generate OpenAPI from route schemas with
-[@fastify/swagger](https://github.com/fastify/fastify-swagger). Verify runtime integration and
-generated types during the [foundation checks](12-implementation-plan.md#declaration-checks).
+[Astryx prebuilt CSS](https://github.com/meta/astryx/blob/main/packages/core/README.md) and
+[Neutral styling](07-ui-ux.md#styles). Use Fastify for the independent backend. Validate route data
+with Zod through
+[@fastify/type-provider-zod](https://www.npmjs.com/package/%40fastify/type-provider-zod). Generate
+OpenAPI from route schemas with [@fastify/swagger](https://github.com/fastify/fastify-swagger).
+Verify runtime integration and generated types during
+[declaration checks](12-implementation-plan.md#declaration-checks).
 
 Use [Lexical](https://github.com/meta/lexical/releases) as the editor candidate. Align all Lexical
 package versions, use Astryx for the editor UI and
@@ -49,9 +50,8 @@ export.
 Use the [official TypeScript MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 Follow the [M5 package and access rules](11-ai-agents.md#runtime-mcp-integration).
 
-Use [`lucide-react`](https://lucide.dev/guide/packages/lucide-react) as a dependency in
-`apps/web/package.json` from M0.3. Import individual icons by name. Follow the
-[icon selection and rendering rules](07-ui-ux.md#icons).
+Import individual [Lucide icons](https://lucide.dev/guide/packages/lucide-react) by name from
+`lucide-react` in the web app. Follow the [icon selection and rendering rules](07-ui-ux.md#icons).
 
 Use native JavaScript for [dates and timestamps](03-architecture.md#dates-and-timestamps) and
 [next-intl with native Intl](04-configuration.md#internationalization) for formatting. Add a date
@@ -60,34 +60,31 @@ library only for a demonstrated need.
 At M7, install `@atlaskit/pragmatic-drag-and-drop` for [Kanban](07-ui-ux.md#kanban). Use the
 [element adapter](https://atlassian.design/components/pragmatic-drag-and-drop/core-package/).
 
-## Supporting dependencies by milestone
+## Supporting dependencies
 
-| Milestone | Packages                                                                             | Purpose and constraints                                                    |
-| --------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| M0.2      | `@types/node`                                                                        | Node.js declarations matching the runtime major.                           |
-| M0.3      | [`@types/react` and `@types/react-dom`](https://react.dev/learn/typescript)          | React and browser renderer declarations.                                   |
-| M0.4      | [`@fastify/rate-limit`](https://github.com/fastify/fastify-rate-limit#compatibility) | Check the plugin compatibility table against the selected Fastify release. |
-| M3        | [`@lexical/react`](https://lexical.dev/docs/getting-started/react)                   | React editor integration.                                                  |
+- Match `@types/node` to the runtime major. Use
+  [`@types/react` and `@types/react-dom`](https://react.dev/learn/typescript) in the web app.
+- Check
+  [`@fastify/rate-limit` compatibility](https://github.com/fastify/fastify-rate-limit#compatibility)
+  with the selected Fastify release.
+- At M3, use [`@lexical/react`](https://lexical.dev/docs/getting-started/react) for editor
+  integration.
 
 Keep the MVP dependency set small. Use native HTML and React forms, native `fetch`, the built-in
-Fastify Pino logger, Zod for environment validation, Astryx with plain CSS and Playwright Test.
+Fastify Pino logger, Zod for environment validation, Astryx and Playwright Test.
 
 ### Authentication dependencies
 
-At first use, recheck the newest eligible stable releases under the
-[dependency policy](decisions.md#dependency-selection). Limit authentication additions to these
-runtime dependencies.
+Use the API's direct dependencies [`cookie`](https://github.com/jshttp/cookie) for
+[session cookies](08-security.md#session-cookies) and
+[`nodemailer`](https://github.com/nodemailer/nodemailer/releases) for
+[SMTP](04-configuration.md#email-configuration). Repeat the
+[delivery checks](deferred-decisions.md#open-planning-questions) on upgrades.
 
-| Candidate                                                         | Scope                                                                                                                                                    |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`cookie`](https://github.com/jshttp/cookie)                      | Declare directly in the API at first import for [session cookies](08-security.md#session-cookies).                                                       |
-| [`nodemailer`](https://github.com/nodemailer/nodemailer/releases) | API dependency for [SMTP](04-configuration.md#email-configuration). Repeat [delivery checks](deferred-decisions.md#open-planning-questions) on upgrades. |
-
-Before installing `cookie`, repeat the stable release, license, compatibility and advisory checks.
-Keep [strict 480-minute release age enforcement](04-configuration.md#workspace-toolchain) even for a
-transitive lockfile entry. After dependency changes run a frozen installation, peer checks, audit
-and TypeScript verification. M1.3 adds no authentication framework, cryptographic package,
-persistent cache or workflow dependency.
+Apply the [dependency policy](decisions.md#dependency-selection) and
+[480-minute release age](04-configuration.md#workspace-toolchain) even to transitive lockfile
+entries. After dependency changes run a frozen installation, peer checks, audit and TypeScript
+verification.
 
 Use [Nodemailer's bundled types](https://nodemailer.com/) without `@types/nodemailer`. On upgrades,
 recheck its license, Node.js requirements and runtime and peer dependencies.

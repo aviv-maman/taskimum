@@ -42,7 +42,7 @@ even if the web route already checked the session. Separate database runtime and
 | Dependency security     | Automated scanning and reviewed updates                                                                                                                                         |
 | Threat modeling         | Living Markdown document                                                                                                                                                        |
 | Security testing        | From the beginning                                                                                                                                                              |
-| Security skills         | Investigate before implementation                                                                                                                                               |
+| Security skills         | Review [applicable skills](11-ai-agents.md#security-skills) before coding                                                                                                       |
 | Custom cryptography     | None                                                                                                                                                                            |
 
 | Threat                             | Primary mitigation                               |

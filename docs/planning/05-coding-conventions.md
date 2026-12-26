@@ -34,9 +34,9 @@ with the declaration they describe.
 | Backend, shared infrastructure | Relative or native alias |
 | Across workspace packages      | Package name             |
 
-Verify native aliases during Foundation. Fall back to relative imports with explicit backend
-extensions if needed. Use package exports for public interfaces. Prevent cross-app imports, access
-to module internals, cycles and undeclared dependencies.
+Verify native aliases at runtime. Fall back to relative imports with explicit backend extensions if
+needed. Use package exports for public interfaces. Prevent cross-app imports, access to module
+internals, cycles and undeclared dependencies.
 
 ## Biome
 
@@ -170,9 +170,9 @@ Apply the following boundaries regardless of how the import is written.
   dependencies out of client code.
 - In the API, call another module through its public interface. Do not import its internal
   repository. Prefer explicit exports over wildcard re-exports.
-- During Foundation, test allowed and forbidden imports using package names, nested paths, relative
-  traversal, aliases and re-exports. Check cycles and undeclared dependencies. Verify that aliases
-  work with both the runtime and the checks.
+- Test allowed and forbidden imports using package names, nested paths, relative traversal, aliases
+  and re-exports. Check cycles and undeclared dependencies. Verify that aliases work with both the
+  runtime and the checks.
 
 ### Markdown formatting
 
@@ -243,7 +243,7 @@ Exceptions require documented technical justification. Follow the
 [manual accessibility testing requirements](09-testing.md#accessibility) as well.
 
 [Biome rule index](https://biomejs.dev/linter/rules/). Verify the recommended set against the
-selected version during Foundation.
+installed version.
 
 ### Code quality
 

@@ -167,6 +167,31 @@ try {
   run(["pre-commit"], /format/);
   git("restore", "--staged", ".");
   run(["pre-commit"], /^$/, true);
+
+  // Exercise the web check in both directions without a production build in the fixture.
+  const webPath = "apps/web/src/Codes [one] & two.tsx";
+  const webFile = join(cwd, webPath);
+  const valid =
+    'import { TextArea } from "@astryxdesign/core/TextArea";\n\nexport const view = <TextArea label="Codes" />;\n';
+  const invalid = valid.replace("label=", 'controlClassName="custom" label=');
+  writeFileSync(webFile, valid);
+  git("add", "--", webPath);
+  writeFileSync(webFile, invalid);
+  const start = performance.now();
+  run(["pre-commit"], /CSpell.*1/, true);
+  process.stdout.write(`Web pre-commit took ${Math.round(performance.now() - start)} ms.\n`);
+  assert.equal(git("show", `:${webPath}`), valid);
+  assert.equal(readFileSync(webFile, "utf8"), invalid);
+  git("add", "--", webPath);
+  writeFileSync(webFile, valid);
+  run(["pre-commit"], /Codes .*tsx:3 Remove custom styling/);
+  assert.equal(git("show", `:${webPath}`), invalid);
+  assert.equal(readFileSync(webFile, "utf8"), valid);
+  git("restore", "--staged", ".");
+  git("mv", "apps/web/src/styles/globals.css", "apps/web/src/styles/custom.css");
+  run(["pre-commit"], /Restore the approved Astryx imports/);
+  git("restore", "--staged", ".");
+
   writeFileSync(file, "Example\r\n");
   const blob = git("hash-object", "-w", "--no-filters", path).trim();
   git("update-index", "--cacheinfo", `100644,${blob},${path}`);
@@ -186,5 +211,5 @@ try {
   assert.equal(title(`fix(api): A${"x".repeat(90)}`), 1);
   process.stdout.write("Git hooks passed.\n");
 } finally {
-  rmSync(cwd, { force: true, recursive: true });
+  rmSync(cwd, { force: true, maxRetries: 3, recursive: true });
 }

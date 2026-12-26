@@ -78,11 +78,11 @@ message once. Defer temporary toasts.
 
 Use an error [Banner](https://astryx.atmeta.com/components/Banner) with **Try again** when
 authentication is unavailable. For
-[application and global errors](04-configuration.md#experimental-features-and-error-pages), replace
-`StatusPanel` and its CSS with `Banner` using `status="error"`, `role="alert"`,
-`collapsible={false}` and `isDismissable={false}`. Announce the translated level-one heading and
-description together. Keep **Try again** outside the alert and use the boundary's retry handler. Use
-`VStack as="main"` on the standalone global error screen.
+[application and global errors](04-configuration.md#experimental-features-and-error-pages), use
+`Banner` with `status="error"`, `role="alert"`, `collapsible={false}` and `isDismissable={false}`.
+Announce the translated level-one heading and description together. Keep **Try again** outside the
+alert and use the boundary's retry handler. Use `VStack as="main"` on the standalone global error
+screen.
 
 Keep the HTTP 404 response. Use `EmptyState` with `headingLevel={1}`, translated text and a **Back
 to projects** link in its actions. Omit the decorative icon and error alert.
@@ -264,8 +264,8 @@ Show the remaining [resend cooldown](08-security.md#otp-rate-limits) in seconds.
 during the countdown and respect the server’s `Retry-After` response. Announce resend availability
 without announcing every second.
 
-At M1.3, translate [sign-in responses](03-architecture.md#sign-in-contracts) with next-intl. Use
-plural forms for the remaining seconds.
+Translate [sign-in responses](03-architecture.md#sign-in-contracts) with next-intl. Use plural forms
+for the remaining seconds.
 
 | Situation              | English message                                                         |
 | ---------------------- | ----------------------------------------------------------------------- |
@@ -463,8 +463,7 @@ replaces the root layout. Keep only these imports in the stylesheet, in this ord
 @import "@astryxdesign/core/astryx.css";
 ```
 
-Let Astryx order its cascade layers. Remove `layers.css`, `tokens.css`, `themes.css` and `base.css`
-after migrating their consumers.
+Let Astryx order its cascade layers.
 
 ### Theme registration
 
@@ -544,9 +543,9 @@ Use [Astryx layout components](https://astryx.atmeta.com/docs/layout) inside `Ap
 [sidebar and mobile navigation](#navigation-and-discovery) arrive in M2.
 
 Use [TopNav](https://astryx.atmeta.com/components/TopNav) with standard Astryx typography, spacing
-and logo styling. Remove `app-frame.css`. Give `TopNavHeading` the Taskimum name, a `NavIcon` with
-the decorative built-in `check` icon and only `headingHref="/"` so the logo and name share one link.
-Keep the labelled appearance `SegmentedControl` and the [save warning](#appearance-preferences).
+and logo styling. Give `TopNavHeading` the Taskimum name, a `NavIcon` with the decorative built-in
+`check` icon and only `headingHref="/"` so the logo and name share one link. Keep the labelled
+appearance `SegmentedControl` and the [save warning](#appearance-preferences).
 
 Prefer `HStack` and `VStack` for rows and columns, `Grid` for responsive grids and `Section` for
 content groups. Use `Heading` with the correct level and `Text` with `as="p"` for paragraphs. Verify
@@ -569,10 +568,8 @@ workspace and account controls. Use a labelled `VStack` section with `gap={6}`, 
 the standard theme. Stretch the workspace stack so long names wrap. Keep the settings link at
 `width="fit-content"`.
 
-Replace the custom illustration and empty message with
-[EmptyState](https://astryx.atmeta.com/components/EmptyState) at `headingLevel={2}` below the page's
-level-one heading. Keep the translated title and description. Add project creation in M2. Remove
-`project-illustration.tsx`, `project-illustration.css` and `projects.css`.
+Use [EmptyState](https://astryx.atmeta.com/components/EmptyState) at `headingLevel={2}` below the
+page's level-one heading. Keep the translated title and description. Add project creation in M2.
 
 Follow the [icon policy](#icons). If no built-in icon fits, render Lucide `ListChecks` inside Astryx
 `Icon` in a small
@@ -614,10 +611,9 @@ during an outage. Never renew or poll as part of restoration.
 #### Authentication boundary
 
 Use [Section](https://astryx.atmeta.com/components/Section) with `ref={container}`, `height="100%"`,
-`hidden={hidden}`, `padding={0}` and `variant="transparent"`. Preserve the existing readiness check.
+`hidden={hidden}`, `padding={0}` and `variant="transparent"`. Keep the session readiness check.
 Capture focus before concealment and set the DOM element's `hidden` property immediately through the
-ref, before waiting for React or session verification. Remove the custom boundary CSS and delete
-`form.css` once all consumers migrate.
+ref, before waiting for React or session verification.
 
 On an initial page load failure, **Try again** reloads the page. During a temporary verification
 outage, keep ordinary drafts mounted and hidden. Close private dialogs and overlays so
