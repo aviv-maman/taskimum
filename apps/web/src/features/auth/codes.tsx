@@ -1,12 +1,12 @@
 "use client";
-import { type FC, useState } from "react";
+import type { FC } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useTranslations } from "next-intl";
+import { CopyButton } from "@/components/copy-button";
 import type { IssueRecoveryCodesResponse as SetData } from "@/lib/api/generated/types.gen";
-import { Notice } from "./notice";
 
 type CodesProps = Readonly<{
   set: SetData;
@@ -28,17 +28,7 @@ function downloadRecoveryCodes(text: string): void {
 
 export const Codes: FC<CodesProps> = ({ set, onSave, isPending }) => {
   const t = useTranslations("Auth");
-  const [message, setMessage] = useState("");
   const text = set.codes.join("\n");
-
-  const handleCopy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setMessage(t("copied"));
-    } catch {
-      setMessage(t("copyFailed"));
-    }
-  };
 
   const handleDownload = (): void => downloadRecoveryCodes(text);
 
@@ -60,11 +50,15 @@ export const Codes: FC<CodesProps> = ({ set, onSave, isPending }) => {
         rows={10}
         value={text}
       />
-      <HStack gap={2} wrap="wrap">
-        <Button label={t("copy")} onClick={handleCopy} />
+      <HStack align="start" gap={2} wrap="wrap">
+        <CopyButton
+          failureMessage={t("copyFailed")}
+          label={t("copy")}
+          successMessage={t("copied")}
+          value={text}
+        />
         <Button label={t("download")} onClick={handleDownload} />
       </HStack>
-      <Notice message={message} />
       <Button isLoading={isPending} label={t("saved")} onClick={onSave} variant="primary" />
     </VStack>
   );

@@ -32,6 +32,27 @@ function trackDownloadUrls() {
   };
 }
 
+async function checkCopyFeedback(page: Page, message: string): Promise<void> {
+  await checkPrivate(async () => {
+    const copy = page.getByRole("button", { exact: true, name: "Copy codes" });
+    const statuses = page.getByRole("status");
+    await statuses.filter({ hasText: message }).waitFor();
+    const singleResult = await statuses.evaluateAll((nodes, expected) => {
+      const messages = nodes.map((node) => node.textContent).filter(Boolean);
+
+      return messages.length === 1 && messages[0] === expected;
+    }, message);
+
+    return (
+      singleResult &&
+      (await copy.count()) === 1 &&
+      (await page
+        .getByRole("tooltip")
+        .evaluateAll((nodes) => nodes.every((node) => node.textContent === "Copy codes")))
+    );
+  });
+}
+
 async function downloadMatchesCodes(page: Page): Promise<boolean> {
   const codes = page.getByRole("textbox", { name: "Recovery codes" });
   await codes.focus();
@@ -95,9 +116,19 @@ authTest(
       return !codes.includes(first) && codes.split("\n").length === 10;
     });
     await page.setViewportSize({ height: 640, width: 320 });
-    await page.evaluate(() => {
+    const clipboard = await page.evaluateHandle(() => {
       document.documentElement.style.fontSize = "20px";
       let copied = false;
+      let legacyCopy = false;
+      // Trap a legacy fallback without ever executing a browser command.
+      Object.defineProperty(document, "execCommand", {
+        configurable: true,
+        value: (name: string) => {
+          if (name.toLowerCase() === "copy") legacyCopy = true;
+
+          return false;
+        },
+      });
       Object.defineProperty(navigator, "clipboard", {
         value: {
           writeText: async (text: string) => {
@@ -105,19 +136,28 @@ authTest(
               copied = true;
               return;
             }
-            throw new Error("Denied");
+            throw new DOMException("Denied", "NotAllowedError");
           },
         },
       });
+
+      return () => legacyCopy;
     });
-    await page.getByRole("button", { name: "Copy codes" }).click();
-    await page.getByText("Codes copied").waitFor();
-    await page.getByRole("button", { name: "Copy codes" }).click();
-    await page.getByText(/Select and copy them manually/).waitFor();
+    const copy = page.getByRole("button", { exact: true, name: "Copy codes" });
+    await copy.press("Enter");
+    await checkCopyFeedback(page, "Codes copied");
+    await expect(copy).toBeFocused();
+    await copy.press("Space");
+    const failure = "We couldn't copy your recovery codes. Select and copy them manually.";
+    await checkCopyFeedback(page, failure);
+    await expect(copy).toBeFocused();
+    expect(await clipboard.evaluate((usedLegacyCopy) => usedLegacyCopy())).toBe(false);
+    await clipboard.dispose();
     const urls = await page.evaluateHandle(trackDownloadUrls);
     try {
       await checkPrivate(() => downloadMatchesCodes(page));
       await expect.poll(() => urls.evaluate((tracker) => tracker.released())).toBe(true);
+      await checkCopyFeedback(page, failure);
     } finally {
       await urls.evaluate((tracker) => tracker.restore());
       await urls.dispose();

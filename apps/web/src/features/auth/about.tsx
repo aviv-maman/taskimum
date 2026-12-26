@@ -1,13 +1,12 @@
 "use client";
-import { type FC, useState } from "react";
-import { Button } from "@astryxdesign/core/Button";
+import type { FC } from "react";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { HStack } from "@astryxdesign/core/Stack";
+import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
+import { CopyButton } from "@/components/copy-button";
 import type { GetAdminAboutResponse } from "@/lib/api/generated/types.gen";
 import { Administration } from "./administration";
-import { Notice } from "./notice";
 
 type AboutProps = Readonly<{
   build: GetAdminAboutResponse;
@@ -17,16 +16,6 @@ type AboutProps = Readonly<{
 export const About: FC<AboutProps> = ({ build, frontend }) => {
   const t = useTranslations("Admin");
   const auth = useTranslations("Auth");
-  const [message, setMessage] = useState("");
-
-  const handleCopy = async (label: string, value: string): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage(t("copied", { label }));
-    } catch {
-      setMessage(t("copyFailed"));
-    }
-  };
 
   return (
     <Administration page="about">
@@ -39,19 +28,23 @@ export const About: FC<AboutProps> = ({ build, frontend }) => {
           ] as const
         ).map(([key, value]) => (
           <MetadataListItem key={key} label={t(key)}>
-            <HStack align="center" gap={2} wrap="wrap">
-              <Text>{value ?? auth("missingIp")}</Text>
+            <HStack align="start" gap={2}>
+              <VStack paddingBlockStart={1.5}>
+                <Text>{value ?? auth("missingIp")}</Text>
+              </VStack>
               {value ? (
-                <Button
+                <CopyButton
+                  failureMessage={t("copyFailed")}
                   label={t("copy", { label: t(key) })}
-                  onClick={() => void handleCopy(t(key), value)}
+                  successMessage={t("copied", { label: t(key) })}
+                  value={value}
+                  variant="icon"
                 />
               ) : null}
             </HStack>
           </MetadataListItem>
         ))}
       </MetadataList>
-      <Notice message={message} />
     </Administration>
   );
 };

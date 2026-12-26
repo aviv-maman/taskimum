@@ -48,6 +48,26 @@ Provide a keyboard-accessible status control that requires no dragging.
 [Announce the result](https://atlassian.design/components/pragmatic-drag-and-drop/accessibility-guidelines/)
 to screen readers, including failures.
 
+### Copy buttons
+
+Use `CopyButton` from `apps/web/src/components/copy-button.tsx` with a required `value` and
+localized `label`, `successMessage` and `failureMessage`. Omit the button for unavailable values.
+Use an Astryx button and copy icon. Default to `variant="label"` with visible text for recovery
+codes. Use `variant="icon"` on About with a tooltip and accessible name identifying the field.
+
+Call
+[`navigator.clipboard.writeText()`](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText)
+only on explicit activation. If unavailable or denied, show manual copy instructions. Never retry
+with `document.execCommand`. Keep the copied value out of tooltips, status messages, diagnostics and
+browser storage.
+
+Keep focus and the accessible name stable. Block repeated activation during a pending write. Report
+each result once in a
+[status region](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/status_role)
+below the control. Show a checkmark and success text for 2,000 ms. Keep failure instructions visible
+until retry or value change. Clear previous feedback on either, ignore stale results and cancel
+timers on unmount.
+
 ### Shared interface states
 
 Use skeletons matching the layout while loading. For empty lists, explain how to get started and

@@ -1,7 +1,130 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { browserAccount } from "./browser-account";
 import { inboxCode, latestMessage, waitForDeliverySlot } from "./registration";
+
+async function checkVersionCopy(page: Page): Promise<void> {
+  const label = "Copy Application version";
+  const copy = page.getByRole("button", { exact: true, name: label });
+  const version = await page.getByText(/^\d+\.\d+\.\d+/).innerText();
+  const clipboard = await page.evaluateHandle((expected) => {
+    const first = Promise.withResolvers<void>();
+    let writes = 0;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          writes++;
+          if (text !== expected || writes === 2) throw new Error("Copy failed");
+          if (writes === 1) await first.promise;
+        },
+      },
+    });
+
+    return { count: () => writes, finish: () => first.resolve() };
+  }, version);
+  await page.getByRole("link", { name: "Registration" }).press("Tab");
+  await expect(copy).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText(label);
+  await page.keyboard.press("Enter");
+  await expect(copy).toHaveAttribute("aria-busy", "true");
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Space");
+  expect(await clipboard.evaluate((mock) => mock.count())).toBe(1);
+  await clipboard.evaluate((mock) => mock.finish());
+  const success = page.getByRole("status").filter({ hasText: "Copied Application version." });
+  await expect(success).toBeVisible();
+  await expect(copy).toBeFocused();
+  await expect(success).toHaveCount(0);
+  await copy.click();
+  const failure = page.getByRole("status").filter({ hasText: /Select the value/ });
+  await expect(failure).toBeVisible();
+  await copy.click();
+  await expect(success).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await copy.click();
+  await expect(failure).toBeVisible();
+  await expect(success).toHaveCount(0);
+  await clipboard.dispose();
+}
+
+async function checkCopyReplacement(page: Page): Promise<void> {
+  await page.clock.install();
+  await page.setViewportSize({ height: 640, width: 320 });
+  await page.goto("/admin/about");
+  const clipboard = await page.evaluateHandle(() => {
+    document.documentElement.style.fontSize = "20px";
+    const first = Promise.withResolvers<void>();
+    const writes: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          writes.push(value);
+          if (writes.length === 1) await first.promise;
+          if (writes.length === 3) throw new Error("Copy failed");
+        },
+      },
+    });
+
+    return { finish: () => first.resolve(), writes };
+  });
+
+  // Saving appearance refreshes the current page. Supply synthetic build values on
+  // each refresh so the same button receives new props without a test-only app route.
+  const refresh = async (mode: string, frontend: string): Promise<void> => {
+    await page.route(
+      "**/admin/about",
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text())
+          .replace('"frontend":null', `"frontend":"${frontend}"`)
+          .replace('"commit":null', '"commit":"0123456789ab"');
+        await route.fulfill({ body, response });
+      },
+      { times: 1 },
+    );
+    await page.getByRole("radio", { exact: true, name: mode }).click();
+    await expect(page.getByText(frontend, { exact: true })).toBeVisible();
+  };
+
+  await refresh("Light", "aaaaaaaaaaaa");
+  await expect(page.getByText("0123456789ab")).toBeVisible();
+  const copy = page.getByRole("button", { exact: true, name: "Copy Frontend commit" });
+  const original = await copy.evaluateHandle((button) => button);
+  const result = page.getByRole("status").filter({ hasText: /\S/ });
+  await copy.click();
+  await expect(copy).toHaveAttribute("aria-busy", "true");
+  await refresh("Dark", "bbbbbbbbbbbb");
+  await clipboard.evaluate((mock) => mock.finish());
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  // Sample immediately so a stale success cannot expire while the assertion retries.
+  expect(await copy.getAttribute("aria-busy")).not.toBe("true");
+  expect(await result.count()).toBe(0);
+  await copy.click();
+  await expect(result).toHaveText("Copied Frontend commit.");
+  await refresh("System", "000000000000");
+  expect(await copy.evaluate((button, previous) => button === previous, original)).toBe(true);
+  expect(await result.count()).toBe(0);
+  await copy.click();
+  const failure = result.filter({ hasText: /Select the value/ });
+  await expect(failure).toBeVisible();
+  await page.clock.fastForward(2100);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(failure).toBeVisible();
+  await expect(page.getByText("0123456789ab")).toBeVisible();
+  expect(await clipboard.evaluate((mock) => mock.writes)).toEqual([
+    "aaaaaaaaaaaa",
+    "bbbbbbbbbbbb",
+    "000000000000",
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await original.dispose();
+  await clipboard.dispose();
+}
 
 authTest("owner sign-in verifies the email and skips regular recovery setup", async ({ page }) => {
   authTest.setTimeout(60000);
@@ -36,8 +159,18 @@ authTest("owner sign-in verifies the email and skips regular recovery setup", as
   await page.getByRole("heading", { name: "All projects" }).waitFor();
   await page.getByRole("link", { name: "Administration" }).click();
   await page.waitForURL("**/admin/about");
-  await expect(page.getByRole("button", { name: "Copy Application version" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Copy .*commit/i })).toHaveCount(0);
+  await authTest.step("copy the application version without overlapping writes", () =>
+    checkVersionCopy(page),
+  );
+  await authTest.step("replacing a commit discards old writes and timers", async () => {
+    const tab = await page.context().newPage();
+    try {
+      await checkCopyReplacement(tab);
+    } finally {
+      await tab.close();
+    }
+  });
   await page.getByRole("link", { name: "Registration" }).click();
   const disabled = page.getByRole("radio", { name: "Disabled" });
   const save = page.getByRole("button", { name: "Save changes" });

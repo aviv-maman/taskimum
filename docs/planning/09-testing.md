@@ -932,6 +932,10 @@ shared workspaces are introduced.
   Distinguish individual wrapped codes and read all button labels. Verify **Replace codes** opens
   the warning and only **Generate new codes** confirms replacement. Check keyboard selection and
   exactly one code per line in copied and downloaded text.
+- Test both [copy button variants](07-ui-ux.md#copy-buttons) with keyboard activation, stable focus
+  and names, exact clipboard contents, pending writes, success expiry and retry. Check missing
+  clipboard support, generic failures and a `NotAllowedError` DOM exception. Verify no legacy copy
+  attempt, duplicate announcement or disclosure of the copied value in feedback.
 - Verify explicit copy, manual selection after clipboard denial, plain-text filename and contents,
   no browser persistence or redisplay via reload or history restoration and no disclosure on
   interrupted responses. Verify plaintext never enters production Next.js caches, screenshots,
