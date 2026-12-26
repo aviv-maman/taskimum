@@ -28,6 +28,7 @@ export async function inboxCode(email: string) {
   }
   throw new Error("Expected an isolated verification message");
 }
+
 export async function beginRegistration(page: Page, path = "/sign-in") {
   // Give real SMTP reservations time to expire between browser projects.
   const inbox = z
@@ -59,9 +60,27 @@ export async function register(page: Page, target?: "/settings/profile" | "/sett
   await page.getByRole("button", { exact: true, name: "Generate recovery codes" }).click();
   let first = "";
   await checkPrivate(async () => {
-    const value = await page.getByRole("textbox", { name: "Recovery codes" }).inputValue();
+    const codes = page.getByRole("textbox", { name: "Recovery codes" });
+    await codes.waitFor();
+    await page.getByRole("button", { name: "Copy codes" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    const selected = await codes.evaluate(async (field) => {
+      await new Promise(requestAnimationFrame);
+      return (
+        field instanceof HTMLTextAreaElement &&
+        field === document.activeElement &&
+        field.readOnly &&
+        !field.spellcheck &&
+        field.autocomplete === "off" &&
+        field.selectionStart === 0 &&
+        field.selectionEnd === field.value.length &&
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      );
+    });
+    const value = await codes.inputValue();
     first = value.slice(0, 39);
     return (
+      selected &&
       value.split("\n").length === 10 &&
       value.split("\n").every((line) => /^[0-9A-F]{4}(?:-[0-9A-F]{4}){7}$/.test(line))
     );

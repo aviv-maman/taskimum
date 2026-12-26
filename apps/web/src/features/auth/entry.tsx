@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -31,6 +32,7 @@ export function Entry({
   const state = useFormState();
   const registering = intent === "register";
   const title = registering ? t("register") : t("signIn");
+
   function start(mode: "sign-in" | "register") {
     setCode("");
     state.cancelWait();
@@ -39,6 +41,7 @@ export function Entry({
     state.setMessage("");
     setUnknown(false);
   }
+
   async function send() {
     const address = normalizeEmail(email);
     if (!address) {
@@ -57,6 +60,7 @@ export function Entry({
     state.setMessage(t(registering ? "registered" : "accepted"));
   }
   const uncertain = t(registering ? "interruptedRegister" : "interruptedSignIn");
+
   async function verify() {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setMessage(t("badCode"));

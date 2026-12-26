@@ -1,4 +1,5 @@
 "use client";
+
 import type { ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -7,6 +8,7 @@ import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
+import type { useFormState } from "./form-state";
 import "./form.css";
 
 export function Panel({
@@ -22,21 +24,19 @@ export function Panel({
 }) {
   return (
     <VStack align="center" className="auth-page" justify="center">
-      <VStack className="auth-panel">
-        <Card padding={6} width="100%">
-          <VStack gap={5}>
-            <Heading level={1}>{title}</Heading>
-            {steps ? (
-              <Stepper activeStep={step} density="balanced" label={title} orientation="horizontal">
-                {steps.map((label, i) => (
-                  <Step key={label} label={label} step={i} />
-                ))}
-              </Stepper>
-            ) : null}
-            {children}
-          </VStack>
-        </Card>
-      </VStack>
+      <Card maxWidth="29rem" padding={6} width="100%">
+        <VStack gap={5}>
+          <Heading level={1}>{title}</Heading>
+          {steps ? (
+            <Stepper activeStep={step} density="balanced" label={title} orientation="horizontal">
+              {steps.map((label, i) => (
+                <Step key={label} label={label} step={i} />
+              ))}
+            </Stepper>
+          ) : null}
+          {children}
+        </VStack>
+      </Card>
     </VStack>
   );
 }
@@ -48,6 +48,7 @@ export function Notice({ message }: { message: string }) {
     </div>
   );
 }
+
 export function Email({
   label,
   value,
@@ -72,6 +73,7 @@ export function Email({
     />
   );
 }
+
 export function Otp({
   value,
   change,
@@ -100,7 +102,6 @@ export function Otp({
   );
 }
 
-import type { useFormState } from "./form-state";
 export function Resend({
   state,
   onClick,

@@ -1,8 +1,10 @@
 "use client";
+
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { useTranslations } from "next-intl";
 import type {
   IssueRecoveryCodesResponse as SetData,
@@ -26,6 +28,7 @@ export function Codes({
   const t = useTranslations("Auth");
   const [message, setMessage] = useState("");
   const text = set.codes.join("\n");
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -34,6 +37,7 @@ export function Codes({
       setMessage(t("copyFailed"));
     }
   }
+
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const link = document.createElement("a");
@@ -45,14 +49,20 @@ export function Codes({
   return (
     <VStack gap={3}>
       <Text as="p">{t("private")}</Text>
-      <textarea
-        aria-label={t("codes")}
+      <TextArea
         autoComplete="off"
-        className="auth-codes"
-        onFocus={(e) => e.currentTarget.select()}
-        readOnly
+        controlClassName="auth-codes"
+        hasSpellCheck={false}
+        isLabelHidden
+        isReadOnly
+        label={t("codes")}
+        onFocus={({ currentTarget }) => {
+          // WebKit places the caret after keyboard focus handlers finish.
+          requestAnimationFrame(() => {
+            if (document.activeElement === currentTarget) currentTarget.select();
+          });
+        }}
         rows={10}
-        spellCheck={false}
         value={text}
       />
       <HStack gap={2} wrap="wrap">
@@ -64,6 +74,7 @@ export function Codes({
     </VStack>
   );
 }
+
 export function SetupCodes({
   initial,
   onboarding,
@@ -89,11 +100,13 @@ export function SetupCodes({
   const first = initial.status === "unissued";
   const broken = initial.status === "inconsistent";
   const uncertain = t(first ? "newUnknown" : "replaceUnknown");
+
   function discard() {
     setCodes(undefined);
     setConfirmation(undefined);
     setStale(true);
   }
+
   async function generate() {
     const selected = confirmation ?? initial;
     const result = await (first
@@ -124,6 +137,7 @@ export function SetupCodes({
     }
     setCodes(result.data);
   }
+
   async function complete() {
     if (!onboarding) {
       setCodes(undefined);

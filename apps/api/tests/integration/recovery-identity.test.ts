@@ -26,12 +26,15 @@ test.beforeAll(prepareRecovery);
 test.afterAll(() => database.close());
 
 const identity = createIdentityService(database.db, env);
+
 const address = () => `${randomUUID()}@example.invalid`;
 const ip = "192.0.2.199";
+
 async function age(email: string) {
   const key = accountKey(env.OTP_RATE_LIMIT_SECRET, "email", email);
   await pool`update otp_limits set request_times=array(select x-interval '61 seconds' from unnest(request_times) x) where identifier=${key}`;
 }
+
 async function recovery() {
   const { context } = await grant();
   const first = await service.write(context, { kind: "issue" }, budget());
@@ -144,6 +147,7 @@ test("HTTP recovery has a generic public response and notifies both addresses on
     service: identity,
     sessions,
   });
+
   const post = (path: string, payload: object) =>
     app.inject({
       headers: { origin: env.APP_URL },

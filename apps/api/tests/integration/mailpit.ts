@@ -8,6 +8,7 @@ const inbox = "http://127.0.0.1:8026/api/v1/messages";
 const messages = z.object({
   messages: z.array(z.object({ ID: z.string(), To: z.array(z.object({ Address: z.string() })) })),
 });
+
 export async function list() {
   return messages.parse(await (await fetch(inbox, { signal: AbortSignal.timeout(1000) })).json())
     .messages;
@@ -31,6 +32,7 @@ export async function startMailpit(args: string[]) {
     child.on("exit", () => resolve());
     child.on("error", () => resolve());
   });
+
   async function close() {
     child.kill();
     await exited;

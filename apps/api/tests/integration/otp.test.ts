@@ -26,15 +26,20 @@ const other = createDatabase(env);
 const pool = database.db.$client;
 const first = createOtpService(database.db, env);
 const second = createOtpService(other.db, env);
+
 const budget = () => requestBudget(new AbortController().signal, 0);
+
 const email = () => `${randomUUID()}@example.invalid`;
+
 const key = (value: string) => accountKey(env.OTP_RATE_LIMIT_SECRET, "email", value);
 const owner = email();
+
 const cooldown = async (address: string) => {
   await pool`update otp_limits set request_times=
  array(select x-interval '61 seconds' from unnest(request_times) x)
  where identifier=${key(address)}`;
 };
+
 const mode = async (value: "open" | "disabled") => {
   await pool`update application_settings set registration_mode=${value} where id=1`;
 };
@@ -139,6 +144,7 @@ test("locked registration rejects a disabled mode or a superseding resend", asyn
 
 test("independent API processes share a cooldown after restart", async () => {
   const address = email();
+
   const run = async () =>
     (
       await promisify(execFile)(
@@ -360,6 +366,7 @@ test("cancelled operations cannot charge or consume", async () => {
 
 test("isolated settings failures suppress registration, never discard reliable sign-in", async () => {
   const ip = "192.0.2.121";
+
   // Hide only the settings table inside the lookup savepoint. Its rollback restores search_path.
   const isolated = () => {
     const b = budget();
@@ -400,6 +407,7 @@ test("a failed accounting write rolls replacement and attempt changes back", asy
   const previous = await first.issue(address, "register", ip, budget());
   assert(previous);
   await cooldown(address);
+
   const failAfterMutation = () => {
     const b = budget();
     const normal = b.beforeStatement;

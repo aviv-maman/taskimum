@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@astryxdesign/core/Button";
@@ -53,6 +54,7 @@ export function Profile({
   const [saved, setSaved] = useState(user.name);
   const [next, setNext] = useState(false);
   const state = useFormState();
+
   async function save() {
     const value = name.trim();
     if (!value || Array.from(value).length > 100) {
@@ -146,6 +148,7 @@ export function AccountLinks() {
     </HStack>
   );
 }
+
 export function Security({
   sessions,
   status,
@@ -159,6 +162,7 @@ export function Security({
   const [change, setChange] = useState(false);
   const [target, setTarget] = useState<string>();
   const state = useFormState();
+
   async function end(id: string) {
     const result = await revoke(id, { confirmed: true });
     if (!result.ok) {
@@ -180,6 +184,7 @@ export function Security({
           row.browserFamily && row.osFamily
             ? `${row.browserFamily} on ${row.osFamily}`
             : t("device");
+
         const date = (value: string) =>
           format.dateTime(new Date(value), {
             dateStyle: "medium",

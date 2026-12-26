@@ -4,6 +4,7 @@ import { sessionCredential, sessionScope } from "@/lib/api/session-cookie";
 import { getWebEnv } from "@/lib/config/env";
 
 const headers = { "Cache-Control": "no-store" };
+
 export async function POST(request: Request) {
   const origin = getWebEnv().APP_URL;
   const site = request.headers.get("sec-fetch-site");

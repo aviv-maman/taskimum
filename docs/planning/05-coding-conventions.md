@@ -14,6 +14,12 @@
 | Comments                              | Explain non-obvious behavior. Omit milestones, dates and change history.    |
 | Dependencies                          | Prefer native capabilities before introducing packages                      |
 
+## Blank lines
+
+Leave one blank line after the last import and before each function declaration or named arrow
+function, including nested functions. Skip the gap at the start of a file or block. Keep comments
+with the declaration they describe.
+
 ## Imports
 
 | Import scenario                | Preferred approach       |
@@ -77,9 +83,14 @@ Inclusion in Biome checks does not authorize sorting order-sensitive data.
 
 ### Import organization
 
-Use one continuous import block with **no blank lines between imports**, including category
-boundaries. Order sortable imports by category, then use natural order within each category and for
-named imports.
+Keep file-level directives such as `"use client"` and `"use server"` together at the top of the
+file. Leave exactly one blank line after the last directive, including before a comment. Set
+[`useImportsFirst`](https://biomejs.dev/linter/rules/use-imports-first/) to `error` so imports
+precede other statements.
+
+Set `sortBareImports: true` and keep `import "server-only"` first when present. Use one continuous
+import block with **no blank lines between imports**. Follow these groups in order, with natural
+sorting within groups and for named imports.
 
 1. Node.js built-ins (`node:fs`)
 2. React and React DOM (`react`, `react/**`, `react-dom`, `react-dom/**`)
@@ -88,11 +99,16 @@ named imports.
 5. Workspace packages (`@taskimum/*`) where permitted
 6. Internal aliases (`@/`, `#modules/`)
 7. Relative paths (`./`, `../`)
+8. [Stylesheets](https://biomejs.dev/assist/actions/organize-imports/javascript/#place-style-imports-last)
+   (`:STYLE:`) from any source
 
-Use inline `type` for mixed imports and `import type` for type-only statements. Preserve side-effect
-import order, including CSS.
+When stylesheet order matters, import a single CSS file and put its `@import` rules in the required
+order, as in [globals.css](../../apps/web/src/styles/globals.css). Use inline `type` for mixed
+imports and `import type` for type-only statements.
 
 ```tsx
+"use client";
+
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";

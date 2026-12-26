@@ -100,7 +100,9 @@ export async function signInRoutes(
     if (reply.statusCode === 200) throw new AuthUnavailable(false);
     return payload;
   });
+
   const trustedIp = (request: FastifyRequest) => trustedAddress(request, env, fromNext);
+
   async function record(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -180,6 +182,7 @@ export async function signInRoutes(
       }
     },
   );
+
   async function sendCode(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -214,6 +217,7 @@ export async function signInRoutes(
     },
     (request, reply) => sendCode(request, reply, request.body.email, request.body.intent),
   );
+
   async function initiatingSession(request: FastifyRequest, reply: FastifyReply, expected: string) {
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     if (!token) throw new SessionRejected();

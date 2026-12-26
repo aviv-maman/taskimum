@@ -22,6 +22,7 @@ const { db } = database;
 const pool = db.$client;
 const single = connectDatabase(env.connection, "taskimum-tests");
 const tag = randomUUID();
+
 const event = () => pool`select 1 from security_events where request_id=${tag}`;
 const signal = new AbortController().signal;
 
@@ -187,6 +188,7 @@ async function conflicts() {
     const ready = Promise.withResolvers<void>();
     let waiting = 0;
     let attempts = 0;
+
     const run = (i: number) =>
       pool.begin("isolation level serializable", async (tx) => {
         attempts++;
@@ -239,6 +241,7 @@ async function silence(mode: "commit" | "statement" | "pipeline") {
     await verifyIdentity(blocked, connection);
     let attempts = 0;
     let pid = 0;
+
     // Warm the prepared statement so no write is waiting for a description.
     const submit = (id: string) =>
       blocked`insert into security_events(event_type,outcome,request_id) values('sign_in','failure',${id})`;

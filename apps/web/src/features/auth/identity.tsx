@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -51,7 +52,9 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
           ? steps.length - 2
           : steps.length - 1;
   const submitting = step === "new";
+
   const existing = () => location.replace("/sign-in?existing=1");
+
   function unknown() {
     state.cancelWait();
     if (session) {
@@ -63,6 +66,7 @@ export function Identity({ session, onReturn }: { session?: Session; onReturn: (
     setSaved("");
     state.setMessage(t("unknown"));
   }
+
   async function submit(resend = false) {
     if (!email || !replacementEmail || replacementEmail === email) {
       state.setMessage(t("badEmail"));

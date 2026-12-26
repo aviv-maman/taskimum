@@ -30,6 +30,7 @@ export function createDelivery(
       /* Diagnostics must not change an established result. */
     }
   }
+
   function reserve() {
     if (closed) return;
     const time = now();
@@ -39,6 +40,7 @@ export function createDelivery(
     const slot = { active: false, until: Infinity };
     slots.add(slot);
     let finished = false;
+
     function finish(hold: boolean) {
       if (finished) return false;
       finished = true;
@@ -75,10 +77,12 @@ export function createDelivery(
       release: () => finish(false),
     };
   }
+
   function stop() {
     closed = true;
     slots.clear();
   }
+
   async function close(cancel = false) {
     stop();
     if (cancel) shutdown.abort();

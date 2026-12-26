@@ -51,6 +51,7 @@ export async function identityRoutes(
   const api = app.withTypeProvider<ZodTypeProvider>();
   protectedHttp(app, env.APP_URL);
   api.addHook("onClose", async () => events.close());
+
   async function handle(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -68,6 +69,7 @@ export async function identityRoutes(
     if (step !== "finish" && !slot) return sendProblem(reply, 503);
     const eventType = change ? "email_change" : "account_recovery";
     let userId: string | null = null;
+
     const record = (outcome: "success" | "failure" | "blocked") =>
       events.record(
         {
@@ -80,6 +82,7 @@ export async function identityRoutes(
         },
         budget,
       );
+
     async function reject() {
       await record("failure");
       return reply.code(400).type("application/problem+json").send({

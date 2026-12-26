@@ -8,6 +8,7 @@ async function start() {
   const database = createDatabase(env);
   const app = buildApi(env, database);
   let closing = false;
+
   async function shutdown() {
     if (closing) return;
     closing = true;

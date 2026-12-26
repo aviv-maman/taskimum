@@ -5,6 +5,7 @@ import type { Budget } from "./auth.repository.ts";
 import { classifyCodes, generateCodes } from "./recovery-codes.ts";
 
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
+
 export async function lockOwner(tx: Transaction, budget: Budget) {
   await budget.beforeStatement(tx);
   const [settings] = await tx

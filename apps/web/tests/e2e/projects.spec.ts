@@ -54,6 +54,7 @@ authTest(
         const data = await read.json();
         if (!data.sessionId || Object.keys(data).sort().join() !== "renewAfter,sessionId,user")
           return false;
+
         const renew = (mode: string, include: boolean) =>
           fetch(`${current}/renew`, {
             body: JSON.stringify({ mode }),

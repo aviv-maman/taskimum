@@ -212,6 +212,7 @@ test("verification matrix accepts exactly the six valid null patterns", async ()
 test("accounting, events and expiry checks reject invalid records", async () => {
   await pool.begin(async (tx) => {
     const identifier = randomBytes(32);
+
     const invalid = async (statement: string) =>
       assert.rejects(
         tx.savepoint(async (s) => {

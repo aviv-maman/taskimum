@@ -12,9 +12,6 @@
     padding: 2rem var(--gutter);
     overflow-wrap: anywhere;
   }
-  .auth-panel {
-    inline-size: min(100%, 29rem);
-  }
   .auth-otp {
     display: grid;
     gap: 0.5rem;
@@ -37,16 +34,8 @@
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
-  .auth-codes {
-    display: block;
-    inline-size: 100%;
+  .auth-codes textarea {
     font-size: clamp(0.7rem, 2.5vw, 1rem);
-    line-height: 1.8;
-    background: var(--canvas);
-    color: var(--ink);
-    padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
     white-space: pre;
     overflow: auto;
     user-select: all;

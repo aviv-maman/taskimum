@@ -5,19 +5,17 @@ import { join, resolve } from "node:path";
 
 mkdirSync(".tmp-review", { recursive: true });
 const cwd = mkdtempSync(resolve(".tmp-review", "boundaries-"));
+const biome = resolve("node_modules/@biomejs/biome/bin/biome");
+
 function fixture(file: string, source: string) {
   writeFileSync(join(cwd, file), `${source}\n`);
 }
+
 function verify(file: string, source: string, rule?: string, gap = false, configured = false) {
   fixture(file, source);
   const result = spawnSync(
     process.execPath,
-    [
-      resolve("node_modules/@biomejs/biome/bin/biome"),
-      "lint",
-      ...(configured ? [] : [`--only=${rule ?? "style/noRestrictedImports"}`]),
-      file,
-    ],
+    [biome, "lint", ...(configured ? [] : [`--only=${rule ?? "style/noRestrictedImports"}`]), file],
     { cwd, encoding: "utf8" },
   );
   const output = result.stdout + result.stderr;
@@ -42,6 +40,32 @@ try {
   const web = "apps/web/src/lib/example.ts";
   const api = "apps/api/src/example.ts";
   // Exercise the configured severity and scope, without forcing a rule on via --only.
+  fixture("apps/web/src/lib/types.ts", "export type Label = string;");
+  const typeImport = 'import type { Label } from "./types";';
+  const content = "export type Props = { label: Label };";
+  verify(web, `"use client";\n\n${typeImport}\n${content}`, undefined, false, true);
+  verify(web, `${content}\n${typeImport}`, "style/useImportsFirst", false, true);
+
+  const imports = [
+    'import "server-only";',
+    'import { readFile } from "node:fs";',
+    'import { cache } from "react";',
+    'import { headers } from "next/headers";',
+    'import { z } from "zod";',
+    'import { shared } from "@taskimum/shared";',
+    'import { env } from "@/config";',
+    'import { local } from "./local";',
+    'import "theme/base.css";',
+    'import "@/styles/base.css";',
+    'import "./base.css";',
+  ];
+  const sorted = execFileSync(
+    process.execPath,
+    [biome, "check", "--write", "--only=assist/source/organizeImports", `--stdin-file-path=${web}`],
+    { cwd, encoding: "utf8", input: `${imports.toReversed().join("\n")}\n` },
+  );
+  assert.equal(sorted, `${imports.join("\n")}\n`);
+
   for (const client of ["db", "tx"]) {
     for (const [mutation, rule] of [
       ["delete(rows)", "suspicious/noDrizzleDeleteWithoutWhere"],

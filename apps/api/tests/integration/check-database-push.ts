@@ -171,6 +171,7 @@ try {
       OTP_RATE_LIMIT_SECRET: randomBytes(32).toString("base64"),
     });
     const database = createDatabase(settings);
+
     async function checkDisplay() {
       const [row] = await database.db.$client`select current_setting('IntervalStyle') as style,
         current_setting('quote_all_identifiers') as quoted`;

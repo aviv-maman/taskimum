@@ -44,6 +44,7 @@ export function mutationError(request: FastifyRequest, origin: string) {
 export function deliverySignal(request: FastifyRequest, reply: FastifyReply) {
   const controller = new AbortController();
   const signal = request.signal;
+
   const cancel = () => controller.abort();
   if (signal.aborted) cancel();
   else {
