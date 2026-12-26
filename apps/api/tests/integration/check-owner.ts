@@ -11,9 +11,11 @@ const env = readEnv(testSettings());
 const db = createDatabase(env);
 const other = createDatabase(env);
 const pool = db.db.$client;
+
 const budget = () => requestBudget(new AbortController().signal, 0);
 const email = "owner@example.test";
 let warnings = 0;
+
 const warn = () => {
   warnings++;
 };

@@ -34,6 +34,7 @@ type Consumed = { email: string } & (
   | { kind: "sign-in"; userId: string; authVersion: bigint }
 );
 type Operation = Intent | SessionContext;
+
 async function validateOperation(
   tx: Parameters<Budget["beforeStatement"]>[0],
   email: string,
@@ -98,6 +99,7 @@ export function createOtpService(
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
+
   async function consume(
     email: string,
     intent: Operation,

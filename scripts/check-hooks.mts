@@ -39,7 +39,9 @@ if (process.argv.includes("--committed")) checkModes(process.cwd());
 const root = resolve(".tmp-review");
 mkdirSync(root, { recursive: true });
 const cwd = mkdtempSync(join(root, "hooks-"));
+
 const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
+
 function run(args: string[], expected: RegExp, success = false) {
   const result = spawnSync("git", ["hook", "run", ...args], { cwd, encoding: "utf8" });
   const output = result.stdout + result.stderr;
@@ -52,6 +54,7 @@ try {
   git("config", "user.name", "Hook tests");
   git("config", "user.email", "tests@example.invalid");
   git("config", "commit.gpgSign", "false");
+
   const files = (...args: string[]) =>
     execFileSync("git", ["ls-files", "-z", ...args], { encoding: "utf8" })
       .split("\0")
@@ -65,6 +68,7 @@ try {
     copyFileSync(file, target);
   }
   git("config", "core.hooksPath", "custom");
+
   const install = () => spawnSync(process.execPath, ["scripts/install-hooks.mts"], { cwd });
   assert.equal(install().status, 1);
   assert.equal(git("config", "--get", "core.hooksPath").trim(), "custom");
@@ -89,12 +93,14 @@ try {
   checkModes(cwd);
   git("switch", "-qc", "test/hooks");
   const input = join(cwd, ".git/push");
+
   const push = (updates: string[], expected: RegExp, success = false) => {
     writeFileSync(input, `${updates.join("\n")}\n`);
     run([`--to-stdin=${input}`, "pre-push"], expected, success);
   };
   const tip = git("rev-parse", "HEAD").trim();
   const zero = "0".repeat(tip.length);
+
   const update = (id: string) => `refs/heads/test/hooks ${id} refs/heads/feature ${zero}`;
   push([update(tip), `(delete) ${zero} refs/heads/main ${tip}`], /open a PR/);
   push([`(delete) ${zero} refs/heads/old ${tip}`], /^$/, true);
@@ -169,6 +175,7 @@ try {
   git("restore", "--staged", ".");
   writeFileSync(join(cwd, "apps/api/.env.test"), "NODE_ENV=test\n");
   run(["pre-commit"], /structure differs/);
+
   const title = (value: string) =>
     spawnSync(process.execPath, ["scripts/check-subject.mts"], {
       cwd,

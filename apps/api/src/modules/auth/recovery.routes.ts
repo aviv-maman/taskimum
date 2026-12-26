@@ -40,6 +40,7 @@ export async function recoveryRoutes(
   const api = app.withTypeProvider<ZodTypeProvider>();
   api.addHook("onClose", async () => events.close());
   protectedHttp(app, env.APP_URL);
+
   async function authenticate(request: FastifyRequest, reply: FastifyReply, expected?: string) {
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     if (!token) throw new SessionRejected();
@@ -62,6 +63,7 @@ export async function recoveryRoutes(
       return service.status(context, budget);
     },
   );
+
   async function write(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -70,6 +72,7 @@ export async function recoveryRoutes(
   ) {
     const { context, budget } = await authenticate(request, reply, expected);
     if (action.kind === "issue") return service.write(context, action, budget);
+
     const record = (outcome: "blocked" | "success" | "failure") =>
       events.record(
         {

@@ -4,9 +4,12 @@ import { check, customType, inet, text, timestamp, uuid } from "drizzle-orm/pg-c
 export const binary = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
 });
+
 export const id = () => uuid().primaryKey().default(sql`uuidv7()`);
+
 // Keep microseconds on the wire, including timestamps used in authorization.
 export const instant = (name: string) => timestamp(name, { mode: "string", withTimezone: true });
+
 export const timestamps = () => ({
   createdAt: instant("created_at").notNull().defaultNow(),
   updatedAt: instant("updated_at").notNull().defaultNow(),

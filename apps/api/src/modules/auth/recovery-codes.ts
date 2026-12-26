@@ -49,6 +49,7 @@ export function classifyCodes(userId: string, complete: boolean, rows: RecordRow
 }
 
 const synthetic = Buffer.alloc(32);
+
 export function matchCode(value: string, userId: string | undefined, rows: RecordRow[]) {
   if (!savedCode.safeParse(value).success) return;
   const id = userId ?? "00000000-0000-0000-0000-000000000000";

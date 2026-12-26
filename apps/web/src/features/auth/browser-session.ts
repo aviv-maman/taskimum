@@ -1,4 +1,5 @@
 "use client";
+
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { GetCurrentSessionResponse as Session } from "@/lib/api/generated/types.gen";
 import { current } from "@/lib/api/session-paths";
@@ -8,6 +9,7 @@ const channelName = "taskimum.auth";
 const signals = ["sign-in", "sign-out", "replacement", "account-change"] as const;
 type Signal = (typeof signals)[number];
 let channel: BroadcastChannel | undefined;
+
 export function broadcast(type: Signal) {
   try {
     if (channel) channel.postMessage(type);
@@ -29,6 +31,7 @@ let busy: Promise<Observation | undefined> | undefined;
 let cooldown = 0;
 let schedule: string | null = null;
 let due = Infinity;
+
 // Only the server's wall clock shares a time base with renewAfter.
 function scheduleRenewal(after: string | null, serverTime: number) {
   schedule = after;
@@ -40,6 +43,7 @@ function scheduleRenewal(after: string | null, serverTime: number) {
 let recovery: "reconcile" | "cookie-only" | undefined;
 let generation = 0;
 let identity: string | undefined;
+
 export function reset(nextIdentity?: string) {
   ++generation;
   identity = nextIdentity;
@@ -47,6 +51,7 @@ export function reset(nextIdentity?: string) {
   cooldown = 0;
   recovery = undefined;
 }
+
 async function contact(mode: "renew" | "cookie-only" | "reconcile") {
   const renewing = mode !== "reconcile";
   const reply = await fetch(renewing ? `${current}/renew` : current, {
@@ -98,6 +103,7 @@ class RetryLater extends Error {
     this.wait = seconds;
   }
 }
+
 async function coordinate(renew = false): Promise<Observation | undefined> {
   if (busy) {
     const previous = generation;
@@ -108,6 +114,7 @@ async function coordinate(renew = false): Promise<Observation | undefined> {
   if (performance.now() < cooldown) return;
   const started = generation;
   const mode = renew ? (recovery ?? "renew") : "reconcile";
+
   const operation = async () => {
     try {
       if (mode !== "reconcile") {
@@ -150,22 +157,26 @@ async function observeBrowser() {
   if (busy) await busy;
   return coordinate();
 }
+
 export async function leaveOnboarding(expected: string, returnTo: string) {
   const result = await observeBrowser();
   location.replace(
     result?.sessionId === expected && result.onboardingComplete ? destination(returnTo) : "/",
   );
 }
+
 export async function confirmBrowser(expected?: string) {
   const result = await observeBrowser();
   return result !== undefined && (result?.sessionId ?? undefined) === expected;
 }
 export const Private = createContext<Session | null>(null);
+
 export function useSession() {
   const session = useContext(Private);
   if (!session) throw new Error("Missing authenticated layout");
   return session;
 }
+
 export function useBrowserSession(session: Session | null, serverTime: number) {
   const container = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState(false);
@@ -177,13 +188,16 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
     scheduleRenewal(session?.renewAfter ?? null, serverTime);
     let active = true;
     const root = container.current;
+
     function hide() {
       if (root) root.hidden = true;
     }
+
     function suspend() {
       hide();
       reset();
     }
+
     async function reconcile() {
       hide();
       const result = await coordinate();
@@ -202,13 +216,16 @@ export function useBrowserSession(session: Session | null, serverTime: number) {
         setHidden(false);
       }
     }
+
     function restored(event: PageTransitionEvent) {
       if (event.persisted) location.reload();
     }
+
     function focus() {
       if (document.visibilityState === "visible") void reconcile();
       else hide();
     }
+
     function interact(event: Event) {
       if (
         !session ||

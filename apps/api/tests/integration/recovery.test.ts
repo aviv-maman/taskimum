@@ -63,8 +63,10 @@ test("only one issuance or regeneration commits and confirmation uses the curren
   assert(current.every((row) => rows.every((old) => old.id !== row.id)));
   assert(first.codes.every((code) => !matchCode(code, userId, current)));
   await assert.rejects(service.confirm(context, first.setVersion, budget()), CodesChanged);
+
   const confirm = () => service.confirm(context, second.value.setVersion, budget());
   await Promise.all([confirm(), confirm()]);
+
   const stamp = async () =>
     (await pool`select onboarding_completed_at::text as stamp from users where id=${userId}`)[0]
       ?.stamp;
@@ -114,6 +116,7 @@ test("lost commit acknowledgements withhold recovery sets without replay", async
   const fault = await lostCommit(env);
   try {
     const interrupted = createRecoveryService(fault.db, () => {});
+
     const uncertain = (error: unknown) => error instanceof AuthUnavailable && error.uncertain;
     await assert.rejects(interrupted.write(context, issue, budget()), uncertain);
     const status = await service.status(context, budget());
@@ -154,6 +157,7 @@ test("onboarding binds forms to the initiating session and notifications contain
   try {
     const { context, headers, form } = await grant();
     const other = await grant();
+
     const post = (url: string, payload: object, h = headers) =>
       app.inject({ headers: h, method: url === rename ? "PATCH" : "POST", payload, url });
     for (const [url, body] of [

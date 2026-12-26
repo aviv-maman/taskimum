@@ -28,6 +28,7 @@ type Identity = {
 };
 
 type User = NonNullable<Awaited<ReturnType<typeof lockAccount>>>;
+
 function metadata(
   { id, email, name, onboardingComplete, owner }: User,
   { sessionId, renewAfter }: { sessionId: string; renewAfter: string | null },
@@ -47,6 +48,7 @@ export function createSessionService(db: SessionDatabase) {
     budget.check();
     return { ...session, discard: () => discardUndelivered(db, user.id, sessionId, budget), token };
   }
+
   async function authenticate(
     digest: Buffer,
     expectedSessionId: string | undefined,
@@ -104,6 +106,7 @@ export function createSessionService(db: SessionDatabase) {
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
+
   async function current(digest: Buffer, budget: Budget) {
     try {
       const row = await lookupSession(db, digest, budget);
@@ -143,6 +146,7 @@ export function createSessionService(db: SessionDatabase) {
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
+
   async function list(digest: Buffer, budget: Budget) {
     const session = await current(digest, budget);
     if (!session) return;

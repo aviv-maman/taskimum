@@ -97,6 +97,7 @@ export function buildApp(
     });
     const querystring = z.strictObject({});
     const failures = { 400: problem, 500: problem, 503: problem };
+
     const probe = (operationId: string) => ({
       config: { rateLimit: false },
       schema: {

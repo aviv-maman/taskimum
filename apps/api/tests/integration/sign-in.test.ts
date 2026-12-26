@@ -28,6 +28,7 @@ const headers = {
   origin: env.APP_URL,
   "user-agent": "Windows NT Chrome/9 Edg/8",
 };
+
 const address = () => `${randomUUID()}@example.invalid`;
 
 test.beforeAll(async () => {
@@ -61,6 +62,7 @@ function isolated(
     service: operations,
     sessions: sessionService,
   });
+
   const post = (
     url: string,
     payload: object | string,
@@ -75,6 +77,7 @@ test("interruption before cookie delivery discards only the committed session an
   assert(user);
   const proof = { authVersion: 0n, email, kind: "sign-in" as const, userId: user.id };
   const manager = createSessionService(database.db);
+
   const create = () => manager.signIn(proof, {}, requestBudget(new AbortController().signal, 0));
   const other = await create();
   const old = await create();
@@ -104,6 +107,7 @@ test("interruption before cookie delivery discards only the committed session an
     if (reply.statusCode === 200) throw new Error("Synthetic serialization failure");
     return payload;
   });
+
   const remaining = async () =>
     (await pool`select id from sessions where user_id=${user.id}`).map((row) => row.id);
   try {
@@ -346,6 +350,7 @@ test("a session appearing during entry prevents switching before OTP consumption
     await setImmediate();
     const [first, second] = sent;
     assert(first && second);
+
     const submit = (message: Message, cookie?: string) =>
       post(
         sessions,
@@ -466,6 +471,7 @@ test("eligible and suppressed bursts share availability and public responses", a
 test("reauthentication checks session continuity before accounting and replaces only the initiating session", async () => {
   const { app, post, sent } = isolated(true);
   const email = address();
+
   const budget = () => requestBudget(new AbortController().signal, 0);
   const service = createSessionService(database.db);
   const [user] = await pool<
@@ -476,6 +482,7 @@ test("reauthentication checks session continuity before accounting and replaces 
   const first = await service.signIn(identity, {}, budget());
   const second = await service.signIn(identity, {}, budget());
   assert(first && second);
+
   const snapshot = async () =>
     pool`select last_login_at::text,updated_at::text from users where id=${user.id}`;
   const before = await snapshot();

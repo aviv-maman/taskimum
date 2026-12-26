@@ -23,3 +23,7 @@
   [`INITIAL_OWNER_EMAIL`](docs/planning/08-security.md#initial-application-owner). Set
   [`INITIAL_REGISTRATION_MODE`](docs/planning/08-security.md#registration) to `open` or `disabled`
   to control whether new users can register.
+
+### Fixed
+
+- Moving keyboard focus to the recovery codes in WebKit now selects all ten codes for copying.

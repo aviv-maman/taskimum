@@ -17,6 +17,7 @@ authTest("renewal ignores fast, slow and changing browser clocks", async ({ page
   const dark = page.getByRole("radio", { name: "Dark" });
   await dark.click();
   await expect(dark).toBeChecked();
+
   const interact = () => page.keyboard.press("Shift");
   await interact();
   await interact();
@@ -81,6 +82,7 @@ authTest(
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect.poll(() => calls.length).toBe(1);
     await expect(appearance).toBeVisible();
+
     const interaction = () => page.keyboard.press("Shift");
     const failure = page.waitForResponse(`${current}/renew`);
     await interaction();

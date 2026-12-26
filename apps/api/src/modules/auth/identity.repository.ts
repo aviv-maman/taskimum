@@ -9,6 +9,7 @@ import type { SessionDatabase } from "./session.repository.ts";
 
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
 type Scope = Parameters<typeof accountKey>[1];
+
 export async function ownerAddress(db: SessionDatabase) {
   const [owner] = await db
     .select({ email: users.email })

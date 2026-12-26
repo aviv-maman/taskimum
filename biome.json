@@ -7,16 +7,18 @@
           "level": "on",
           "options": {
             "groups": [
+              "server-only",
               ":NODE:",
-              ["react", "react/**", "react-dom", "react-dom/**"],
-              ["next", "next/**"],
-              [":PACKAGE:", "!@taskimum/**"],
-              "@taskimum/**",
-              ":ALIAS:",
-              ":PATH:"
+              ["react", "react/**", "react-dom", "react-dom/**", "!:STYLE:"],
+              ["next", "next/**", "!:STYLE:"],
+              [":PACKAGE:", "!@taskimum/**", "!:STYLE:"],
+              ["@taskimum/**", "!:STYLE:"],
+              [":ALIAS:", "!:STYLE:"],
+              [":PATH:", "!:STYLE:"],
+              ":STYLE:"
             ],
             "identifierOrder": "natural",
-            "sortBareImports": false
+            "sortBareImports": true
           }
         },
         "useSortedAttributes": {
@@ -93,6 +95,7 @@
       "style": {
         "noNonNullAssertion": "error",
         "useExportType": "error",
+        "useImportsFirst": "error",
         "useImportType": "error"
       },
       "suspicious": {

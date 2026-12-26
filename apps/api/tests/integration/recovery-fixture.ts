@@ -14,8 +14,10 @@ export function recoveryFixture() {
   const database = createDatabase(env);
   const pool = database.db.$client;
   const sessions = createSessionService(database.db);
+
   const budget = () => requestBudget(new AbortController().signal, 0);
   const service = createRecoveryService(database.db, () => {});
+
   async function user() {
     const email = `${randomUUID()}@example.invalid`;
     const [row] = await pool<
@@ -24,6 +26,7 @@ export function recoveryFixture() {
     assert(row);
     return row.id;
   }
+
   async function grant(id?: string, age = 0) {
     const userId = id ?? (await user());
     const token = newSessionToken();
@@ -35,11 +38,13 @@ export function recoveryFixture() {
       headers: { cookie: `taskimum.session_token=${token.value}`, origin: env.APP_URL },
     };
   }
+
   async function records(userId: string) {
     return pool<
       { id: string; userId: string; slot: number; codeDigest: Buffer }[]
     >`select id,user_id as "userId",slot,code_digest as "codeDigest" from recovery_codes where user_id=${userId}`;
   }
+
   async function prepareRecovery() {
     await database.initialize();
     test.skip(!(await hasDisposableDatabase(pool)), "Requires the isolated integration cluster");

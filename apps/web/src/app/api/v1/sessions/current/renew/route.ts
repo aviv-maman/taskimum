@@ -3,6 +3,7 @@ import { renewSession } from "@/lib/api/client";
 
 const headers = { "Cache-Control": "no-store" };
 const input = z.strictObject({ mode: z.enum(["renew", "cookie-only"]) });
+
 export async function POST(request: Request) {
   if (
     request.headers.get("x-taskimum-action") !== "renew" ||

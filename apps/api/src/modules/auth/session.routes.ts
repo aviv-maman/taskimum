@@ -44,6 +44,7 @@ export async function sessionRoutes(
 ) {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const origin = env.APP_URL;
+
   const read = (request: FastifyRequest) => readSessionCookie(origin, request.raw.headers.cookie);
   api.addHook("onClose", async () => events.close());
   api.addHook("onRequest", async (request, reply) => {

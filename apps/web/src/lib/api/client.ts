@@ -62,6 +62,7 @@ type Failure = {
   wait: number;
 };
 export type Result<T> = Failure | { ok: true; data: T };
+
 export function failure(status = 503): Failure {
   return {
     code: status === 401 ? "UNAUTHORIZED" : status === 403 ? "FORBIDDEN" : "UNAVAILABLE",
@@ -105,6 +106,7 @@ type Mutation = {
   body: object;
   cookie?: "issue" | "renew" | "remove" | "sign-out";
 };
+
 export async function callApi<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -203,13 +205,16 @@ export const currentSession = cache(async () => {
     sessionSchema,
   );
 });
+
 export const registrationAvailable = () =>
   callApi(
     "/api/v1/auth/registration-availability" satisfies Api.GetRegistrationAvailabilityData["url"],
     available,
   );
+
 export const recoveryStatus = () =>
   callApi("/api/v1/recovery-codes/status" satisfies Api.RecoveryCodeStatusData["url"], status);
+
 export const listSessions = () =>
   callApi("/api/v1/sessions" satisfies Api.ListSessionsData["url"], list);
 

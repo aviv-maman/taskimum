@@ -1,4 +1,5 @@
 "use client";
+
 import { type ReactNode, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { useTranslations } from "next-intl";
@@ -6,11 +7,13 @@ import { Boundary } from "./browser";
 import { Codes } from "./codes";
 import { type Outcome, Show } from "./completion-state";
 import { Notice, Panel } from "./form";
+
 // The initiating page can unmount when the Server Action expires its cookie.
 export function Completion({ children }: { children: ReactNode }) {
   const [outcome, show] = useState<Outcome>();
   const t = useTranslations("Auth");
   if (!outcome) return <Show value={show}>{children}</Show>;
+
   const next = () => location.replace("/sign-in?existing=1");
   return (
     <Boundary session={null}>

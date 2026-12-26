@@ -102,6 +102,7 @@ const subjects = {
   registration: "Your Taskimum registration code",
   "sign-in": "Your Taskimum sign-in code",
 };
+
 export function smtpSender(settings: EmailSettings) {
   const client = transport(settings);
   const { from } = settings;

@@ -1,4 +1,5 @@
 "use client";
+
 import { type ReactNode, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -10,6 +11,7 @@ import { signOut, signOutAll } from "./actions";
 import { broadcast, confirmBrowser, Private, reset, useBrowserSession } from "./browser-session";
 import { useCompletion } from "./completion-state";
 import { Notice, Panel } from "./form";
+
 export function Unavailable() {
   const t = useTranslations("Auth");
   return (
@@ -46,6 +48,7 @@ export function Exit({ all = false, dirty = false }: { all?: boolean; dirty?: bo
   const [message, setMessage] = useState("");
   const show = useCompletion();
   const label = all ? t("all") : t("signOut");
+
   async function leave() {
     if (pending) return;
     if (!confirm && (all || dirty)) {

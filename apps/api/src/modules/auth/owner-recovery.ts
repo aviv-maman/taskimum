@@ -23,6 +23,7 @@ export async function recoverOwner(
   });
   const service = createIdentityService(database.db, env);
   const send = smtpSender(env.smtp);
+
   const record = (outcome: "blocked" | "failure" | "success", userId: string | null = null) =>
     events.record(
       {

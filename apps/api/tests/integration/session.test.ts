@@ -24,9 +24,11 @@ const env = readEnv(testSettings());
 const database = createDatabase(env);
 const pool = database.db.$client;
 const service = createSessionService(database.db);
+
 const budget = () => requestBudget(new AbortController().signal, 0);
 const path = "/api/v1/sessions/current";
 const key = "taskimum.session_token=";
+
 function isolated(operations = service) {
   const app = buildApp(env);
   app.register(sessionRoutes, {
@@ -83,6 +85,7 @@ test("session creation rechecks the original identity and commits sign-in timest
   assert(stored.token_digest.equals(token.digest));
   assert(new Date(stored.expires_at).getTime() === first.expiresAt.getTime());
   const app = isolated();
+
   const read = (value: string) => app.inject({ headers: { cookie: key + value }, url: path });
   try {
     const response = await read(first.token);
@@ -169,6 +172,7 @@ test("raw cookie checks precede lookup and outages keep the browser credential",
   const address = await app.listen({ host: "127.0.0.1", port: 0 });
   const first = key + newSessionToken().value;
   const second = key + newSessionToken().value;
+
   function read(fields: string[]) {
     return new Promise<number | undefined>((resolve, reject) => {
       const headers = [
@@ -216,6 +220,7 @@ async function grant(identity: Awaited<ReturnType<typeof account>>, age = 26) {
 test("concurrent renewal extends once and cookie recovery is read-only even under a lock", async () => {
   const identity = await account();
   const token = await grant(identity);
+
   const state = async () => {
     const [row] =
       await pool`select xmin::text as revision,created_at::text as created,expires_at=updated_at+interval '168 hours' as extended,
@@ -254,6 +259,7 @@ test("session management isolates users, preserves the initiating cookie and rev
   const stranger = await grant(await account());
   const app = isolated();
   const headers = { cookie: key + initiator.value, origin: env.APP_URL };
+
   const post = (suffix: string, payload: object = { confirmed: true }, origin = env.APP_URL) =>
     app.inject({
       headers: { ...headers, origin },
@@ -379,6 +385,7 @@ test("revocation reconciliation distinguishes missing, active and expired sessio
   await pool.begin(async (tx) => {
     const [row] = await tx`select pg_backend_pid() as pid`;
     assert(row);
+
     const observe = (id: string) =>
       sessionPresent(database.db, row.pid, identity.userId, id, budget());
     assert.equal(await observe(active.id), true);
@@ -479,6 +486,7 @@ test("freshness is sampled after locking and a renewal cannot restore it", async
     await pool`insert into sessions(user_id,token_digest,created_at,updated_at,expires_at)
       values (${identity.userId},${token.digest},now()-${seconds}::int*interval '1 second',now(),now()+interval '1 hour')`;
     const session = await service.authenticate(token.digest, undefined, budget());
+
     const check = async () =>
       database.db.transaction(async (tx) => {
         const locked = await lockIdentity(tx, session, budget());

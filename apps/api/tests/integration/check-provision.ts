@@ -12,12 +12,14 @@ assert.equal(process.env.GITHUB_JOB, "integration");
 const { connection } = migrationSettings("migrate-test");
 const sql = connectDatabase(connection, "taskimum-migrations");
 const database = connection.database;
+
 const verify = () => sql.begin("read only", (tx) => verifyPermissions(tx, database));
 const expected = readMigrationFiles({ migrationsFolder: "src/db/migrations" }).map((f) => [
   f.hash,
   f.folderMillis,
 ]);
 assert(expected.length);
+
 async function history(entries: typeof expected) {
   const rows =
     await sql`select hash,created_at from drizzle.__drizzle_migrations order by created_at`;

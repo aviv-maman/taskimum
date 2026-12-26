@@ -32,8 +32,10 @@ export function statementFailure(error: unknown) {
 // Check before starting work, between statements and before leaving the transaction callback.
 export function requestBudget(signal: AbortSignal, elapsedTime: number) {
   const deadline = performance.now() + handlerTimeout - elapsedTime;
+
   const remaining = () => Math.max(0, Math.floor(deadline - performance.now()));
   let attempted = false;
+
   function check() {
     signal.throwIfAborted();
     if (!remaining()) throw new Error("Request deadline reached");

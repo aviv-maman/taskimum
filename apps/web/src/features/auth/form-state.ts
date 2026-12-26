@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
@@ -10,6 +11,7 @@ export function normalizeEmail(input: string) {
     ? value
     : "";
 }
+
 export function useFormState() {
   const t = useTranslations("Auth");
   const [message, setMessage] = useState("");
@@ -18,10 +20,12 @@ export function useFormState() {
   const [seconds, setSeconds] = useState(0);
   const deadline = useRef(0);
   const cooling = seconds > 0;
+
   function cancelWait() {
     deadline.current = 0;
     setSeconds(0);
   }
+
   function wait(delay = 60) {
     deadline.current = performance.now() + delay * 1000;
     setSeconds(delay);
@@ -34,6 +38,7 @@ export function useFormState() {
     }, 500);
     return () => clearInterval(timer);
   }, [cooling]);
+
   function error(result: Extract<Result<never>, { ok: false }>, unknown = t("unavailable")) {
     if (result.status === 429) {
       wait(result.wait || 30);
@@ -44,6 +49,7 @@ export function useFormState() {
     else if (result.status === 409) setMessage(t("changed"));
     else setMessage(unknown);
   }
+
   async function run(work: () => Promise<void>, unknown = t("unavailable")) {
     if (running.current) return;
     running.current = true;

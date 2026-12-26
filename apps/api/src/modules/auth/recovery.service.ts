@@ -55,6 +55,7 @@ export function createRecoveryService(db: SessionDatabase, warn: () => void) {
       throw new AuthUnavailable(committing && statementFailure(error) !== "aborted");
     }
   }
+
   async function inspect(
     tx: Transaction,
     context: SessionContext,
@@ -75,6 +76,7 @@ export function createRecoveryService(db: SessionDatabase, warn: () => void) {
       return (await inspect(tx, context, complete, budget)).state;
     });
   }
+
   function write(context: SessionContext, action: CodeAction, budget: Budget) {
     return run(context, budget, async (tx, owner, complete) => {
       if (owner) throw new SessionRejected("FORBIDDEN");
@@ -95,6 +97,7 @@ export function createRecoveryService(db: SessionDatabase, warn: () => void) {
       return issueCodes(tx, context.userId, budget);
     });
   }
+
   function confirm(
     context: SessionContext,
     expectedSetVersion: string | undefined,
@@ -112,6 +115,7 @@ export function createRecoveryService(db: SessionDatabase, warn: () => void) {
       return { onboardingComplete: true } as const;
     });
   }
+
   function rename(context: SessionContext, name: string, budget: Budget) {
     return run(context, budget, async (tx) => {
       await saveName(tx, context.userId, name, budget);

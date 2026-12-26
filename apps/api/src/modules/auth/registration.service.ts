@@ -66,6 +66,7 @@ export function createRegistrationService(db: PostgresJsDatabase, secret: Buffer
       throw new AuthUnavailable(false);
     }
   }
+
   async function register(proof: Proof, timeZone: string | undefined, budget: Budget) {
     const key = accountKey(secret, "email", proof.email);
     const zone = workspaceZone(timeZone);

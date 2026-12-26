@@ -1,4 +1,5 @@
 "use server";
+
 // cspell:words reauthentications
 import { z } from "zod";
 import { callApi, failure, sessionSchema } from "@/lib/api/client";
@@ -23,6 +24,7 @@ export async function requestCode(body: Api.RequestSignInCodeData["body"]) {
     { body, method: "POST" },
   );
 }
+
 export async function verifyCode(body: Api.CreateSessionData["body"]) {
   return callApi(
     "/api/v1/auth/sessions" satisfies Api.CreateSessionData["url"],
@@ -30,6 +32,7 @@ export async function verifyCode(body: Api.CreateSessionData["body"]) {
     { body, cookie: "issue", method: "POST" },
   );
 }
+
 export async function requestFresh(body: Api.RequestReauthenticationCodeData["body"]) {
   return callApi(
     "/api/v1/auth/reauthentication-codes" satisfies Api.RequestReauthenticationCodeData["url"],
@@ -37,6 +40,7 @@ export async function requestFresh(body: Api.RequestReauthenticationCodeData["bo
     { body, method: "POST" },
   );
 }
+
 export async function verifyFresh(body: Api.ReauthenticateData["body"]) {
   return callApi(
     "/api/v1/auth/reauthentications" satisfies Api.ReauthenticateData["url"],
@@ -44,6 +48,7 @@ export async function verifyFresh(body: Api.ReauthenticateData["body"]) {
     { body, cookie: "issue", method: "POST" },
   );
 }
+
 export async function saveName(body: Api.SaveDisplayNameData["body"]) {
   return callApi(
     "/api/v1/users/me/display-name" satisfies Api.SaveDisplayNameData["url"],
@@ -51,6 +56,7 @@ export async function saveName(body: Api.SaveDisplayNameData["body"]) {
     { body, method: "PATCH" },
   );
 }
+
 export async function finishSetup(body: Api.CompleteOnboardingData["body"]) {
   return callApi(
     "/api/v1/users/me/onboarding/complete" satisfies Api.CompleteOnboardingData["url"],
@@ -60,6 +66,7 @@ export async function finishSetup(body: Api.CompleteOnboardingData["body"]) {
     { body, method: "POST" },
   );
 }
+
 export async function issueCodes(body: Api.IssueRecoveryCodesData["body"]) {
   return callApi(
     "/api/v1/recovery-codes" satisfies Api.IssueRecoveryCodesData["url"],
@@ -67,6 +74,7 @@ export async function issueCodes(body: Api.IssueRecoveryCodesData["body"]) {
     { body, method: "POST" },
   );
 }
+
 export async function regenerate(body: Api.RegenerateRecoveryCodesData["body"]) {
   return callApi(
     "/api/v1/recovery-codes/regenerate" satisfies Api.RegenerateRecoveryCodesData["url"],
@@ -74,6 +82,7 @@ export async function regenerate(body: Api.RegenerateRecoveryCodesData["body"]) 
     { body, method: "POST" },
   );
 }
+
 export async function repair(body: Api.RepairRecoveryCodesData["body"]) {
   return callApi(
     "/api/v1/recovery-codes/repair" satisfies Api.RepairRecoveryCodesData["url"],
@@ -81,6 +90,7 @@ export async function repair(body: Api.RepairRecoveryCodesData["body"]) {
     { body, method: "POST" },
   );
 }
+
 export async function signOut(body: Api.SignOutData["body"]) {
   if (!z.strictObject({ confirmed: z.literal(true) }).safeParse(body).success) return failure(400);
   return callApi(
@@ -89,6 +99,7 @@ export async function signOut(body: Api.SignOutData["body"]) {
     { body, cookie: "sign-out", method: "POST" },
   );
 }
+
 export async function signOutAll(body: Api.SignOutAllData["body"]) {
   if (!z.strictObject({ confirmed: z.literal(true) }).safeParse(body).success) return failure(400);
   return callApi(
@@ -97,6 +108,7 @@ export async function signOutAll(body: Api.SignOutAllData["body"]) {
     { body, cookie: "sign-out", method: "POST" },
   );
 }
+
 export async function requestRecovery(body: Api.RequestAccountRecoveryCodeData["body"]) {
   return callApi(
     "/api/v1/auth/account-recovery-codes" satisfies Api.RequestAccountRecoveryCodeData["url"],
@@ -104,6 +116,7 @@ export async function requestRecovery(body: Api.RequestAccountRecoveryCodeData["
     { body, method: "POST" },
   );
 }
+
 export async function completeRecovery(body: Api.RecoverAccountData["body"]) {
   return callApi(
     "/api/v1/auth/account-recoveries" satisfies Api.RecoverAccountData["url"],
@@ -111,6 +124,7 @@ export async function completeRecovery(body: Api.RecoverAccountData["body"]) {
     { body, method: "POST" },
   );
 }
+
 export async function verifyOriginal(body: Api.VerifyCurrentAddressData["body"]) {
   return callApi(
     "/api/v1/users/me/email-change/current-codes" satisfies Api.VerifyCurrentAddressData["url"],
@@ -118,6 +132,7 @@ export async function verifyOriginal(body: Api.VerifyCurrentAddressData["body"])
     { body, method: "POST" },
   );
 }
+
 export async function verifyNew(body: Api.VerifyReplacementAddressData["body"]) {
   return callApi(
     "/api/v1/users/me/email-change/replacement-codes" satisfies Api.VerifyReplacementAddressData["url"],
@@ -125,6 +140,7 @@ export async function verifyNew(body: Api.VerifyReplacementAddressData["body"]) 
     { body, method: "POST" },
   );
 }
+
 export async function changeEmail(body: Api.ChangeEmailData["body"]) {
   return callApi(
     "/api/v1/users/me/email-change" satisfies Api.ChangeEmailData["url"],

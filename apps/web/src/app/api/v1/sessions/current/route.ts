@@ -1,6 +1,7 @@
 import { currentSession } from "@/lib/api/client";
 
 const headers = { "Cache-Control": "no-store" };
+
 export async function GET(request: Request) {
   const site = request.headers.get("sec-fetch-site");
   if (

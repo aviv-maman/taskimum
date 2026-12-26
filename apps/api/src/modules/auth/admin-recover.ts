@@ -16,6 +16,7 @@ async function run() {
   const abort = new AbortController();
   prompt.on("SIGINT", () => abort.abort());
   prompt.on("close", () => abort.abort());
+
   async function ask(label: string) {
     stdout.write(label);
     const value = await prompt.question("", { signal: abort.signal });

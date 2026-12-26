@@ -27,6 +27,7 @@ const message = {
   validUntil: performance.now() + 300_000,
 };
 const signal = new AbortController().signal;
+
 async function deliveredCode() {
   const database = createDatabase({ ...env, DATABASE_POOL_MAX: 1 });
   const pool = database.db.$client;
@@ -79,6 +80,7 @@ async function deliveredCode() {
     await database.close();
   }
 }
+
 async function withMailpit(args: string[], check: () => Promise<void>) {
   const close = await startMailpit(args);
   try {

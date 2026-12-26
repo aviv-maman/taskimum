@@ -28,6 +28,7 @@ export function deviceLabels(agent: string) {
 
 export function blockedCache(clock = () => performance.now()) {
   const entries = new Map<string, { timer: NodeJS.Timeout; until: number }>();
+
   function remove(ip: string) {
     clearTimeout(entries.get(ip)?.timer);
     entries.delete(ip);

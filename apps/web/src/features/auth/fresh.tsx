@@ -1,4 +1,5 @@
 "use client";
+
 import { useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -17,11 +18,13 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
   const [code, setCode] = useState("");
   const cancelled = useRef(false);
   const state = useFormState();
+
   function cancel() {
     cancelled.current = true;
     setCode("");
     close();
   }
+
   async function send() {
     const result = await requestFresh({ expectedSessionId });
     if (cancelled.current) return;
@@ -35,6 +38,7 @@ export function Fresh({ close }: { close: (outcome?: "fresh" | "stale") => void 
     state.wait();
     state.setMessage(t("accepted"));
   }
+
   async function confirm() {
     if (!/^[0-9]{6}$/.test(code)) {
       state.setMessage(t("badCode"));

@@ -42,7 +42,9 @@ type Owner = { kind: "owner-recovery"; email: string; ip: null };
 export type Flow = (Change | Recovery | Owner) & { replacementEmail: string };
 type FinalFlow = Flow & { kind: "account-recovery" | "email-change-new" | "owner-recovery" };
 type Transaction = Parameters<Budget["beforeStatement"]>[0];
+
 const original = (flow: Flow) => ("session" in flow ? flow.session.email : flow.email);
+
 const destination = (flow: Flow) =>
   flow.kind === "email-change-current" ? original(flow) : flow.replacementEmail;
 
