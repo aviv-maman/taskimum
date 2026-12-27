@@ -1,12 +1,25 @@
 import { expect } from "@playwright/test";
-import { authTest, fillPrivate } from "./auth-test";
+import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { beginRegistration, inboxCode, register } from "./registration";
 
 authTest(
   "registration returns to the authorized settings page after onboarding",
   async ({ page }) => {
     authTest.setTimeout(60000);
+    let checked = false;
+    await page.route(/\/onboarding(?:\?|$)/, async (route) => {
+      if (!checked && route.request().method() === "POST") {
+        const field = page.getByRole("textbox", { name: "Display name" });
+        await expect(page.getByRole("button", { exact: true, name: "Continue" })).toBeDisabled();
+        await checkPrivate(
+          async () => (await field.isDisabled()) && (await field.inputValue()) === "Synthetic",
+        );
+        checked = true;
+      }
+      await route.continue();
+    });
     await register(page, "/settings/profile");
+    expect(checked).toBe(true);
     await expect(page).toHaveURL("/settings/profile");
     const name = page.getByRole("textbox", { name: "Display name" });
     const avatar = page.getByTestId("profile-avatar");
@@ -148,7 +161,7 @@ authTest(
       "We couldn't confirm whether your account was created. Try signing in before registering again.",
     );
     await expect(warning).toBeVisible();
-    await expect(field).not.toHaveAttribute("aria-invalid");
+    await expect(field).toHaveCount(0);
     await page.clock.fastForward(61000);
     await expect(warning).toBeVisible();
     await expect(page.getByText("You can now request another code.")).toHaveCount(0);

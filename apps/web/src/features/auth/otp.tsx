@@ -12,7 +12,7 @@ function configureOtpInput(input: HTMLInputElement | null): void {
 
 type OtpProps = Readonly<{
   value: string;
-  onChange: (s: string) => void;
+  onChange: (value: string) => void;
   label?: string;
   state: ReturnType<typeof useFormState>;
 }>;
@@ -28,6 +28,7 @@ export const Otp: FC<OtpProps> = ({ value, onChange, label, state }) => {
       hasSpellCheck={false}
       htmlName="code"
       inputMode="numeric"
+      isDisabled={state.pending}
       isRequired
       label={label ?? t("code")}
       onChange={(next) => {

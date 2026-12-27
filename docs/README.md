@@ -4,8 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-**[Copy buttons](planning/07-ui-ux.md#copy-buttons) are approved for implementation.** Keep the
-changes local for review before opening a PR.
+The [authentication form fixes](planning/07-ui-ux.md#authentication-forms) and
+[regression cases](planning/09-testing.md#authentication-form-regressions) are approved for
+implementation. Keep changes local for review.
 
 ## Local development
 

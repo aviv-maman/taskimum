@@ -119,6 +119,10 @@ for (const cancelled of [true, false]) {
       await verify.click();
       try {
         await pending.promise;
+        await checkPrivate(() =>
+          page.getByRole("dialog").getByRole("textbox", { name: "Verification code" }).isDisabled(),
+        );
+        await expect(verify).toBeDisabled();
         if (cancelled)
           await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
       } finally {

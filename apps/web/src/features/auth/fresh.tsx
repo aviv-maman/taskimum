@@ -32,6 +32,7 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
   const cancelled = useRef(false);
   const mounted = useRef(true);
   const state = useFormState();
+  const blocked = sent ? state.submitLimited : state.seconds > 0;
 
   useEffect(() => {
     mounted.current = true;
@@ -52,22 +53,18 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
     if (cancelled.current || !mounted.current) return;
     if (!result.ok) {
       if (result.code === "SESSION_CHANGED") return onClose("stale");
-      state.error(result);
+      state.error(result, undefined, "send");
 
       return;
     }
     setSent(true);
     setCode("");
-    state.wait();
+    state.setCodeError("");
+    state.wait(result.data.resendAfterSeconds);
     state.setMessage(t("accepted"));
   };
 
   const handleConfirm = async (): Promise<void> => {
-    if (!/^[0-9]{6}$/.test(code)) {
-      state.setCodeError(t("badCode"));
-
-      return;
-    }
     const result = await verifyFresh({ code, expectedSessionId }).catch(() => undefined);
     setCode("");
     if (result && !result.ok && result.status < 500) {
@@ -130,6 +127,12 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (state.pending || blocked) return;
+          if (sent && !/^[0-9]{6}$/.test(code)) {
+            state.setCodeError(t("badCode"));
+
+            return;
+          }
           void state.run(sent ? handleConfirm : handleSend);
         }}
       >
@@ -137,6 +140,7 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
           {sent ? <Otp onChange={setCode} state={state} value={code} /> : null}
           <Notice message={state.message} />
           <Button
+            isDisabled={blocked}
             isLoading={state.pending}
             label={sent ? t("verify") : t("sendCode")}
             type="submit"

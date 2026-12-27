@@ -40,4 +40,10 @@
 
 ### Fixed
 
+- Email changes now prompt for a fresh code if the current code may have been used before the next
+  one could be sent.
+- Recovery keeps the submitted email addresses through verification and requires you to re-enter
+  your saved code. Interrupted sign-in and registration now offer a separate session check.
+- Authentication forms keep rate-limit warnings visible through edits and clear outdated validation
+  errors and display-name confirmations.
 - Moving keyboard focus to the recovery codes in WebKit now selects all ten codes for copying.

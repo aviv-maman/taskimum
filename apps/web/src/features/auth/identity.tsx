@@ -34,12 +34,15 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
   const show = useCompletion();
   const [original, setOriginal] = useState(session?.user.email ?? "");
   const [address, setAddress] = useState("");
+  const [originalError, setOriginalError] = useState("");
+  const [addressError, setAddressError] = useState("");
+  const [savedError, setSavedError] = useState("");
   const [code, setCode] = useState("");
   const [saved, setSaved] = useState("");
   const [fresh, setFresh] = usePrivateOverlay(false);
-  const [step, setStep] = useState<"details" | "current" | "new" | "unknown" | "complete">(
-    "details",
-  );
+  const [step, setStep] = useState<
+    "details" | "current" | "restart" | "new" | "unknown" | "complete"
+  >("details");
   const [set, setCodes] = useState<SetData | null>(null);
   const state = useFormState();
   const email = normalizeEmail(original);
@@ -48,15 +51,11 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
   const steps = session
     ? [t("details"), t("verify"), t("confirm"), t("finish")]
     : [t("details"), t("confirm"), t("finish")];
+  const current = step === "current" || step === "restart";
   const index =
-    step === "details"
-      ? 0
-      : step === "current"
-        ? 1
-        : step === "new"
-          ? steps.length - 2
-          : steps.length - 1;
+    step === "details" ? 0 : current ? 1 : step === "new" ? steps.length - 2 : steps.length - 1;
   const submitting = step === "new";
+  const blocked = step === "details" ? state.seconds > 0 : state.submitLimited;
 
   const handleSignIn = (): void => location.replace("/sign-in?existing=1");
 
@@ -73,22 +72,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
     state.setMessage(t("unknown"));
   }
 
-  const handleSubmit = async (resend = false): Promise<void> => {
-    if (!email || !replacementEmail || replacementEmail === email) {
-      state.setMessage(t("badEmail"));
-
-      return;
-    }
-    if (!session && !/^(?:[\da-f]{32}|[\da-f]{4}(?:-[\da-f]{4}){7})$/i.test(saved)) {
-      state.setMessage(t("recoveryFailed"));
-
-      return;
-    }
-    if (step !== "details" && !resend && !/^\d{6}$/.test(code)) {
-      state.setCodeError(t("badCode"));
-
-      return;
-    }
+  const handleRequest = async (resend: boolean): Promise<void> => {
     const recovery = { email, recoveryCode: saved, replacementEmail };
     const change = { expectedSessionId: session?.sessionId ?? "", replacementEmail };
     setSaved("");
@@ -135,34 +119,89 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
 
       return;
     }
+    const sending = step === "details" || resend;
+    const requestCurrent = step === "details" || (current && resend);
     const result = await (!session
       ? requestRecovery(recovery)
-      : step === "details" || (step === "current" && resend)
+      : requestCurrent
         ? verifyOriginal(change)
-        : verifyNew(
-            step === "new" ? { ...change, resend: true } : { ...change, currentCode: code },
-          ));
+        : verifyNew(step === "new" ? { ...change, resend: true } : { ...change, currentCode: code })
+    ).catch(() => undefined);
+    // Current-code consumption commits before replacement issuance. Even a 429
+    // can arrive after consumption, so only a fresh proof can resume this step.
+    if (
+      step === "current" &&
+      !resend &&
+      (!result || (!result.ok && (result.status === 429 || result.status >= 500)))
+    ) {
+      setCode("");
+      state.setCodeError("");
+      setStep("restart");
+    }
+    if (!result || (!result.ok && result.status >= 500)) {
+      // A lost response can still mean the recovery OTP was sent.
+      if (!session && sending) state.wait();
+      state.setMessage(t("unavailable"));
+
+      return;
+    }
     if (!result.ok) {
       if (result.code === "REAUTHENTICATION_REQUIRED") {
         state.cancelWait();
         setStep("details");
         setCode("");
+        state.setCodeError("");
         setFresh(true);
 
         return;
       }
-      state.error(result);
+      state.error(result, undefined, sending ? "send" : "submit");
 
       return;
     }
     setCode("");
-    setStep(session && (step === "details" || (step === "current" && resend)) ? "current" : "new");
-    state.wait();
+    // Commit the normalized pair from this submission for confirmation and resends.
+    setOriginal(email);
+    setAddress(replacementEmail);
+    setStep(session && requestCurrent ? "current" : "new");
+    state.setCodeError("");
+    state.wait(result.data.resendAfterSeconds);
     state.setMessage(t(!session ? "requestHelp" : resend ? "latest" : "checkEmail"));
   };
 
+  const handleSubmit = (resend = false): void => {
+    if (step === "unknown" || step === "complete" || state.pending) return;
+    if (step === "restart" && !resend) return;
+    if (resend ? state.seconds > 0 : blocked) return;
+    if (!email || !replacementEmail || replacementEmail === email) {
+      if (!email) setOriginalError(t("badEmail"));
+      if (!replacementEmail || replacementEmail === email) setAddressError(t("badEmail"));
+
+      return;
+    }
+    if (!session && !/^(?:[\da-f]{32}|[\da-f]{4}(?:-[\da-f]{4}){7})$/i.test(saved)) {
+      setSavedError(t("recoveryFailed"));
+
+      return;
+    }
+    if (step !== "details" && !resend && !/^\d{6}$/.test(code)) {
+      state.setCodeError(t("badCode"));
+
+      return;
+    }
+    void state.run(() => handleRequest(resend));
+  };
+
   return (
-    <Panel step={index} steps={steps} title={title}>
+    <Panel isOutcome={step === "unknown"} step={index} steps={steps} title={title}>
+      <Notice
+        isWarning={state.warning || step === "unknown"}
+        message={
+          step === "restart"
+            ? [state.message, t("restartCurrent")].filter(Boolean).join(" ")
+            : state.message
+        }
+      />
       {step === "complete" ? (
         <>
           <Text as="p">{t("complete")}</Text>
@@ -181,7 +220,6 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
         </>
       ) : step === "unknown" ? (
         <>
-          <Notice isWarning message={state.message} />
           <Button label={t("existing")} onClick={handleSignIn} />
           <Button
             label={t("returnRecovery")}
@@ -193,39 +231,59 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void state.run(() => handleSubmit());
+            handleSubmit();
           }}
         >
           <FormLayout>
             {step === "details" ? (
               <>
                 {!session ? (
-                  <Email label={t("original")} onChange={setOriginal} value={original} />
+                  <Email
+                    error={originalError}
+                    isDisabled={state.pending}
+                    label={t("original")}
+                    onChange={(value) => {
+                      setOriginal(value);
+                      setOriginalError("");
+                      if (replacementEmail) setAddressError("");
+                    }}
+                    value={original}
+                  />
                 ) : null}
                 <Email
+                  error={addressError}
+                  isDisabled={state.pending}
                   label={t("newEmail")}
                   name="replacementEmail"
-                  onChange={setAddress}
+                  onChange={(value) => {
+                    setAddress(value);
+                    setAddressError("");
+                  }}
                   value={address}
                 />
               </>
-            ) : (
+            ) : step !== "restart" ? (
               <Otp
                 label={t(step === "current" ? "currentCode" : "newCode")}
                 onChange={setCode}
                 state={state}
                 value={code}
               />
-            )}
+            ) : null}
             {!session ? (
               <TextInput
                 autoComplete="off"
                 hasSpellCheck={false}
                 htmlName="savedCode"
+                isDisabled={state.pending}
                 isRequired
                 label={t("savedCode")}
-                onChange={setSaved}
+                onChange={(value) => {
+                  setSaved(value);
+                  setSavedError("");
+                }}
                 value={saved}
+                {...(savedError ? { status: { message: savedError, type: "error" as const } } : {})}
               />
             ) : null}
             {submitting ? (
@@ -240,15 +298,21 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
                 )}
               </Text>
             ) : null}
-            <Notice isWarning={state.warning} message={state.message} />
-            <Button
-              isLoading={state.pending}
-              label={t(submitting ? "confirm" : step === "current" ? "verify" : "sendVerification")}
-              type="submit"
-              variant="primary"
-            />
+            {step !== "restart" ? (
+              <Button
+                isDisabled={blocked}
+                isLoading={state.pending}
+                label={
+                  step === "details" && state.seconds
+                    ? t("wait", { seconds: state.seconds })
+                    : t(submitting ? "confirm" : step === "current" ? "verify" : "sendVerification")
+                }
+                type="submit"
+                variant="primary"
+              />
+            ) : null}
             {step !== "details" ? (
-              <Resend onClick={() => state.run(() => handleSubmit(true))} state={state} />
+              <Resend onClick={() => handleSubmit(true)} state={state} />
             ) : null}
             <Button
               isDisabled={state.pending}
