@@ -15,6 +15,7 @@ import { Panel } from "./panel";
 import { Recovery } from "./recovery";
 import { Resend } from "./resend";
 import { useIsHydrating } from "./use-is-hydrating";
+import { useOtpField } from "./use-otp-field";
 
 type EntryProps = Readonly<{
   isRegistrationAvailable: boolean | null;
@@ -26,7 +27,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const t = useTranslations("Auth");
   const [intent, setIntent] = useState<"sign-in" | "register">("sign-in");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const otp = useOtpField();
   const [step, setStep] = useState<"email" | "code" | "unknown">("email");
   const [emailError, setEmailError] = useState("");
   const sent = step === "code";
@@ -42,8 +43,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const title = registering ? t("register") : t("signIn");
 
   const handleStart = (mode: "sign-in" | "register"): void => {
-    setCode("");
-    state.setCodeError("");
+    otp.reset();
     setStep("email");
     setIntent(mode);
     state.setMessage("");
@@ -57,10 +57,9 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
 
       return;
     }
-    setCode("");
+    otp.reset();
     setEmail(address);
     setStep("code");
-    state.setCodeError("");
     state.wait(result.data.resendAfterSeconds);
     state.setMessage(t(registering ? "registered" : "accepted"));
   };
@@ -68,12 +67,12 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
 
   const handleVerify = async (): Promise<void> => {
     const result = await verifyCode({
-      code,
+      code: otp.value,
       email,
       intent,
       ...(registering ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
     }).catch(() => undefined);
-    setCode("");
+    otp.reset();
     if (result?.ok) {
       reset(result.data.sessionId);
       if (await confirmBrowser(result.data.sessionId)) {
@@ -85,7 +84,8 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
         return;
       }
     } else if (result && result.status < 500 && result.status !== 409) {
-      state.error(result);
+      if (result.code === "INVALID_VERIFICATION_CODE") otp.setError(t("invalid"));
+      else state.error(result);
 
       return;
     }
@@ -98,11 +98,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const handleSubmit = (): void => {
     if (unknown || inactive || blocked) return;
     if (sent) {
-      if (!/^[0-9]{6}$/.test(code)) {
-        state.setCodeError(t("badCode"));
-
-        return;
-      }
+      if (!otp.validate()) return;
       void state.run(handleVerify, uncertain);
 
       return;
@@ -150,13 +146,10 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
             <FormLayout>
               {sent ? (
                 <Otp
-                  error={state.codeError}
+                  error={otp.error}
                   isDisabled={inactive}
-                  onChange={(value) => {
-                    setCode(value);
-                    state.setCodeError("");
-                  }}
-                  value={code}
+                  onChange={otp.onChange}
+                  value={otp.value}
                 />
               ) : (
                 <Email
@@ -228,7 +221,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
                 isDisabled={inactive}
                 label={t("recover")}
                 onClick={() => {
-                  setCode("");
+                  otp.reset();
                   setEmail("");
                   setRecover(true);
                 }}

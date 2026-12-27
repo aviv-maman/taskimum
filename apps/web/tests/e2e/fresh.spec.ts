@@ -81,6 +81,36 @@ authTest(
 );
 
 authTest(
+  "onboarding stays on recovery codes after cancelling the renewed confirmation",
+  async ({ page }) => {
+    authTest.setTimeout(60000);
+    const email = await browserAccount(page, "onboarding");
+    await page.goto("/onboarding");
+    const name = page.getByRole("textbox", { name: "Display name" });
+    await expect(name).toBeEditable();
+    await page.getByRole("button", { exact: true, name: "Continue" }).click();
+    await replace(page);
+    const verify = await enterCode(page, email);
+    let posts = 0;
+    const url = page.url();
+    page.on("request", (request) => {
+      if (request.url() === url && request.method() === "POST") posts++;
+    });
+    await verify.click();
+    const confirmation = page.getByRole("alertdialog");
+    const cancel = confirmation.getByRole("button", { name: "Cancel" });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "I have my codes" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Replace codes" })).toBeEnabled();
+    await expect(name).toHaveCount(0);
+    await expect(page.locator("textarea")).toHaveCount(0);
+    expect(posts).toBe(1);
+  },
+);
+
+authTest(
   "a verified replacement returns to explicit recovery code confirmation",
   async ({ page }) => {
     authTest.setTimeout(60000);

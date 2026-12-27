@@ -44,7 +44,7 @@ export async function waitForDeliverySlot() {
   }
 }
 
-export async function beginRegistration(page: Page, path = "/sign-in") {
+async function beginRegistration(page: Page, path = "/sign-in") {
   await waitForDeliverySlot();
   const email = `${randomUUID()}@example.invalid`;
   await page.goto(path);

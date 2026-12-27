@@ -37,7 +37,15 @@ project actually runs them even where shared inbox tests are excluded.
   deliberate restart is required. Cancel reauthentication and verify the change never resumes
   automatically. Check the exact owner warning omits recovery codes.
 - In sign-in, registration, recovery, email change and reauthentication, edit an invalid OTP. Verify
-  its field error clears while applicable send and verification limits remain in force.
+  its field error clears while applicable send and verification limits remain in force. Cover local
+  validation and server rejection. Retain an invalid current-email code for editing, clear
+  credentials at the existing workflow transitions and keep recovery failures generic.
+- Resume incomplete onboarding with an existing code set and a session requiring reauthentication.
+  Use a disposable fixture and the existing OTP budget. After verification, require explicit
+  replacement confirmation with Cancel focused. Cancel and verify the recovery step remains active
+  after the review target clears, with no automatic replacement or return to the name step.
+- Test that reading `useCompletion` without a provider throws immediately, a provider supplies its
+  callback and `useRecoveryReview` remains optional.
 - Interrupt the initial recovery request and final confirmation separately. The first must retain
   the addresses on the details step, clear the saved code and respect the cooldown before a manual
   retry. The second must replace the form with the

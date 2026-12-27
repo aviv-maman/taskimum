@@ -4,7 +4,7 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The [authentication workflow split](planning/12-implementation-plan.md#authentication-workflows) is
+The [authentication form hooks](planning/12-implementation-plan.md#authentication-form-hooks) are
 approved for local implementation and review. M2.1 planning is on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.

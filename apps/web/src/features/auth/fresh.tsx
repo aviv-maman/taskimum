@@ -17,6 +17,7 @@ import { useFormState } from "./form-state";
 import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Resend } from "./resend";
+import { useOtpField } from "./use-otp-field";
 
 type FreshProps = Readonly<{
   onClose: (outcome?: "fresh" | "stale" | "freshUnknown", replacement?: string) => void;
@@ -28,7 +29,7 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
   const { dismissed } = useBoundary();
   const [expectedSessionId] = useState(session.sessionId);
   const [sent, setSent] = useState(false);
-  const [code, setCode] = useState("");
+  const otp = useOtpField();
   const cancelled = useRef(false);
   const mounted = useRef(true);
   const state = useFormState();
@@ -44,7 +45,7 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
 
   const handleCancel = (): void => {
     cancelled.current = true;
-    setCode("");
+    otp.reset();
     onClose();
   };
 
@@ -58,19 +59,19 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
       return;
     }
     setSent(true);
-    setCode("");
-    state.setCodeError("");
+    otp.reset();
     state.wait(result.data.resendAfterSeconds);
     state.setMessage(t("accepted"));
   };
 
   const handleConfirm = async (): Promise<void> => {
-    const result = await verifyFresh({ code, expectedSessionId }).catch(() => undefined);
-    setCode("");
+    const result = await verifyFresh({ code: otp.value, expectedSessionId }).catch(() => undefined);
+    otp.reset();
     if (result && !result.ok && result.status < 500) {
       if (cancelled.current || !mounted.current) return;
       if (result.code === "SESSION_CHANGED") return onClose("stale");
-      state.error(result);
+      if (result.code === "INVALID_VERIFICATION_CODE") otp.setError(t("invalid"));
+      else state.error(result);
 
       return;
     }
@@ -128,24 +129,17 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
         onSubmit={(e) => {
           e.preventDefault();
           if (state.pending || blocked) return;
-          if (sent && !/^[0-9]{6}$/.test(code)) {
-            state.setCodeError(t("badCode"));
-
-            return;
-          }
+          if (sent && !otp.validate()) return;
           void state.run(sent ? handleConfirm : handleSend);
         }}
       >
         <FormLayout>
           {sent ? (
             <Otp
-              error={state.codeError}
+              error={otp.error}
               isDisabled={state.pending}
-              onChange={(value) => {
-                setCode(value);
-                state.setCodeError("");
-              }}
-              value={code}
+              onChange={otp.onChange}
+              value={otp.value}
             />
           ) : null}
           <Notice message={state.message} />

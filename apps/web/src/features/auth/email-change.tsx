@@ -16,6 +16,7 @@ import { Otp } from "./otp";
 import { Panel } from "./panel";
 import { Resend } from "./resend";
 import { useIsHydrating } from "./use-is-hydrating";
+import { useOtpField } from "./use-otp-field";
 
 type EmailChangeProps = Readonly<{ session: Session; onReturn: () => void }>;
 type Step =
@@ -32,7 +33,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
   const state = useFormState();
   const [step, setStep] = useState<Step>({ address: "", kind: "details" });
   const [addressError, setAddressError] = useState("");
-  const [code, setCode] = useState("");
+  const otp = useOtpField();
   const [fresh, setFresh] = usePrivateOverlay(false);
   const isHydrating = useIsHydrating();
   const inactive = isHydrating || state.pending;
@@ -46,8 +47,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
 
   const handleReauthenticate = (): void => {
     state.cancelWait();
-    state.setCodeError("");
-    setCode("");
+    otp.reset();
     setStep({ address: details ? step.address : replacementEmail, kind: "details" });
     setFresh(true);
   };
@@ -58,12 +58,15 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
   };
 
   const handleConfirm = async (): Promise<void> => {
-    const result = await changeEmail({ ...change, code, confirmed: true }).catch(() => undefined);
-    setCode("");
+    const result = await changeEmail({ ...change, code: otp.value, confirmed: true }).catch(
+      () => undefined,
+    );
+    otp.reset();
     if (!result || (!result.ok && result.status >= 500)) return handleUnknown();
     if (!result.ok) {
       if (result.code === "REAUTHENTICATION_REQUIRED") return handleReauthenticate();
-      state.error(result, t("recoveryFailed"));
+      if (result.code === "INVALID_VERIFICATION_CODE") otp.setError(t("invalid"));
+      else state.error(result, t("recoveryFailed"));
 
       return;
     }
@@ -78,7 +81,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
     const requestCurrent = !confirming && !verifyingCurrent;
     const result = await (requestCurrent
       ? verifyOriginal(change)
-      : verifyNew(confirming ? { ...change, resend: true } : { ...change, currentCode: code })
+      : verifyNew(confirming ? { ...change, resend: true } : { ...change, currentCode: otp.value })
     ).catch(() => undefined);
 
     // Current-code consumption can commit before replacement issuance fails.
@@ -86,8 +89,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
       verifyingCurrent &&
       (!result || (!result.ok && (result.status === 429 || result.status >= 500)))
     ) {
-      setCode("");
-      state.setCodeError("");
+      otp.reset();
       setStep({ email, kind: "restart", replacementEmail });
     }
     if (!result || (!result.ok && result.status >= 500)) {
@@ -97,12 +99,12 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
     }
     if (!result.ok) {
       if (result.code === "REAUTHENTICATION_REQUIRED") return handleReauthenticate();
-      state.error(result, undefined, verifyingCurrent ? "submit" : "send");
+      if (result.code === "INVALID_VERIFICATION_CODE") otp.setError(t("invalid"));
+      else state.error(result, undefined, verifyingCurrent ? "submit" : "send");
 
       return;
     }
-    setCode("");
-    state.setCodeError("");
+    otp.reset();
     setStep({
       email,
       kind: requestCurrent ? "verifyCurrentEmail" : "verifyNewEmail",
@@ -120,11 +122,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
 
       return;
     }
-    if (!details && !resend && !/^\d{6}$/.test(code)) {
-      state.setCodeError(t("badCode"));
-
-      return;
-    }
+    if (!details && !resend && !otp.validate()) return;
     void state.run(confirming && !resend ? handleConfirm : () => handleRequest(resend));
   };
 
@@ -165,14 +163,11 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
             />
           ) : step.kind !== "restart" ? (
             <Otp
-              error={state.codeError}
+              error={otp.error}
               isDisabled={inactive}
               label={t(confirming ? "newCode" : "currentCode")}
-              onChange={(value) => {
-                setCode(value);
-                state.setCodeError("");
-              }}
-              value={code}
+              onChange={otp.onChange}
+              value={otp.value}
             />
           ) : null}
           {confirming ? (
@@ -211,7 +206,7 @@ export const EmailChange: FC<EmailChangeProps> = ({ session, onReturn }) => {
             setFresh(false);
             if (outcome) {
               setStep({ address: "", kind: "details" });
-              setCode("");
+              otp.reset();
               state.setWarning(outcome === "freshUnknown");
               state.setMessage(t(outcome));
             }
