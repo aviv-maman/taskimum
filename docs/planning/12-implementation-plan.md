@@ -208,24 +208,21 @@ automated results.
 Finish all of the following before starting M2.1 planning. Keep each frontend topic separate for
 review.
 
-1. Separate the [authentication workflows](#authentication-workflows).
-2. Review context organization, custom hooks, state and effects. Complete the agreed changes.
-3. Review browser session coordination and folder structure. Resolve the review and complete
+1. Separate [authentication form hooks](#authentication-form-hooks) and check the completion
+   provider.
+2. Review browser session coordination and folder structure. Resolve the review and complete
    justified changes while preserving session rotation, cross-tab behavior and focus restoration.
-4. Complete manual screen-reader and physical-device checks. Identify and resolve the
+3. Complete manual screen-reader and physical-device checks. Identify and resolve the
    [outstanding M1 verification work](deferred-decisions.md#open-planning-questions), including all
    seven historical deferrals. Keep unverified items open.
-5. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
+4. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
    [project name comparison and uniqueness](03-architecture.md#project-name-uniqueness) and define
    which operations advance project versions, including deletion.
 
 ### Authentication workflows
 
-Establish the [regression cases](09-testing.md#authentication-form-regressions) before splitting
-`Identity` in `apps/web/src/features/auth/`. Preserve the
-[existing behavior](07-ui-ux.md#recovery-completion), session safeguards, shared hooks and Astryx
-controls. Keep each workflow's requests and transitions local. Reassess shared logic after the
-split.
+Keep each workflow's requests and transitions local in `apps/web/src/features/auth/`. Preserve
+[recovery completion](07-ui-ux.md#recovery-completion), session safeguards and Astryx controls.
 
 - `Entry` opens `Recovery` in `recovery.tsx` with `onReturn`. Its steps are `details`,
   `verifyNewEmail`, `unknown` and `complete`. It handles saved codes, reconciliation and `Codes`.
@@ -233,10 +230,28 @@ split.
   Derive the current email from the session and preserve the normalized pair submitted for each
   sequence. Its steps are `details`, `verifyCurrentEmail`, `restart` and `verifyNewEmail`. Use
   `Fresh` for reauthentication and `useCompletion` for final outcomes.
-- Pass only `value`, `onChange`, optional `label`, `error` and `isDisabled` to `Otp`. Each caller,
-  including `Fresh`, owns validation and clears the field error on edit. Pass `seconds`,
-  `isDisabled` and `onClick` to `Resend`. It owns the countdown, cooldown disabling and availability
-  announcement.
+- Pass only `value`, `onChange`, optional `label`, `error` and `isDisabled` to `Otp`. Pass
+  `seconds`, `isDisabled` and `onClick` to `Resend`. It owns the countdown, cooldown disabling and
+  availability announcement.
+
+### Authentication form hooks
+
+Establish [regression coverage](09-testing.md#authentication-form-regressions) before extracting the
+hooks alongside the [authentication workflows](#authentication-workflows).
+
+- In `use-otp-field.ts`, give `Entry`, `Recovery`, `EmailChange` and `Fresh` independent
+  `useOtpField` instances. Expose `value`, `error`, `onChange` (clear the error on edit), `validate`
+  (six ASCII digits), `reset` (clear both) and `setError`. Callers decide when to clear credentials
+  and how to report server errors. Keep recovery failures generic.
+- Compose `useRateLimits(address)` from `use-rate-limits.ts` inside `useFormState` only. Keep
+  [OTP deadlines](07-ui-ux.md#otp-resend) per form, address and operation. Use `performance.now()`,
+  round remaining seconds up, refresh send countdowns every 500 ms and schedule the earliest expiry.
+  Clean up both timers. Default to 60 seconds for ordinary sends and 30 seconds for HTTP 429 without
+  a usable wait. Keep `limit`, `wait`, `cancelWait`, `seconds`, `sendLimited` and `submitLimited`
+  separate from request coordination, duplicate protection and translated feedback.
+- Check the required provider inside `useCompletion`. Keep `useRecoveryReview` optional and preserve
+  provider placement. Retain the onboarding effect in `Profile` so the recovery step persists after
+  `SetupCodes` consumes the review target.
 
 ### Sub-milestone completion
 

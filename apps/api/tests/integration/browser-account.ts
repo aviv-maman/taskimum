@@ -35,9 +35,11 @@ async function prepare() {
       createPersonalWorkspace(tx, context.userId, "UTC", budget()),
     );
     const codes = await service.write(context, { kind: "issue" }, budget());
-    await service.confirm(context, codes.setVersion, budget());
+    const onboarding = process.argv[2] === "onboarding";
+    if (!onboarding) await service.confirm(context, codes.setVersion, budget());
     // Use the normal rolling lifetime so renewal tests control when renewal becomes due.
-    const older = process.argv[2] === "older" ? await grant(context.userId, 960) : undefined;
+    const older =
+      onboarding || process.argv[2] === "older" ? await grant(context.userId, 960) : undefined;
     await pool`update sessions set expires_at=created_at+interval '168 hours' where user_id=${context.userId}`;
     process.send({
       current: first.headers.cookie.split("=")[1],

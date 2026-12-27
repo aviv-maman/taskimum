@@ -24,6 +24,18 @@ async function correctOtp(page: Page, field: Locator, value: string) {
   await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
 }
 
+async function rejectOtp(page: Page, field: Locator, retained = "") {
+  const invalid = { code: "INVALID_VERIFICATION_CODE", ok: false, status: 400, wait: 0 };
+  await page.route(page.url(), (route) => respond(route, invalid), { times: 1 });
+  await field.press("Enter");
+  await expect(field).toHaveAccessibleDescription("This code is invalid or has expired.");
+  await checkPrivate(async () => (await field.inputValue()) === retained);
+  await fillPrivate(field, "012345");
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(field).toHaveAccessibleDescription("");
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+}
+
 async function holdSubmission(page: Page, submit: Locator, fields: Locator[], result?: unknown) {
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -87,6 +99,7 @@ for (const registering of [false, true]) {
       .evaluateHandle((node) => node);
     const otp = page.getByRole("textbox", { name: "Verification code" });
     await correctOtp(page, otp, "123456");
+    await rejectOtp(page, otp);
     await holdSubmission(
       page,
       page.getByRole("button", {
@@ -113,13 +126,13 @@ for (const registering of [false, true]) {
     await expect(warning).toBeVisible();
     await expect(page.getByText("You can now request another code.")).toHaveCount(0);
     expect(requests).toBe(beforeEnter);
-    expect([submissions, checks]).toEqual([2, 0]);
+    expect([submissions, checks]).toEqual([3, 0]);
     await page.keyboard.press("Tab");
     const check = page.getByRole("button", { name: "Check session" });
     await expect(check).toBeFocused();
     await page.keyboard.press(registering ? "Space" : "Enter");
     await page.waitForURL("**/sign-in?existing=1");
-    expect([submissions, checks]).toEqual([2, 1]);
+    expect([submissions, checks]).toEqual([3, 1]);
   });
 }
 
@@ -345,6 +358,7 @@ authTest("cancelling reauthentication never resumes an email change", async ({ p
   await dialog.getByRole("button", { name: "Send code" }).click();
   const otp = dialog.getByRole("textbox", { name: "Verification code" });
   await correctOtp(page, otp, "123456");
+  await rejectOtp(page, otp);
   const verify = dialog.getByRole("button", { exact: true, name: "Verify" });
   await holdSubmission(page, verify, [otp], limited(90));
   const warning = dialog.getByText(/Too many attempts/);
@@ -356,7 +370,7 @@ authTest("cancelling reauthentication never resumes an email change", async ({ p
   await expect(dialog).toHaveCount(0);
   await expect(send).toBeEnabled();
   await expect(address).toBeEditable();
-  expect(posts).toBe(3);
+  expect(posts).toBe(4);
 });
 
 authTest(
@@ -380,6 +394,7 @@ authTest(
     );
     const current = page.getByRole("textbox", { name: "Code sent to your current email" });
     await correctOtp(page, current, "123456");
+    await rejectOtp(page, current, "123456");
     await holdSubmission(
       page,
       page.getByRole("button", { exact: true, name: "Verify" }),
@@ -388,6 +403,7 @@ authTest(
     );
     const replacement = page.getByRole("textbox", { name: "Code sent to your new email" });
     await correctOtp(page, replacement, "654321");
+    await rejectOtp(page, replacement);
     // The initiating page can disappear on cookie replacement. Capture the empty
     // status in the new card when its heading receives focus.
     const observed = await page.evaluateHandle(() => {
@@ -419,7 +435,7 @@ authTest(
       page.getByRole("button", { name: "Sign in to an existing account" }),
     ).toBeEnabled();
     await expect(page.getByRole("button", { name: "Return to recovery" })).toBeEnabled();
-    expect(posts).toBe(3);
+    expect(posts).toBe(5);
   },
 );
 
@@ -493,7 +509,7 @@ authTest(
   },
 );
 
-authTest("resend availability is announced separately from validation errors", async ({ page }) => {
+async function startRegistrationCountdown(page: Page) {
   await page.clock.install();
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Create an account" }).click();
@@ -505,6 +521,30 @@ authTest("resend availability is announced separately from validation errors", a
   await page.getByRole("button", { name: "Send verification code" }).click();
   const field = page.getByRole("textbox", { name: "Verification code" });
   const submit = page.getByRole("button", { exact: true, name: "Create account" });
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+  return { field, submit };
+}
+
+authTest(
+  "interrupted registration cancels the countdown without erasing its warning",
+  async ({ page }) => {
+    const { field, submit } = await startRegistrationCountdown(page);
+    await fillPrivate(field, "012345");
+    await page.route(page.url(), (route) => route.abort(), { times: 1 });
+    await submit.click();
+    const warning = page.getByText(
+      "We couldn't confirm whether your account was created. Try signing in before registering again.",
+    );
+    await expect(warning).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await page.clock.fastForward(61000);
+    await expect(warning).toBeVisible();
+    await expect(page.getByText("You can now request another code.")).toHaveCount(0);
+  },
+);
+
+authTest("resend availability is announced separately from validation errors", async ({ page }) => {
+  const { field, submit } = await startRegistrationCountdown(page);
   await expect(field).toHaveAttribute("autocomplete", "one-time-code");
   await expect(field).toHaveJSProperty("inputMode", "numeric");
   await expect(field).toHaveJSProperty("required", true);

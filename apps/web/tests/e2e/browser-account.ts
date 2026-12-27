@@ -5,17 +5,18 @@ import { z } from "zod";
 import { checkPrivate } from "./auth-test";
 
 // Prepare isolated sessions without consuming registration OTPs or changing the server clock.
-export async function browserAccount(page: Page, older: boolean | "owner" = false, second?: Page) {
-  const child = fork(
-    "apps/api/tests/integration/browser-account.ts",
-    [older === "owner" ? "owner" : older ? "older" : "current"],
-    {
-      env: { ...process.env, APP_URL: "http://test.taskimum.localhost:3100", NODE_ENV: "test" },
-      execArgv: [],
-      silent: true,
-      timeout: 10000,
-    },
-  );
+export async function browserAccount(
+  page: Page,
+  mode: boolean | "owner" | "onboarding" = false,
+  second?: Page,
+) {
+  const scenario = typeof mode === "string" ? mode : mode ? "older" : "current";
+  const child = fork("apps/api/tests/integration/browser-account.ts", [scenario], {
+    env: { ...process.env, APP_URL: "http://test.taskimum.localhost:3100", NODE_ENV: "test" },
+    execArgv: [],
+    silent: true,
+    timeout: 10000,
+  });
   const [data] = await once(child, "message", { signal: AbortSignal.timeout(10000) });
   const result = z
     .object({ current: z.string(), email: z.string(), older: z.string().optional() })
@@ -39,7 +40,8 @@ export async function browserAccount(page: Page, older: boolean | "owner" = fals
     });
   }
 
-  await install(page, older === true ? result.data.older : result.data.current);
+  const older = scenario === "older" || scenario === "onboarding";
+  await install(page, older ? result.data.older : result.data.current);
   if (second) await install(second, result.data.current);
   return result.data.email;
 }

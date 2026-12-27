@@ -16,6 +16,7 @@ import { Otp } from "./otp";
 import { Panel } from "./panel";
 import { Resend } from "./resend";
 import { useIsHydrating } from "./use-is-hydrating";
+import { useOtpField } from "./use-otp-field";
 
 type RecoveryProps = Readonly<{ onReturn: () => void }>;
 type Step = "details" | "verifyNewEmail" | "unknown" | "complete";
@@ -34,7 +35,7 @@ export const Recovery: FC<RecoveryProps> = ({ onReturn }) => {
   const [addressError, setAddressError] = useState("");
   const [saved, setSaved] = useState("");
   const [savedError, setSavedError] = useState("");
-  const [code, setCode] = useState("");
+  const otp = useOtpField();
   const [codes, setCodes] = useState<IssueRecoveryCodesResponse | null>(null);
   const email = normalizeEmail(original);
   const replacementEmail = normalizeEmail(address);
@@ -69,8 +70,7 @@ export const Recovery: FC<RecoveryProps> = ({ onReturn }) => {
     }
     setOriginal(email);
     setAddress(replacementEmail);
-    setCode("");
-    state.setCodeError("");
+    otp.reset();
     setStep("verifyNewEmail");
     state.wait(result.data.resendAfterSeconds);
     state.setMessage(t("requestHelp"));
@@ -79,13 +79,13 @@ export const Recovery: FC<RecoveryProps> = ({ onReturn }) => {
   const handleConfirm = async (): Promise<void> => {
     setSaved("");
     const result = await completeRecovery({
-      code,
+      code: otp.value,
       confirmed: true,
       email,
       recoveryCode: saved,
       replacementEmail,
     }).catch(() => undefined);
-    setCode("");
+    otp.reset();
     if (!result || (!result.ok && result.status >= 500)) return handleUnknown();
     if (!result.ok) {
       if (result.code === "INVALID_VERIFICATION_CODE") state.setMessage(t("recoveryFailed"));
@@ -116,11 +116,7 @@ export const Recovery: FC<RecoveryProps> = ({ onReturn }) => {
       return;
     }
     const confirming = verifying && !resend;
-    if (confirming && !/^\d{6}$/.test(code)) {
-      state.setCodeError(t("badCode"));
-
-      return;
-    }
+    if (confirming && !otp.validate()) return;
     void state.run(confirming ? handleConfirm : handleSend);
   };
 
@@ -168,14 +164,11 @@ export const Recovery: FC<RecoveryProps> = ({ onReturn }) => {
           <FormLayout>
             {verifying ? (
               <Otp
-                error={state.codeError}
+                error={otp.error}
                 isDisabled={inactive}
                 label={t("newCode")}
-                onChange={(value) => {
-                  setCode(value);
-                  state.setCodeError("");
-                }}
-                value={code}
+                onChange={otp.onChange}
+                value={otp.value}
               />
             ) : (
               <>

@@ -7,8 +7,11 @@ export type Outcome =
   | { kind: "outActive" | "outUnknown" | "allUnknown" | "unknown" };
 type ShowCompletion = (result: Outcome) => void;
 
-export const CompletionContext = createContext<ShowCompletion>(() => {
-  throw new Error("Missing completion provider");
-});
+export const CompletionContext = createContext<ShowCompletion | null>(null);
 
-export const useCompletion = (): ShowCompletion => useContext(CompletionContext);
+export function useCompletion(): ShowCompletion {
+  const completion = useContext(CompletionContext);
+  if (!completion) throw new Error("Missing completion provider");
+
+  return completion;
+}
