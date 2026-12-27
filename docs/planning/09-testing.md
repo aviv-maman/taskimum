@@ -120,29 +120,18 @@ Follow the [CI change rules](10-development-workflow.md#main-ci-jobs) for each p
 
 ### Local test runs
 
-Run the three suites separately from the repository root. Only the API and browser suites need
-PostgreSQL. Before each of those runs, provision a fresh disposable PostgreSQL 19 instance in an
-isolated checkout. Keep temporary checkouts outside `apps/` so Playwright does not discover a second
-copy of the unit tests.
+Run `pnpm test:unit` from the repository root without a database or servers. The
+[API and browser commands](../../package.json) start Playwright directly. Provision a
+[disposable PostgreSQL 19 instance](../development/postgresql.md#disposable-test-setup) before each
+run and clean it up even if the suite fails.
 
-- Point `apps/api/.env.test` and `apps/api/.env.test.migration` at that instance using the
-  [separate test roles](04-configuration.md#test-database-configuration) and synthetic credentials.
-- Create the `public.migration_probe` fixture from the [CI setup](../../scripts/ci-database.sh).
-  Never add the marker to an existing database or clear its contents to pass setup.
-- Apply the [test migrations and grants](../development/postgresql.md#local-files-and-commands),
-  then run `pnpm auth:init:test` with that instance's synthetic keys.
-
-Run the suites one at a time because the API and browser tests share the same
-[Mailpit ports](10-development-workflow.md#local-environment). Check that no tests were skipped.
-
-1. Run `pnpm test:unit` without a database or servers.
-2. Run `pnpm test:api` on the first instance. The integration tests create users and application
-   settings.
-3. Run `pnpm test:e2e` on a **different fresh instance**.
+1. Run `pnpm test:api` on the first instance. The tests create users and application settings.
+2. Repeat setup for `pnpm test:e2e` on a **different fresh instance**.
    [Browser setup](../../apps/api/tests/integration/prepare-browser.ts) requires empty `users` and
-   `application_settings` tables. It creates the synthetic owner before Fastify starts. Set
-   `INITIAL_OWNER_EMAIL=owner@example.test` and `INITIAL_REGISTRATION_MODE=open` in
-   `apps/api/.env.test`.
+   `application_settings` tables and creates the synthetic owner before Fastify starts.
+
+Run the suites one at a time because they share the same
+[Mailpit ports](10-development-workflow.md#local-environment). Check that no tests were skipped.
 
 ### Browser support
 
