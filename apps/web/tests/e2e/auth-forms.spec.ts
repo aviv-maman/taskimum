@@ -116,8 +116,7 @@ for (const registering of [false, true]) {
 
 authTest("recovery distinguishes lost issuance from uncertain confirmation", async ({ page }) => {
   await page.clock.install();
-  await page.goto("/sign-in");
-  await page.getByRole("button", { name: "Recover your account" }).click();
+  await page.goto("/sign-in?recovery=1");
   const original = `${randomUUID()}@example.invalid`;
   const replacement = `${randomUUID()}@example.invalid`;
   const from = page.getByRole("textbox", { name: "Original email address" });
@@ -132,6 +131,7 @@ authTest("recovery distinguishes lost issuance from uncertain confirmation", asy
     const body = req.postData() ?? "";
     posts.push(body.includes(original) && body.includes(replacement));
   });
+  await expect(from).toBeEditable();
   await fillPrivate(from, original.toUpperCase());
   await fillPrivate(to, "invalid");
   await send.click();
@@ -405,6 +405,7 @@ authTest("validation and resend cannot reset a verification restriction", async 
   await page.clock.install({ time: start });
   await page.goto("/sign-in");
   const address = page.getByRole("textbox", { name: "Email address" });
+  await expect(address).toBeEditable();
   await fillPrivate(address, "invalid");
   await address.press("Enter");
   await expect(address).toHaveAccessibleDescription("Enter a valid email address.");
@@ -460,15 +461,56 @@ authTest("validation and resend cannot reset a verification restriction", async 
   expect(posts).toBe(5);
 });
 
-authTest.describe("server-rendered profile", () => {
+authTest.describe("server-rendered forms", () => {
   authTest.use({ javaScriptEnabled: false });
 
-  authTest("display name and save stay disabled until React can handle edits", async ({ page }) => {
-    await browserAccount(page);
-    await page.goto("/settings/profile");
-    await expect(page.getByRole("textbox", { name: "Display name" })).toBeDisabled();
-    await expect(page.getByRole("button", { exact: true, name: "Save" })).toBeDisabled();
-  });
+  for (const [label, url, action, count] of [
+    ["sign-in", "/sign-in", "Send sign-in code", 1],
+    ["recovery", "/sign-in?recovery=1", "Send verification code", 3],
+    ["profile", "/settings/profile", "Save", 1],
+  ] as const) {
+    authTest(`${label} waits for hydration before accepting input`, async ({ page }) => {
+      if (label === "profile") await browserAccount(page);
+      await page.goto(url);
+      const form = page.locator("form");
+      const focusedForm = page.locator("form:focus-within");
+      const inputs = form.locator("input");
+      const button = form.locator("button").filter({ hasText: action });
+      await expect(form).toHaveAttribute("inert", "");
+      await expect(inputs).toHaveCount(count);
+      await checkPrivate(() =>
+        inputs.evaluateAll((fields) =>
+          fields.every(
+            (field) =>
+              field instanceof HTMLInputElement && field.readOnly && !field.hasAttribute("name"),
+          ),
+        ),
+      );
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("type", "button");
+
+      let requested = false;
+      await page.route("**/*", (route) => {
+        requested = true;
+        return route.fulfill({ status: 204 });
+      });
+      for (const input of await inputs.all()) {
+        await input.focus();
+        await expect(focusedForm).toHaveCount(0);
+        await page.keyboard.press("Enter");
+      }
+      await page.keyboard.press("Tab");
+      await expect(focusedForm).toHaveCount(0);
+
+      // Use normal pointer hit testing even though the action is disabled.
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      if (!box) throw new Error("Expected a visible form action");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(focusedForm).toHaveCount(0);
+      expect(requested).toBe(false);
+    });
+  }
 });
 
 authTest(

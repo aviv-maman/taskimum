@@ -203,6 +203,27 @@ that their full list remains unconfirmed. Report database provisioning, producti
 restrictions, physical-device checks and manual screen-reader checks as separate items outside the
 automated results.
 
+### Before planning the application shell
+
+Finish all of the following before starting M2.1 planning. Keep each frontend topic separate for
+review.
+
+1. Complete the [authentication form](07-ui-ux.md#authentication-forms) follow-up and verify initial
+   page loads and client-side navigation.
+2. Fix [recent security activity](07-ui-ux.md#personal-security-activity) so a refresh shows the
+   latest server result and a delayed retry cannot overwrite newer data. Test both cases.
+3. Separate account recovery and email changes in `Identity`. Narrow the `Otp` and `Resend` props
+   and reassess which behavior the workflows share.
+4. Review context organization, custom hooks, state and effects. Complete the agreed changes.
+5. Review browser session coordination and folder structure. Resolve the review and complete
+   justified changes while preserving session rotation, cross-tab behavior and focus restoration.
+6. Complete manual screen-reader and physical-device checks. Identify and resolve the
+   [outstanding M1 verification work](deferred-decisions.md#open-planning-questions), including all
+   seven historical deferrals. Keep unverified items open.
+7. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
+   [project name comparison and uniqueness](03-architecture.md#project-name-uniqueness) and define
+   which operations advance project versions, including deletion.
+
 ### Sub-milestone completion
 
 Keep [unresolved verification deferrals](deferred-decisions.md#open-planning-questions) in force.

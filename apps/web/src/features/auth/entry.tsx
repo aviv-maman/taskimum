@@ -14,6 +14,7 @@ import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Panel } from "./panel";
 import { Resend } from "./resend";
+import { useIsHydrating } from "./use-is-hydrating";
 
 type EntryProps = Readonly<{
   isRegistrationAvailable: boolean | null;
@@ -34,6 +35,8 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const [existing, setExisting] = useState(isRecovery);
   const address = normalizeEmail(email);
   const state = useFormState(address);
+  const isHydrating = useIsHydrating();
+  const inactive = isHydrating || state.pending;
   const blocked = sent ? state.submitLimited : state.seconds > 0;
   const registering = intent === "register";
   const title = registering ? t("register") : t("signIn");
@@ -93,7 +96,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   };
 
   const handleSubmit = (): void => {
-    if (unknown || state.pending || blocked) return;
+    if (unknown || inactive || blocked) return;
     if (sent) {
       if (!/^[0-9]{6}$/.test(code)) {
         state.setCodeError(t("badCode"));
@@ -137,6 +140,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
         <>
           <Text as="p">{sent ? email : registering ? t("registerHelp") : t("emailHelp")}</Text>
           <form
+            inert={isHydrating}
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -149,7 +153,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
               ) : (
                 <Email
                   error={emailError}
-                  isDisabled={state.pending}
+                  isDisabled={inactive}
                   label={t("email")}
                   onChange={(value) => {
                     setEmail(value);
@@ -159,7 +163,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
                 />
               )}
               <Button
-                isDisabled={blocked}
+                isDisabled={isHydrating || blocked}
                 isLoading={state.pending}
                 label={
                   sent
@@ -180,7 +184,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
                   <Text as="p">{t("latest")}</Text>
                   <Resend onClick={() => state.run(handleSend)} state={state} />
                   <Button
-                    isDisabled={state.pending}
+                    isDisabled={inactive}
                     label={t("edit")}
                     onClick={() => handleStart(intent)}
                     type="button"
@@ -192,7 +196,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
           </form>
           {registering ? (
             <Button
-              isDisabled={state.pending}
+              isDisabled={inactive}
               label={t("existing")}
               onClick={() => handleStart("sign-in")}
             />
@@ -200,7 +204,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
             <>
               {!sent && !existing && isRegistrationAvailable ? (
                 <Button
-                  isDisabled={state.pending}
+                  isDisabled={inactive}
                   label={t("register")}
                   onClick={() => handleStart("register")}
                 />
@@ -209,7 +213,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
                 <Text as="p">{t("disabled")}</Text>
               ) : null}
               <Button
-                isDisabled={state.pending}
+                isDisabled={inactive}
                 label={t("recover")}
                 onClick={() => {
                   setCode("");

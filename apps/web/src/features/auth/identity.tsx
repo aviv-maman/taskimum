@@ -26,6 +26,7 @@ import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Panel } from "./panel";
 import { Resend } from "./resend";
+import { useIsHydrating } from "./use-is-hydrating";
 
 type IdentityProps = Readonly<{ session?: Session; onReturn: () => void }>;
 
@@ -55,6 +56,8 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
   const index =
     step === "details" ? 0 : current ? 1 : step === "new" ? steps.length - 2 : steps.length - 1;
   const submitting = step === "new";
+  const isHydrating = useIsHydrating();
+  const inactive = isHydrating || state.pending;
   const blocked = step === "details" ? state.seconds > 0 : state.submitLimited;
 
   const handleSignIn = (): void => location.replace("/sign-in?existing=1");
@@ -170,7 +173,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
   };
 
   const handleSubmit = (resend = false): void => {
-    if (step === "unknown" || step === "complete" || state.pending) return;
+    if (step === "unknown" || step === "complete" || inactive) return;
     if (step === "restart" && !resend) return;
     if (resend ? state.seconds > 0 : blocked) return;
     if (!email || !replacementEmail || replacementEmail === email) {
@@ -228,6 +231,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
         </>
       ) : (
         <form
+          inert={isHydrating}
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -240,7 +244,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
                 {!session ? (
                   <Email
                     error={originalError}
-                    isDisabled={state.pending}
+                    isDisabled={inactive}
                     label={t("original")}
                     onChange={(value) => {
                       setOriginal(value);
@@ -252,7 +256,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
                 ) : null}
                 <Email
                   error={addressError}
-                  isDisabled={state.pending}
+                  isDisabled={inactive}
                   label={t("newEmail")}
                   name="replacementEmail"
                   onChange={(value) => {
@@ -275,7 +279,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
                 autoComplete="off"
                 hasSpellCheck={false}
                 htmlName="savedCode"
-                isDisabled={state.pending}
+                isDisabled={inactive}
                 isRequired
                 label={t("savedCode")}
                 onChange={(value) => {
@@ -300,7 +304,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
             ) : null}
             {step !== "restart" ? (
               <Button
-                isDisabled={blocked}
+                isDisabled={isHydrating || blocked}
                 isLoading={state.pending}
                 label={
                   step === "details" && state.seconds
@@ -314,12 +318,7 @@ export const Identity: FC<IdentityProps> = ({ session, onReturn }) => {
             {step !== "details" ? (
               <Resend onClick={() => handleSubmit(true)} state={state} />
             ) : null}
-            <Button
-              isDisabled={state.pending}
-              label={t("cancel")}
-              onClick={onReturn}
-              type="button"
-            />
+            <Button isDisabled={inactive} label={t("cancel")} onClick={onReturn} type="button" />
           </FormLayout>
         </form>
       )}

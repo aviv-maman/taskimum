@@ -16,6 +16,7 @@ import { useFormState } from "./form-state";
 import { Notice } from "./notice";
 import { Panel } from "./panel";
 import { SetupCodes } from "./setup-codes";
+import { useIsHydrating } from "./use-is-hydrating";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 type ProfileProps = Readonly<{
@@ -28,17 +29,12 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
   const session = useSession();
   const { user, sessionId } = session;
   const t = useTranslations("Auth");
-  const [ready, setReady] = useState(false);
+  const isHydrating = useIsHydrating();
   const [name, setName] = useState(user.name);
   const [feedback, setFeedback] = useState<"invalid" | "saved">();
   const [saved, setSaved] = useState(user.name);
   const [next, setNext] = useState(false);
   const review = useRecoveryReview();
-
-  // Edits to the server-rendered input would be lost before React takes over.
-  useEffect(() => {
-    setReady(true);
-  }, []);
 
   useEffect(() => {
     if (isOnboarding && review?.target) setNext(true);
@@ -77,7 +73,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
   };
 
   const handleSubmit = (): void => {
-    if (!ready || state.pending || state.submitLimited) return;
+    if (isHydrating || state.pending || state.submitLimited) return;
     const value = name.trim();
     if (!value || Array.from(value).length > 100) {
       setFeedback("invalid");
@@ -103,6 +99,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
         )
       ) : (
         <form
+          inert={isHydrating}
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -125,7 +122,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
             <TextInput
               autoComplete="name"
               htmlName="name"
-              isDisabled={!ready || state.pending}
+              isDisabled={isHydrating || state.pending}
               isRequired
               label={t("name")}
               onChange={(value) => {
@@ -139,7 +136,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
             />
             <Notice message={feedback === "saved" ? t("profileSaved") : state.message} />
             <Button
-              isDisabled={!ready || state.submitLimited}
+              isDisabled={isHydrating || state.submitLimited}
               isLoading={state.pending}
               label={t(isOnboarding ? "continue" : "save")}
               type="submit"
