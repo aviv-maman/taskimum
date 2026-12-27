@@ -1235,10 +1235,10 @@ shared workspaces are introduced.
   nonzero unused trailing bits and UUIDs before any session query. Verify that even a correctly
   encoded digest cannot authenticate as the corresponding token.
 - Verify the generated migration and strict Drizzle types for
-  [`token_digest`](03-architecture.md#sessions). Round-trip binary values including zero and high
-  bytes through Postgres.js on disposable PostgreSQL. Reject null, duplicate, 31-byte and 33-byte
-  digests. Check the unique lookup index and absence of a duplicate index. Verify no raw token is
-  stored and general queries and response schemas omit the digest.
+  [`token_digest`](03-architecture.md#sessions). Round-trip a deterministic 32-byte value with zero
+  and high bytes through Postgres.js on disposable PostgreSQL. Reject null, duplicate, 31-byte and
+  33-byte digests. Check the unique lookup index and absence of a duplicate index. Verify no raw
+  token is stored and general queries and response schemas omit the digest.
 - Withhold credentials on rollback or uncertain commit. Verify renewal and cookie-only recovery
   preserve the browser-supplied token and cannot reconstruct it without the original cookie. Verify
   replacement generates a new token and digest and invalidates the original across API processes.
@@ -1337,7 +1337,10 @@ shared workspaces are introduced.
 - Verify the proxy replaces forged values. Reject identical and conflicting duplicates on trusted
   hops and every invalid format. Test unexpected direct access. Missing or invalid trusted IPs must
   give 503 before dependent issuance or accounting writes, without fallback or sensitive
-  diagnostics. Repeat with the deployed proxy chain before public access.
+  diagnostics. Exercise the production address path with synthetic headers. Compare verification and
+  accounting rows before and after rejection and check for zero deliveries. Keep synthetic
+  addresses, forwarding headers and raw user agents out of captured logs. Repeat with the deployed
+  proxy chain before public access.
 - Verify the full sign-in IP survives renewal, unavailable optional addresses remain null and
   spoofed headers cannot change stored addresses.
 - Verify database-generated event IDs and timestamps, server-generated request IDs when available
@@ -1370,7 +1373,8 @@ shared workspaces are introduced.
   account deletion leaves the event and original UUID unchanged. Verify a new account using the same
   email cannot read the previous history. Test successful sign-ins and failed authenticated actions
   with the verified ID. For incorrect codes and rate-limited sign-ins, verify a null user ID and
-  exclusion from personal activity even for a registered email. Reject client-supplied attribution
+  exclusion from personal activity even for a registered email. Verify renewal preserves the
+  original device and IP address and creates no security event. Reject client-supplied attribution
   and names or emails in metadata. Test
   [`SECURITY_EVENT_RETENTION_DAYS`](04-configuration.md#api-variables-from-planning) with omission
   (30 days) and both endpoints (1 and 365). Verify startup rejects blank, nonnumeric, fractional,
@@ -1403,12 +1407,13 @@ shared workspaces are introduced.
   appears. Avoid timing assumptions about overlapping requests because
   [Next.js dispatches Server Functions sequentially](https://nextjs.org/docs/app/getting-started/mutating-data).
 - Test [user-agent privacy](08-security.md#user-agent-privacy) across session creation, renewal,
-  security events and logging. Verify no raw user-agent headers persist. Test overlapping
-  identifiers (Edge, Chrome and Safari, Android and Linux), partial matches and allowlisted output
-  only. Missing, malformed or unrecognized headers must not block sign-in or change permissions.
-  Check the fallback label in both lists and test
-  [both family columns](03-architecture.md#device-labels) in both tables for nulls, trimming, empty
-  values, lengths 1, 64 and 65 and rejected client writes.
+  security events and logging. Check a synthetic version, model and marker independently in stored
+  records, API responses and captured logs, including a successful sign-in. Report only whether each
+  check passed. Verify no raw user-agent headers persist. Test overlapping identifiers (Edge, Chrome
+  and Safari, Android and Linux), partial matches and allowlisted output only. Missing, malformed or
+  unrecognized headers must not block sign-in or change permissions. Check the fallback label in
+  both lists and test [both family columns](03-architecture.md#device-labels) in both tables for
+  nulls, trimming, empty values, lengths 1, 64 and 65 and rejected client writes.
 - Test [scheduled cleanup](08-security.md#scheduled-cleanup) after successful startup, after
   downtime and at each instance's 24-hour interval. A failed startup must never start cleanup. Allow
   sequential runs from staggered starts. Hold a run open through its last operation and verify that

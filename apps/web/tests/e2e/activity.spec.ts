@@ -91,6 +91,35 @@ async function finishRetry(stream: RetryStream, result: ActivityResult): Promise
   await stream.dispose();
 }
 
+authTest.describe("device attribution", () => {
+  authTest.use({ userAgent: "Linux Firefox/99 TaskimumSyntheticDevice" });
+
+  authTest(
+    "revocation identifies the initiating device and removes only the target",
+    async ({ page }) => {
+      await browserAccount(page, "devices");
+      await page.goto("/settings/security");
+      const unknown = page.getByRole("heading", { name: "Unknown device" });
+      const target = page.getByRole("heading", { name: "Safari on iOS" });
+      await expect(unknown).toBeVisible();
+      await expect(page.getByText("Unavailable", { exact: true })).toBeVisible();
+      await expect(target).toBeVisible();
+      await expect(page.getByText("2001:db8::7", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Revoke" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("End this session on Safari on iOS?");
+      await dialog.getByRole("button", { name: "Confirm" }).click();
+      await expect(
+        page.getByText("Revoked from · Firefox on Linux", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText("IP address · 127.0.0.1", { exact: true })).toBeVisible();
+      await expect(unknown).toBeVisible();
+      await expect(target).toHaveCount(0);
+      await expect(page.getByText(/TaskimumSyntheticDevice|2001:db8::7/)).toHaveCount(0);
+    },
+  );
+});
+
 authTest(
   "activity follows refreshes and retries without blocking session management",
   async ({ page }) => {
@@ -107,6 +136,8 @@ authTest(
 
     await refresh(page, "Dark", updated);
     await expect(event).toBeVisible();
+    await expect(page.getByText("Revoked from · Unknown device", { exact: true })).toBeVisible();
+    await expect(page.getByText("IP address · Unavailable", { exact: true })).toBeVisible();
     await expect(page.getByText(/past 365 days/)).toBeVisible();
     await refresh(page, "Light", empty);
     await expect(none).toBeVisible();

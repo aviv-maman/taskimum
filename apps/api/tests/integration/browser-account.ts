@@ -7,7 +7,7 @@ import { recoveryFixture } from "./recovery-fixture.ts";
 
 async function prepare() {
   assert(process.send && process.env.NODE_ENV === "test");
-  const { database, grant, service, budget, pool, env } = recoveryFixture();
+  const { database, grant, service, sessions, budget, pool, env } = recoveryFixture();
   try {
     await database.initialize();
     assert(await hasDisposableDatabase(pool));
@@ -38,6 +38,14 @@ async function prepare() {
     const codes = await service.write(context, { kind: "issue" }, budget());
     const onboarding = process.argv[2] === "onboarding";
     if (!onboarding) await service.confirm(context, codes.setVersion, budget());
+    if (process.argv[2] === "devices") {
+      const other = await sessions.signIn(
+        { ...context, kind: "sign-in" },
+        { browserFamily: "Safari", ipAddress: "2001:db8::7", osFamily: "iOS" },
+        budget(),
+      );
+      assert(other);
+    }
     if (process.argv[2] === "repair" || process.argv[2] === "stale-repair")
       await pool`delete from recovery_codes where user_id=${context.userId} and slot=2`;
     // Use the normal rolling lifetime so renewal tests control when renewal becomes due.
