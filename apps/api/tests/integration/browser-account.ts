@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createOtpService } from "../../src/modules/auth/auth.service.ts";
 import { accountKey } from "../../src/modules/auth/otp.ts";
 import { createPersonalWorkspace } from "../../src/modules/workspaces/index.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
@@ -37,11 +38,26 @@ async function prepare() {
     const codes = await service.write(context, { kind: "issue" }, budget());
     const onboarding = process.argv[2] === "onboarding";
     if (!onboarding) await service.confirm(context, codes.setVersion, budget());
+    if (process.argv[2] === "repair" || process.argv[2] === "stale-repair")
+      await pool`delete from recovery_codes where user_id=${context.userId} and slot=2`;
     // Use the normal rolling lifetime so renewal tests control when renewal becomes due.
     const older =
-      onboarding || process.argv[2] === "older" ? await grant(context.userId, 960) : undefined;
+      onboarding || process.argv[2] === "older" || process.argv[2] === "stale-repair"
+        ? await grant(context.userId, 960)
+        : undefined;
     await pool`update sessions set expires_at=created_at+interval '168 hours' where user_id=${context.userId}`;
+    // Issue in the disposable fixture's own IP budget. Verification still rotates the real session.
+    const proof =
+      older && process.argv[2] === "stale-repair"
+        ? await createOtpService(database.db, env).issue(
+            context.email,
+            older.context,
+            "192.0.2.186",
+            budget(),
+          )
+        : undefined;
     process.send({
+      code: proof?.code,
       current: first.headers.cookie.split("=")[1],
       email: context.email,
       older: older?.headers.cookie.split("=")[1],
