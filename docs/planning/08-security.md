@@ -599,10 +599,16 @@ the backend clears the cache. No database persistence or daily cleanup job is ne
 entries.
 
 Use the server-verified `user_id` for successful sign-ins and actions by authenticated users,
-including failed actions. Record failed and blocked sign-ins with `user_id = NULL`, including
-incorrect codes and rate-limited attempts. Leave the ID null whenever identity is unavailable. Never
-infer identity from a submitted email or client-supplied ID. Exclude names and email addresses from
-event metadata. Record the full trusted IP for each event when available. Omit it when unavailable,
+including failed actions. For ordinary failed or blocked sign-ins, keep `user_id = NULL` even for a
+registered email. Never infer identity from a submitted email or client-supplied ID.
+
+For [reauthentication](#otp-reauthentication), attribute incorrect codes and rate-limited code
+requests or confirmations to the initiating user only after verifying the session cookie and
+matching the expected session ID. Keep any events recorded before that check anonymous. Ordinary
+sign-in and reauthentication share the same per-IP suppression window for blocked events.
+
+Leave the ID null whenever identity is unavailable. Exclude names and email addresses from event
+metadata. Record the full trusted IP for each event when available. Omit it when unavailable,
 including local CLI operations. Never record tokens, cookies, OTPs, recovery codes or unnecessary
 personal data. Only [scheduled cleanup](#scheduled-cleanup) may delete events through the backend,
 and only after their retention cutoff.
