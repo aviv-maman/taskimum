@@ -418,19 +418,19 @@ support, if manual monitoring becomes unreliable, and before production deployme
   privacy and database writes. Keep [`email_verified`](03-architecture.md#users) alone unless an
   audit requirement calls for `email_verified_at`.
 
-- **Session credentials** — Verify the [binary mapping](03-architecture.md#sessions) in generated
-  migrations and PostgreSQL round trips at M1. Reassess
-  [storage](08-security.md#session-token-storage) before changing authentication transports or
-  storage, on material risk changes and before production deployment. Reassess
-  [cookie signing](08-security.md#session-cookies) if the credential format, trust boundaries or
-  session storage model changes.
+- **Session credentials** — Reassess [storage](08-security.md#session-token-storage) before changing
+  authentication transports or storage, on material risk changes and before production deployment.
+  Reassess [cookie signing](08-security.md#session-cookies) if the credential format, trust
+  boundaries or session storage model changes.
 
-- **Security event design** — At M1, verify
-  [INET compatibility](03-architecture.md#ip-address-columns) with Drizzle and Postgres.js,
-  including conversion of missing or empty addresses to null. During security review, assess
-  database enforcement of [security event deletion limits](04-configuration.md#postgresql-roles),
-  including row-level security, because the runtime role can delete any row. After the MVP,
-  reconsider tracking targeted accounts separately from verified actors if users need to see
+- **Reauthentication events** — Resolve [actor attribution](08-security.md#security-events) before
+  closing M1 verification. A wrong code or rate-limited resend after session verification currently
+  produces an anonymous sign-in event. Decide which rule applies when a verified user fails
+  reauthentication and check the resulting personal activity.
+- **Security event design** — During security review, assess database enforcement of
+  [security event deletion limits](04-configuration.md#postgresql-roles), including row-level
+  security, because the runtime role can delete any row. After the MVP, reconsider tracking targeted
+  accounts separately from verified actors if users need to see
   [failed sign-ins](08-security.md#security-events). A submitted email cannot identify the actor.
   During implementation, choose the [suppression cache](08-security.md#security-events) size and
   behavior at capacity based on memory limits and expected traffic. Before running multiple backend
@@ -450,10 +450,9 @@ support, if manual monitoring becomes unreliable, and before production deployme
   [simple matching](03-architecture.md#device-labels) misidentifies devices often enough to hinder
   session recognition.
 
-- **Sessions** — At M1 verify the [device columns](03-architecture.md#device-labels) work in both
-  tables and raw user-agent values are never stored. Review remaining field validation. Under
-  DEF-013, verify [freshness enforcement](08-security.md#recent-authentication) on protected
-  endpoints and repeat when adding account controls.
+- **Sessions** — Review remaining field validation. Under DEF-013, verify
+  [freshness enforcement](08-security.md#recent-authentication) on protected endpoints and repeat
+  when adding account controls.
 
 - **Interrupted authentication** — Revisit
   [transaction status tracking](https://www.postgresql.org/docs/19/functions-info.html) if

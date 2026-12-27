@@ -9,6 +9,31 @@ const expectedSessionId = "00000000-0000-7000-8000-000000000001";
 const expectedSetVersion = "00000000-0000-7000-8000-000000000002";
 const session = { expectedSessionId };
 
+test("clients cannot set device, actor or credential fields", () => {
+  const entry = { email, intent: "sign-in" };
+  const requests = [
+    [schema.signInCodeRequest, entry],
+    [schema.signInRequest, { ...entry, code }],
+    [schema.sessionPrecondition, session],
+    [schema.reauthentication, { ...session, code }],
+    [schema.renewal, { mode: "renew" }],
+    [schema.revocationTarget, { sessionId: expectedSessionId }],
+  ] as const;
+  for (const [contract, valid] of requests) {
+    assert(contract.safeParse(valid).success);
+    for (const [field, value] of Object.entries({
+      browserFamily: "Firefox",
+      ipAddress: "192.0.2.1",
+      osFamily: "Linux",
+      tokenDigest: "synthetic",
+      userAgent: "Synthetic",
+      userId: expectedSessionId,
+    })) {
+      assert(!contract.safeParse({ ...valid, [field]: value }).success, field);
+    }
+  }
+});
+
 test("entry contracts require explicit intent and reject identity overrides", () => {
   for (const intent of ["sign-in", "register"]) {
     const input = { email, intent };

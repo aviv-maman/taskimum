@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { test } from "@playwright/test";
 import { buildApi, buildApp } from "../../src/app.ts";
 import { readEnv, testSettings } from "../../src/config/env.ts";
@@ -10,12 +13,15 @@ import { signInRoutes } from "../../src/modules/auth/auth.routes.ts";
 import { AuthUnavailable, createOtpService } from "../../src/modules/auth/auth.service.ts";
 import { canonicalIp } from "../../src/modules/auth/auth-http.ts";
 import { createDelivery, type Message } from "../../src/modules/auth/delivery.ts";
+import { identityRoutes } from "../../src/modules/auth/identity.routes.ts";
+import { createIdentityService } from "../../src/modules/auth/identity.service.ts";
 import { accountKey } from "../../src/modules/auth/otp.ts";
 import { createRegistrationService } from "../../src/modules/auth/registration.service.ts";
 import { authEvents } from "../../src/modules/auth/security-events.ts";
 import { createSessionService } from "../../src/modules/auth/session.service.ts";
 import { readSessionCookie } from "../../src/modules/auth/session-cookie.ts";
 import { hasDisposableDatabase } from "./disposable.ts";
+import { assertAgentPrivate, syntheticAgent } from "./privacy-logs.ts";
 
 const env = readEnv(testSettings());
 const database = createDatabase(env);
@@ -26,7 +32,7 @@ const sessions = "/api/v1/auth/sessions";
 const headers = {
   "content-type": "application/json",
   origin: env.APP_URL,
-  "user-agent": "Windows NT Chrome/9 Edg/8",
+  "user-agent": syntheticAgent,
 };
 
 const address = () => `${randomUUID()}@example.invalid`;
@@ -66,9 +72,9 @@ function isolated(
   const post = (
     url: string,
     payload: object | string,
-    override: Record<string, string | string[]> = {},
+    override: Record<string, string | string[] | undefined> = {},
   ) => app.inject({ headers: { ...headers, ...override }, method: "POST", payload, url });
-  return { app, post, sent };
+  return { app, delivery, post, sent };
 }
 test("interruption before cookie delivery discards only the committed session and never restores its predecessor", async () => {
   const email = address();
@@ -249,11 +255,181 @@ test("trusted hops reject ambiguous IPs and direct access, local requests ignore
     await pool`select cardinality(request_times) as requests from otp_limits where identifier=${accountKey(env.OTP_RATE_LIMIT_SECRET, "ip", "192.0.2.25")}`;
   assert.equal(row?.requests, 1);
 });
+const accountingSnapshot =
+  async () => pool`select 'proof' as kind,id,xmin::text as revision from verifications
+    union all select 'limit',id,xmin::text from otp_limits order by kind,id`;
+
+test("missing trusted addresses prevent issuance and consumption before any accounting", async () => {
+  const { app, post, sent } = isolated(true);
+  const email = address();
+  const payload = { email, intent: "sign-in" };
+  const forged = { "x-forwarded-for": "192.0.2.90", "x-real-ip": "192.0.2.91" };
+  const valid = { ...forged, "x-taskimum-client-ip": "2001:0db8::90" };
+  try {
+    await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
+    const before = await accountingSnapshot();
+    for (const source of [forged, { ...forged, "x-taskimum-client-ip": "invalid" }]) {
+      assert.equal((await post(codes, payload, source)).statusCode, 503);
+      await setImmediate();
+      assert.equal(sent.length, 0);
+      assert.deepEqual(await accountingSnapshot(), before);
+    }
+    assert.equal((await post(codes, payload, valid)).statusCode, 202);
+    await setImmediate();
+    const message = sent[0];
+    assert(message && sent.length === 1);
+    const issued = await accountingSnapshot();
+    const confirm = { ...payload, code: message.code };
+    for (const source of [forged, { ...forged, "x-taskimum-client-ip": "" }]) {
+      assert.equal((await post(sessions, confirm, source)).statusCode, 503);
+      assert.deepEqual(await accountingSnapshot(), issued);
+    }
+    const accepted = await post(sessions, confirm, valid);
+    assert.equal(accepted.statusCode, 200);
+    assertAgentPrivate(accepted.body);
+    assertAgentPrivate(JSON.stringify(accepted.headers));
+    const userId = accepted.json().user.id;
+    const records =
+      await pool`select 'session' as source,ip_address,browser_family,os_family,to_jsonb(s)::text as stored from sessions s where user_id=${userId}
+      union all select 'event',ip_address,browser_family,os_family,to_jsonb(e)::text from security_events e where user_id=${userId}`;
+    assert.deepEqual(records.map((row) => row.source).sort(), ["event", "session"]);
+    for (const row of records) {
+      assert(
+        row.ip_address === "2001:db8::90" &&
+          row.browser_family === "Edge" &&
+          row.os_family === "Windows",
+      );
+      assertAgentPrivate(row.stored);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test("registration, reauthentication, recovery and email change require an address before accounting", async () => {
+  const manager = createSessionService(database.db);
+  const { app, delivery, post, sent } = isolated(true, true, service, manager);
+  app.register(identityRoutes, {
+    delivery,
+    env: { APP_URL: env.APP_URL, NODE_ENV: "production" },
+    events: authEvents(database.db, () => {}),
+    fromNext: () => true,
+    service: createIdentityService(database.db, env),
+    sessions: manager,
+  });
+  try {
+    const email = address();
+    const [user] =
+      await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true) returning id`;
+    assert(user);
+    const grant = await manager.signIn(
+      { authVersion: 0n, email, kind: "sign-in", userId: user.id },
+      {},
+      requestBudget(new AbortController().signal, 0),
+    );
+    assert(grant);
+    const expected = { expectedSessionId: grant.metadata.sessionId };
+    const replacementEmail = address();
+    const change = { ...expected, replacementEmail };
+    const recovery = { email, recoveryCode: "A".repeat(32), replacementEmail };
+    const registration = { email: address(), intent: "register" };
+    const code = "000000";
+    const before = await accountingSnapshot();
+    for (const [url, body] of [
+      [codes, registration],
+      [sessions, { ...registration, code, timeZone: "UTC" }],
+      ["/api/v1/auth/account-recovery-codes", recovery],
+      ["/api/v1/auth/account-recoveries", { ...recovery, code, confirmed: true }],
+      ["/api/v1/auth/reauthentication-codes", expected],
+      ["/api/v1/auth/reauthentications", { ...expected, code }],
+      ["/api/v1/users/me/email-change/current-codes", change],
+      ["/api/v1/users/me/email-change/replacement-codes", { ...change, currentCode: code }],
+      ["/api/v1/users/me/email-change", { ...change, code, confirmed: true }],
+    ] as const) {
+      const source =
+        "expectedSessionId" in body ? { cookie: `taskimum.session_token=${grant.token}` } : {};
+      const response = await post(url, body, source);
+      assert.equal(response.statusCode, 503, url);
+      assert.deepEqual(await accountingSnapshot(), before, url);
+    }
+    await setImmediate();
+    assert.equal(sent.length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("missing and unfamiliar agents cannot change sign-in permissions or persist raw values", async () => {
+  const email = address();
+  const [user] =
+    await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true) returning id`;
+  assert(user);
+  const proof = { authVersion: 0n, email, kind: "sign-in" as const, userId: user.id };
+  const { app, post } = isolated(false, true, { ...service, consume: async () => proof });
+  try {
+    for (const agent of [undefined, "???", "SyntheticAgentMarker"]) {
+      const result = await post(
+        sessions,
+        { code: "000000", email, intent: "sign-in" },
+        { "user-agent": agent },
+      );
+      assert.equal(result.statusCode, 200);
+      assert(result.json().user.id === user.id && result.json().user.owner === false);
+    }
+    const records =
+      await pool`select browser_family,os_family from sessions where user_id=${user.id}
+      union all select browser_family,os_family from security_events where user_id=${user.id}`;
+    assert(
+      records.length === 6 &&
+        records.every((row) => row.browser_family === null && row.os_family === null),
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test("successful and failed requests exclude device and address headers from API logs", async () => {
+  const script = fileURLToPath(new URL("./privacy-logs.ts", import.meta.url));
+  const { stdout, stderr } = await promisify(execFile)(process.execPath, [script], {
+    timeout: 15000,
+    windowsHide: true,
+  }).catch(() => assert.fail("Could not capture disposable API logs"));
+  const logs = (stdout + stderr).toLowerCase();
+  assertAgentPrivate(logs);
+  for (const marker of [
+    "192.0.2.81",
+    "192.0.2.82",
+    "192.0.2.83",
+    "192.0.2.84",
+    "user-agent",
+    "x-forwarded-for",
+    "x-real-ip",
+    "x-taskimum-client-ip",
+    '"forwarded"',
+  ]) {
+    assert(!logs.includes(marker.toLowerCase()));
+  }
+  for (const status of [200, 400, 503]) {
+    assert(
+      logs
+        .split("\n")
+        .some(
+          (line) =>
+            line.includes("request completed") &&
+            line.includes(`"route":"${sessions}"`) &&
+            line.includes(`"statuscode":${status}`),
+        ),
+    );
+  }
+});
+
 test("generic issuance, throttling, spent proof and sanitized sign-in events", async () => {
   const { app, post, sent } = isolated();
   const email = address();
   try {
-    await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true)`;
+    const [user] =
+      await pool`insert into users(email,name,email_verified) values(${email},'Synthetic',true) returning id`;
+    assert(user);
     const response = await post(
       codes,
       { email: `  ${email.toUpperCase()} `, intent: "sign-in" },
@@ -273,6 +449,10 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
       ids.push(blocked.json().requestId);
     }
     assert.equal(sent.length, 1);
+    const wrong = message.code === "000000" ? "000001" : "000000";
+    const incorrect = await post(sessions, { code: wrong, email, intent: "sign-in" });
+    assert.equal(incorrect.statusCode, 400);
+    ids.push(incorrect.json().requestId);
     const consumed = await post(sessions, {
       code: message.code,
       email,
@@ -280,7 +460,10 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
       timeZone: "UTC",
     });
     assert.equal(consumed.statusCode, 200);
-    assert(consumed.headers["set-cookie"]);
+    const cookie = consumed.headers["set-cookie"];
+    assert(typeof cookie === "string");
+    const token = readSessionCookie(env.APP_URL, cookie.split(";")[0]);
+    assert(token);
     const rejected = await post(sessions, { code: message.code, email, intent: "sign-in" });
     assert.equal(rejected.statusCode, 400);
     assert.equal(rejected.json().code, "INVALID_VERIFICATION_CODE");
@@ -294,9 +477,10 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
     ids.push(rejected.json().requestId);
     const events =
       await pool`select * from security_events where request_id in ${pool(ids)} order by created_at`;
+    for (const event of events) assertAgentPrivate(JSON.stringify(event));
     assert.deepEqual(
       events.map((e) => e.outcome),
-      ["blocked", "failure"],
+      ["blocked", "failure", "failure"],
     );
     assert(
       events.every(
@@ -309,6 +493,20 @@ test("generic issuance, throttling, spent proof and sanitized sign-in events", a
           e.browser_family === "Edge",
       ),
     );
+    const own =
+      await pool`select event_type,outcome,metadata from security_events where user_id=${user.id}`;
+    assert(
+      own.length === 1 &&
+        own[0]?.event_type === "sign_in" &&
+        own[0].outcome === "success" &&
+        own[0].metadata === null,
+    );
+    const history = await createSessionService(database.db).activity(
+      token.digest,
+      30,
+      requestBudget(new AbortController().signal, 0),
+    );
+    assert(history?.events.length === 1 && history.events[0]?.outcome === "success");
   } finally {
     await app.close();
   }

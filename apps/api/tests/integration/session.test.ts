@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { get } from "node:http";
+import { isDeepStrictEqual } from "node:util";
 import { test } from "@playwright/test";
 import { buildApp } from "../../src/app.ts";
 import { readEnv, testSettings } from "../../src/config/env.ts";
@@ -8,7 +9,7 @@ import { createDatabase } from "../../src/db/client.ts";
 import { requestBudget } from "../../src/db/request.ts";
 import { AuthUnavailable } from "../../src/modules/auth/auth.service.ts";
 import { authEvents } from "../../src/modules/auth/security-events.ts";
-import { sessionPresent } from "../../src/modules/auth/session.repository.ts";
+import { lookupSession, sessionPresent } from "../../src/modules/auth/session.repository.ts";
 import { sessionRoutes } from "../../src/modules/auth/session.routes.ts";
 import { createSessionService } from "../../src/modules/auth/session.service.ts";
 import { newSessionToken, readSessionCookie } from "../../src/modules/auth/session-cookie.ts";
@@ -29,12 +30,12 @@ const budget = () => requestBudget(new AbortController().signal, 0);
 const path = "/api/v1/sessions/current";
 const key = "taskimum.session_token=";
 
-function isolated(operations = service) {
+function isolated(operations = service, production = false) {
   const app = buildApp(env);
   app.register(sessionRoutes, {
-    env,
+    env: production ? { ...env, NODE_ENV: "production" } : env,
     events: authEvents(database.db, () => {}),
-    fromNext: () => false,
+    fromNext: () => production,
     service: operations,
   });
   return app;
@@ -84,13 +85,54 @@ test("session creation rechecks the original identity and commits sign-in timest
   assert(stored);
   assert(stored.token_digest.equals(token.digest));
   assert(new Date(stored.expires_at).getTime() === first.expiresAt.getTime());
+  const lookup = await lookupSession(database.db, token.digest, budget());
+  assert(lookup && !("tokenDigest" in lookup) && !("token_digest" in lookup));
+  assert(!Object.values(lookup).some(Buffer.isBuffer));
   const app = isolated();
 
   const read = (value: string) => app.inject({ headers: { cookie: key + value }, url: path });
   try {
     const response = await read(first.token);
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), first.metadata);
+    assert(isDeepStrictEqual(response.json(), first.metadata));
+    const active = await service.list(token.digest, budget());
+    assert(active && active.length === 2);
+    const list = await app.inject({
+      headers: { cookie: key + first.token },
+      url: "/api/v1/sessions",
+    });
+    assert.equal(list.statusCode, 200);
+    const fields = [
+      "browserFamily",
+      "createdAt",
+      "current",
+      "expiresAt",
+      "ipAddress",
+      "osFamily",
+      "sessionId",
+    ];
+    for (const row of active) assert.deepEqual(Object.keys(row).sort(), fields);
+    assert.deepEqual(Object.keys(response.json()).sort(), ["renewAfter", "sessionId", "user"]);
+    assert.deepEqual(Object.keys(response.json().user).sort(), [
+      "email",
+      "id",
+      "name",
+      "onboardingComplete",
+      "owner",
+    ]);
+    assert(list.json().length === active.length);
+    for (const row of list.json()) assert.deepEqual(Object.keys(row).sort(), fields);
+    const other = readSessionCookie(env.APP_URL, key + second.token);
+    assert(other);
+    for (const { value, digest } of [token, other]) {
+      for (const body of [response.body, list.body]) {
+        assert(
+          !body.includes(value) &&
+            !body.includes(digest.toString("base64url")) &&
+            !body.includes(digest.toString("hex")),
+        );
+      }
+    }
     assert(!response.headers["set-cookie"] && response.headers["cache-control"] === "no-store");
     assert.equal((await read(token.digest.toString("base64url"))).statusCode, 401);
     await pool`delete from sessions where id=${first.metadata.sessionId}`;
@@ -216,6 +258,73 @@ async function grant(identity: Awaited<ReturnType<typeof account>>, age = 26) {
   return { ...token, id: row.id };
 }
 
+test("renewal preserves the original device and address without recording any event", async () => {
+  const identity = await account();
+  const token = newSessionToken();
+  await pool`insert into sessions(user_id,token_digest,created_at,updated_at,expires_at,ip_address,browser_family,os_family)
+    values (${identity.userId},${token.digest},now()-interval '26 hours',now()-interval '26 hours',
+      now()+interval '140 hours','2001:db8::9','Firefox','Linux')`;
+  const app = isolated(service, true);
+  const headers = {
+    cookie: key + token.value,
+    origin: env.APP_URL,
+    "user-agent": "Windows NT Edg/9",
+    "x-forwarded-for": "192.0.2.75",
+    "x-taskimum-client-ip": "192.0.2.76",
+  };
+  try {
+    const before = await pool`select count(*) from security_events`;
+    for (const mode of ["renew", "cookie-only"]) {
+      const result = await app.inject({
+        headers,
+        method: "POST",
+        payload: { mode },
+        url: `${path}/renew`,
+      });
+      assert.equal(result.statusCode, 200);
+    }
+    const [row] =
+      await pool`select ip_address,browser_family,os_family,expires_at>now()+interval '160 hours' as extended
+      from sessions where user_id=${identity.userId}`;
+    assert(
+      row?.extended &&
+        row.ip_address === "2001:db8::9" &&
+        row.browser_family === "Firefox" &&
+        row.os_family === "Linux",
+    );
+    assert.deepEqual(await pool`select count(*) from security_events`, before);
+  } finally {
+    await app.close();
+  }
+});
+
+test("authenticated sign-out leaves an unavailable address null despite forwarding headers", async () => {
+  const app = isolated(service, true);
+  try {
+    for (const ip of [undefined, "", "invalid"]) {
+      const identity = await account();
+      const token = await grant(identity);
+      const result = await app.inject({
+        headers: {
+          cookie: key + token.value,
+          origin: env.APP_URL,
+          "x-forwarded-for": "192.0.2.91",
+          ...(ip === undefined ? {} : { "x-taskimum-client-ip": ip }),
+        },
+        method: "POST",
+        payload: { confirmed: true },
+        url: `${path}/sign-out`,
+      });
+      assert.equal(result.statusCode, 200);
+      const events =
+        await pool`select ip_address from security_events where user_id=${identity.userId} and event_type='sign_out' and outcome='success'`;
+      assert(events.length === 1 && events[0]?.ip_address === null);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test("concurrent renewal extends once and cookie recovery is read-only even under a lock", async () => {
   const identity = await account();
   const token = await grant(identity);
@@ -275,6 +384,9 @@ test("session management isolates users, preserves the initiating cookie and rev
       const rejected = await post(`${target}/revoke`);
       assert.equal(rejected.statusCode, 404);
       assert(!rejected.headers["set-cookie"]);
+      const [blocked] = await pool`select user_id, outcome from security_events
+        where request_id=${rejected.json().requestId} and event_type='session_revoke'`;
+      assert(blocked?.user_id === identity.userId && blocked.outcome === "blocked");
     }
     const removed = await post(`${other.id}/revoke`);
     assert.equal(removed.statusCode, 200);
@@ -415,8 +527,9 @@ test("only a confirmed current-session failure reports an active session after l
     assert(String(response.headers["set-cookie"]).includes("Max-Age=0"));
     assert(!response.body.includes(token.value));
     const [event] =
-      await pool`select outcome from security_events where request_id=${response.json().requestId}`;
+      await pool`select outcome, user_id from security_events where request_id=${response.json().requestId}`;
     assert.equal(event?.outcome, "failure");
+    assert.equal(event.user_id, identity.userId);
   } finally {
     await app.close();
   }

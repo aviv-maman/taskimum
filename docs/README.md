@@ -4,8 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-[PostgreSQL setup documentation](development/postgresql.md) is approved for local editing and
-review. M2.1 planning is on hold until the
+[Session and security event privacy verification](planning/09-testing.md#product-coverage) is
+approved for local tests and review. Production changes require separate approval. M2.1 planning is
+on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.
 

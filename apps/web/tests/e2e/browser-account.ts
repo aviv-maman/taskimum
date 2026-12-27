@@ -7,7 +7,7 @@ import { checkPrivate } from "./auth-test";
 // Prepare isolated sessions without consuming registration OTPs or changing the server clock.
 export async function browserAccount(
   page: Page,
-  mode: boolean | "owner" | "onboarding" | "repair" = false,
+  mode: boolean | "owner" | "onboarding" | "repair" | "devices" = false,
   second?: Page,
 ) {
   const scenario = typeof mode === "string" ? mode : mode ? "older" : "current";

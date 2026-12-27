@@ -16,7 +16,7 @@ const pool = db.$client;
 test.beforeAll(() => database.initialize());
 test.afterAll(() => database.close());
 const stamp = "2026-01-01 12:34:56.123456+00";
-const digest = Buffer.from(Array.from({ length: 32 }, (_, i) => 255 - i));
+const digest = Buffer.from(Array.from({ length: 32 }, (_, i) => (i % 2 === 0 ? i : 256 - i)));
 const rollback = new Error("discard synthetic rows");
 
 test("typed mappings, row locks and mutation filters", async () => {
@@ -67,7 +67,7 @@ test("typed mappings, row locks and mutation filters", async () => {
           createdAt: stamp,
           expiresAt: sql`clock_timestamp()+interval '7 days'`,
           ipAddress: "2001:db8::1",
-          tokenDigest: randomBytes(32),
+          tokenDigest: digest,
           updatedAt: stamp,
           userId: user.id,
         })
@@ -75,6 +75,12 @@ test("typed mappings, row locks and mutation filters", async () => {
       assert(session);
       assert.equal(session.id[14], "7");
       assert(Buffer.isBuffer(session.tokenDigest));
+      assert(session.tokenDigest.equals(digest));
+      const [stored] = await tx
+        .select({ digest: sessions.tokenDigest })
+        .from(sessions)
+        .where(eq(sessions.id, session.id));
+      assert(stored?.digest.equals(digest));
       assert.equal(session.ipAddress, "2001:db8::1");
       assert.match(session.createdAt, /\.123456/);
       const [code] = await tx
@@ -108,6 +114,116 @@ test("typed mappings, row locks and mutation filters", async () => {
     }),
     (e) => e === rollback,
   );
+});
+
+test("both device records round-trip host addresses and nullable families", async () => {
+  type Device = Pick<typeof sessions.$inferSelect, "browserFamily" | "ipAddress" | "osFamily">;
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({ email: `${randomUUID()}@example.invalid`, name: "Test" })
+        .returning();
+      assert(user);
+      for (const device of [
+        { browserFamily: "Firefox", ipAddress: "192.0.2.11", osFamily: "Linux" },
+        { browserFamily: "Safari", ipAddress: "2001:db8::11", osFamily: "iOS" },
+        { browserFamily: "Edge", ipAddress: null, osFamily: null },
+        { browserFamily: null, ipAddress: null, osFamily: "Android" },
+        { browserFamily: null, ipAddress: null, osFamily: null },
+      ] as const) {
+        const savedSessions: Device[] = await tx
+          .insert(sessions)
+          .values({
+            ...device,
+            createdAt: stamp,
+            expiresAt: sql`now()+interval '1 hour'`,
+            tokenDigest: randomBytes(32),
+            updatedAt: stamp,
+            userId: user.id,
+          })
+          .returning({
+            browserFamily: sessions.browserFamily,
+            ipAddress: sessions.ipAddress,
+            osFamily: sessions.osFamily,
+          });
+        const savedEvents: Device[] = await tx
+          .insert(securityEvents)
+          .values({
+            ...device,
+            eventType: "sign_in",
+            outcome: "success",
+            userId: user.id,
+          })
+          .returning({
+            browserFamily: securityEvents.browserFamily,
+            ipAddress: securityEvents.ipAddress,
+            osFamily: securityEvents.osFamily,
+          });
+        assert.deepEqual(savedSessions, [device]);
+        assert.deepEqual(savedEvents, [device]);
+      }
+      throw rollback;
+    }),
+    (error) => error === rollback,
+  );
+});
+
+test("database constraints reject invalid digests, subnets and unsupported device labels", async () => {
+  const indexes =
+    await pool`select pg_get_indexdef(indexrelid) as definition from pg_index where indrelid='sessions'::regclass
+    and pg_get_indexdef(indexrelid,1,true)='token_digest'`;
+  assert(indexes.length === 1 && indexes[0]?.definition.startsWith("CREATE UNIQUE INDEX "));
+  await pool.begin(async (tx) => {
+    const [user] =
+      await tx`insert into users(email,name) values(${`${randomUUID()}@example.invalid`},'Test') returning id`;
+    assert(user);
+    await tx`insert into sessions(user_id,token_digest,created_at,updated_at,expires_at)
+      values(${user.id},${digest},now(),now(),now()+interval '1 hour')`;
+    for (const [value, code] of [
+      [null, "23502"],
+      [digest, "23505"],
+      [Buffer.alloc(31), "23514"],
+      [Buffer.alloc(33), "23514"],
+    ] as const) {
+      await assert.rejects(
+        tx.savepoint(async (s) => {
+          await s`insert into sessions(user_id,token_digest,created_at,updated_at,expires_at)
+          values(${user.id},${value},now(),now(),now()+interval '1 hour')`;
+        }),
+        { code },
+      );
+    }
+    for (const column of ["ip_address", "browser_family", "os_family"]) {
+      const bad =
+        column === "ip_address"
+          ? ["192.0.2.0/24", "2001:db8::/64", "invalid", ""]
+          : [
+              "",
+              "x",
+              "x".repeat(64),
+              "x".repeat(65),
+              column === "browser_family" ? " Chrome " : " Linux ",
+            ];
+      for (const value of bad) {
+        const code = column === "ip_address" && !value.includes("/") ? "22P02" : "23514";
+        await assert.rejects(
+          tx.savepoint(async (s) => {
+            await s`insert into sessions(user_id,token_digest,created_at,updated_at,expires_at,${s(column)})
+            values(${user.id},${randomBytes(32)},now(),now(),now()+interval '1 hour',${value})`;
+          }),
+          { code },
+        );
+        await assert.rejects(
+          tx.savepoint(async (s) => {
+            await s`insert into security_events(event_type,outcome,${s(column)}) values('sign_in','success',${value})`;
+          }),
+          { code },
+        );
+      }
+    }
+    await tx.rollback();
+  });
 });
 
 test("workspace shape and collisions roll back the user and workspace together", async () => {
