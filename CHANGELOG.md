@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- Opening a private page or returning to its tab keeps content hidden until a fresh check confirms
+  the same session, even if the account changed while the page was loading.
 - Recent security activity now shows the latest results after a page refresh, even if an earlier
   retry finishes later.
 - Email changes now prompt for a fresh code if the current code may have been used before the next

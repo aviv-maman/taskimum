@@ -31,12 +31,7 @@ export const Protected: FC<ProtectedProps> = async ({ children, path }) => {
   if (path.startsWith("/admin/") && !session.data.user.owner) redirect("/");
 
   return (
-    <AccountBoundary
-      key={session.data.user.id}
-      isWorkspaceVerificationEnabled={path === "/" || path.startsWith("/workspaces/")}
-      serverTime={Date.now()}
-      session={session.data}
-    >
+    <AccountBoundary key={session.data.user.id} serverTime={Date.now()} session={session.data}>
       {children}
     </AccountBoundary>
   );
