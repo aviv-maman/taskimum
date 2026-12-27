@@ -460,6 +460,17 @@ authTest("validation and resend cannot reset a verification restriction", async 
   expect(posts).toBe(5);
 });
 
+authTest.describe("server-rendered profile", () => {
+  authTest.use({ javaScriptEnabled: false });
+
+  authTest("display name and save stay disabled until React can handle edits", async ({ page }) => {
+    await browserAccount(page);
+    await page.goto("/settings/profile");
+    await expect(page.getByRole("textbox", { name: "Display name" })).toBeDisabled();
+    await expect(page.getByRole("button", { exact: true, name: "Save" })).toBeDisabled();
+  });
+});
+
 authTest(
   "profile feedback follows the saved value and keeps service failures visible",
   async ({ page }) => {

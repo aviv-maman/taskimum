@@ -12,7 +12,10 @@ authTest(
         const field = page.getByRole("textbox", { name: "Display name" });
         await expect(page.getByRole("button", { exact: true, name: "Continue" })).toBeDisabled();
         await checkPrivate(
-          async () => (await field.isDisabled()) && (await field.inputValue()) === "Synthetic",
+          async () =>
+            (await field.isDisabled()) &&
+            (await field.inputValue()) === "Synthetic" &&
+            !!route.request().postData()?.includes('"name":"Synthetic"'),
         );
         checked = true;
       }

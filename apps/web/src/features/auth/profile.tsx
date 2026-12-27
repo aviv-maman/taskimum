@@ -28,11 +28,17 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
   const session = useSession();
   const { user, sessionId } = session;
   const t = useTranslations("Auth");
+  const [ready, setReady] = useState(false);
   const [name, setName] = useState(user.name);
   const [feedback, setFeedback] = useState<"invalid" | "saved">();
   const [saved, setSaved] = useState(user.name);
   const [next, setNext] = useState(false);
   const review = useRecoveryReview();
+
+  // Edits to the server-rendered input would be lost before React takes over.
+  useEffect(() => {
+    setReady(true);
+  }, []);
 
   useEffect(() => {
     if (isOnboarding && review?.target) setNext(true);
@@ -71,7 +77,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
   };
 
   const handleSubmit = (): void => {
-    if (state.pending || state.submitLimited) return;
+    if (!ready || state.pending || state.submitLimited) return;
     const value = name.trim();
     if (!value || Array.from(value).length > 100) {
       setFeedback("invalid");
@@ -119,7 +125,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
             <TextInput
               autoComplete="name"
               htmlName="name"
-              isDisabled={state.pending}
+              isDisabled={!ready || state.pending}
               isRequired
               label={t("name")}
               onChange={(value) => {
@@ -133,7 +139,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
             />
             <Notice message={feedback === "saved" ? t("profileSaved") : state.message} />
             <Button
-              isDisabled={state.submitLimited}
+              isDisabled={!ready || state.submitLimited}
               isLoading={state.pending}
               label={t(isOnboarding ? "continue" : "save")}
               type="submit"
