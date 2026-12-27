@@ -5,15 +5,15 @@ import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { HStack } from "@astryxdesign/core/Stack";
 import { useTranslations } from "next-intl";
+import { isCurrentSession } from "@/features/auth/browser-session";
+import { useFormState } from "@/features/auth/form-state";
+import { Fresh } from "@/features/auth/fresh";
+import { Notice } from "@/features/auth/notice";
+import { usePrivateOverlay, useSession } from "@/features/auth/session-context";
+import { useUnsavedChanges } from "@/features/auth/use-unsaved-changes";
+import { readRegistration, saveRegistration } from "./actions";
 import { Administration } from "./administration";
-import { isCurrentSession } from "./browser-session";
-import { useFormState } from "./form-state";
-import { Fresh } from "./fresh";
-import { Notice } from "./notice";
 import { useRegistrationDraft } from "./registration-context";
-import { usePrivateOverlay, useSession } from "./session-context";
-import { readRegistration, saveRegistration } from "./settings-actions";
-import { useUnsavedChanges } from "./use-unsaved-changes";
 
 export const Registration: FC = () => {
   const t = useTranslations("Admin");
