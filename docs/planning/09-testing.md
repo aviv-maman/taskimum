@@ -1363,9 +1363,17 @@ shared workspaces are introduced.
 - Revoke a session from a different device. Verify **Revoked from** describes the initiating device.
   Test missing device labels and the owner recovery CLI's missing device and IP address.
 - Verify the visible limit and retention text for 1, 30 and 365 days. Check translated actions and
-  outcomes, missing IP addresses and UTC timestamps in a non-UTC browser. Test the empty state and
-  an activity failure followed by a successful inline retry. Keep session controls usable
-  throughout.
+  outcomes, missing IP addresses and UTC timestamps in a non-UTC browser.
+- Test [activity refresh and retry](07-ui-ux.md#personal-security-activity) in Chromium, Firefox,
+  WebKit and emulated mobile Chrome. Save an appearance change while the panel stays mounted. Verify
+  that updated events, an empty list and a load failure each replace the previous result. Test
+  failed and successful inline retries. Keep session controls usable throughout.
+- Control completion order in a deterministic test. A late retry must not replace refreshed
+  activity. If a refresh fails during retry A, verify **Try again** is immediately enabled. Complete
+  A and check the new error remains. Repeat with retry B started before A completes. Verify A cannot
+  clear B's pending state or change the error. Complete B successfully and check that its activity
+  appears. Avoid timing assumptions about overlapping requests because
+  [Next.js dispatches Server Functions sequentially](https://nextjs.org/docs/app/getting-started/mutating-data).
 - Test [user-agent privacy](08-security.md#user-agent-privacy) across session creation, renewal,
   security events and logging. Verify no raw user-agent headers persist. Test overlapping
   identifiers (Edge, Chrome and Safari, Android and Linux), partial matches and allowlisted output

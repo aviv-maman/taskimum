@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- Recent security activity now shows the latest results after a page refresh, even if an earlier
+  retry finishes later.
 - Email changes now prompt for a fresh code if the current code may have been used before the next
   one could be sent.
 - Recovery keeps the submitted email addresses through verification and requires you to re-enter

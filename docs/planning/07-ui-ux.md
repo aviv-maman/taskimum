@@ -235,6 +235,19 @@ Translate the [`unconfirmed` sign-out outcome](08-security.md#sign-out) as “Se
 not be confirmed.” Show **No recent security activity** for an empty list. On a loading failure,
 show an inline error with **Try again** for activity alone. Keep session management usable.
 
+Render the latest server result directly on initial load and each refresh, including an empty list
+or an error. A
+[refresh after a cookie change](https://nextjs.org/docs/app/api-reference/functions/cookies) can
+preserve the mounted panel, so avoid copying server data into
+[initial state](https://react.dev/reference/react/useState) or synchronizing it with an effect. Keep
+the existing Suspense boundary and session check.
+
+Associate each retry's pending state and result with the failed request it retries. On success, show
+the returned activity. On failure, keep the error and enable **Try again**. A new server result
+supersedes any earlier retry immediately. If the refresh fails, allow a new retry even while the old
+one is pending. The old retry must never replace the new error or clear the busy indicator for a
+newer retry.
+
 In both lists, show [device labels](08-security.md#user-agent-privacy) such as `Chrome on Windows`.
 Show **Unknown device** when identification fails and **Unavailable** for a missing IP address.
 Display sign-in, expiry and event times in UTC regardless of workspace preferences. Use
