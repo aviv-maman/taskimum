@@ -10,14 +10,21 @@ type PanelProps = Readonly<{
   children: ReactNode;
   steps?: readonly string[];
   step?: number;
+  isOutcome?: boolean;
 }>;
 
-export const Panel: FC<PanelProps> = ({ title, children, steps, step = 0 }) => {
+function focusOutcome(heading: HTMLHeadingElement | null): void {
+  heading?.focus();
+}
+
+export const Panel: FC<PanelProps> = ({ title, children, steps, step = 0, isOutcome = false }) => {
   return (
     <VStack align="center" justify="center" minHeight="100%" padding={4}>
       <Card maxWidth="29rem" padding={6} width="100%">
         <VStack gap={5}>
-          <Heading level={1}>{title}</Heading>
+          <Heading level={1} {...(isOutcome ? { ref: focusOutcome, tabIndex: -1 } : {})}>
+            {title}
+          </Heading>
           {steps ? (
             <Stepper activeStep={step} density="balanced" label={title} orientation="horizontal">
               {steps.map((label, i) => (

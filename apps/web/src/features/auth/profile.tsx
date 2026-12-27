@@ -28,10 +28,17 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
   const session = useSession();
   const { user, sessionId } = session;
   const t = useTranslations("Auth");
+  const [ready, setReady] = useState(false);
   const [name, setName] = useState(user.name);
+  const [feedback, setFeedback] = useState<"invalid" | "saved">();
   const [saved, setSaved] = useState(user.name);
   const [next, setNext] = useState(false);
   const review = useRecoveryReview();
+
+  // Edits to the server-rendered input would be lost before React takes over.
+  useEffect(() => {
+    setReady(true);
+  }, []);
 
   useEffect(() => {
     if (isOnboarding && review?.target) setNext(true);
@@ -41,13 +48,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
 
   useUnsavedChanges(saved !== name);
 
-  const handleSave = async (): Promise<void> => {
-    const value = name.trim();
-    if (!value || Array.from(value).length > 100) {
-      state.setMessage(t("badName"));
-
-      return;
-    }
+  const handleSave = async (value: string): Promise<void> => {
     const result = await saveName({ expectedSessionId: sessionId, name: value });
     if (!result.ok) {
       state.error(result);
@@ -57,7 +58,7 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
     setSaved(result.data.name);
     setName(result.data.name);
     if (!isOnboarding) {
-      state.setMessage(t("profileSaved"));
+      setFeedback("saved");
 
       return;
     }
@@ -75,6 +76,18 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
     await leaveOnboarding(sessionId, returnTo);
   };
 
+  const handleSubmit = (): void => {
+    if (!ready || state.pending || state.submitLimited) return;
+    const value = name.trim();
+    if (!value || Array.from(value).length > 100) {
+      setFeedback("invalid");
+
+      return;
+    }
+    setFeedback(undefined);
+    void state.run(() => handleSave(value));
+  };
+
   return (
     <Panel
       title={t(isOnboarding ? "setup" : "profile")}
@@ -90,9 +103,10 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
         )
       ) : (
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void state.run(handleSave);
+            handleSubmit();
           }}
         >
           <FormLayout>
@@ -111,14 +125,21 @@ export const Profile: FC<ProfileProps> = ({ isOnboarding = false, returnTo = "/"
             <TextInput
               autoComplete="name"
               htmlName="name"
-              isDisabled={state.pending}
+              isDisabled={!ready || state.pending}
               isRequired
               label={t("name")}
-              onChange={setName}
+              onChange={(value) => {
+                setName(value);
+                setFeedback(undefined);
+              }}
               value={name}
+              {...(feedback === "invalid"
+                ? { status: { message: t("badName"), type: "error" as const } }
+                : {})}
             />
-            <Notice message={state.message} />
+            <Notice message={feedback === "saved" ? t("profileSaved") : state.message} />
             <Button
+              isDisabled={!ready || state.submitLimited}
               isLoading={state.pending}
               label={t(isOnboarding ? "continue" : "save")}
               type="submit"

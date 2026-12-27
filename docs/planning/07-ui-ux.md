@@ -241,6 +241,29 @@ Display sign-in, expiry and event times in UTC regardless of workspace preferenc
 [Timestamp](https://astryx.atmeta.com/components/Timestamp) with `format="date_time"`,
 `timezoneID="UTC"`, `isTimezoneShown` and `hasTooltip={false}`.
 
+### Authentication forms
+
+During sign-in, registration, recovery, email changes, reauthentication and display-name saves,
+disable the submitted fields and block duplicate submissions, resends and changes of intent while
+the request is pending. Keep [reauthentication cancellation](#reauthentication-prompt) available. On
+a confirmed failure, preserve non-sensitive drafts, explain the problem and allow a deliberate retry
+when permitted. Never overwrite newer edits with a delayed response.
+
+Use Astryx `TextInput` error status to
+[associate errors with their fields](https://www.w3.org/WAI/tutorials/forms/notifications/). Clear
+obsolete validation errors and save confirmations when the corresponding value changes. Keep
+applicable rate limits, service failures and uncertain outcomes visible independently of field
+validation.
+
+Keep the general [status region](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22) in a stable
+part of the card outside the changing form. Mount `Text as="div"` with `role="status"` before the
+first message. Keep that same element through the outcome screen. Render plain text or the
+[warning banner](#notifications-and-errors) inside it without a second live region.
+
+An authenticated email change can replace the entire card when the session ends. If confirmation is
+uncertain, focus **Email change interrupted** in the replacement card and mount its status region
+empty before inserting the warning. Keep the reconciliation actions outside that region.
+
 ### Authentication entry
 
 Use the centered [Login Card] for email and OTP entry. Add [Form Wizard] progress for recovery and
@@ -249,8 +272,7 @@ onboarding. Show only the current step's inputs. Keep completed credentials out 
 Center the existing `Card` and `Stepper` layout with `VStack` spacing and minimum height. Use
 [FormLayout](https://astryx.atmeta.com/components/FormLayout) inside native forms. Set
 [`noValidate`](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation) on
-every OTP form, including fresh authentication, so translated validation errors can appear. Keep a
-separate `Text` with `role="status"` mounted as general messages change.
+every OTP form, including fresh authentication, so translated validation errors can appear.
 
 Default `/sign-in` to existing-account **Sign in**. Offer **Send sign-in code** and **Recover your
 account**. Only explicit selection of **Create an account** enters registration on the same page.
@@ -267,6 +289,15 @@ Require [sign-out before switching accounts](08-security.md#session-navigation-a
 stale forms on authentication changes and reconcile the browser's actual session, including after
 interrupted sign-in or registration. Never replay a write or automatically request another code. For
 committed registration without a session, offer fresh existing-account sign-in.
+
+If the result of final sign-in or registration verification is uncertain, clear credentials, stop
+the resend countdown and replace the form with the corresponding interruption warning and **Check
+session**. Focus the outcome heading. Guard the submit handler against [implicit submission]. Only
+deliberate [button activation](https://www.w3.org/WAI/ARIA/apg/patterns/button/) starts the session
+check from this screen.
+
+[implicit submission]:
+  https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#implicit-submission
 
 Route incomplete users to `/onboarding` first. Prefill any saved [display name](#display-name) and
 allow reconfirmation. Resume [recovery code setup](#recovery-code-setup) for regular users. Keep
@@ -287,9 +318,9 @@ and `input.required = true` on the native input. Validate exactly six ASCII digi
 the client and server. Preserve leading zeros and allow
 [whole-code paste and autofill](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html).
 Support keyboard submission, visible focus and associated errors. Never auto-submit or auto-resend.
-Disable duplicate pending actions. Changing email or intent clears local verification state only.
-Clear the previous input on accepted resend. Keep codes and addresses out of URLs, diagnostics,
-persistent browser storage and cross-tab messages.
+Changing email or intent clears local verification state only. Clear the previous input on accepted
+resend. Keep codes and addresses out of URLs, diagnostics, persistent browser storage and cross-tab
+messages.
 
 Use the field's error `status` only for invalid format or an explicitly rejected OTP. Clear it on
 edit, accepted resend or step change. Keep rate limits, outages and resend notices separate. Never
@@ -297,8 +328,18 @@ repeat a field error in the general status region or identify which credential f
 ambiguous recovery failure.
 
 Show the remaining [resend cooldown](08-security.md#otp-rate-limits) in seconds. Disable resend
-during the countdown and respect the server’s `Retry-After` response. Announce resend availability
-without announcing every second.
+during the countdown. Announce resend availability without announcing every second.
+
+Track resend and verification restrictions independently. A resend countdown alone never blocks
+verification. For HTTP 429, honor the server's
+[`Retry-After`](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) deadline for the
+affected operation. Editing, local validation and unrelated actions must preserve the warning and
+deadline. Clear the warning at expiry without retrying or clearing other active restrictions.
+
+During sign-in and registration, keep active deadlines in memory by
+[normalized address](08-security.md#otp-rate-limits) across edits and changes of intent. Returning
+to an address restores only its remaining wait. Keep warnings stable and show the changing send
+countdown on the button outside the live region.
 
 Translate [sign-in responses](03-architecture.md#sign-in-contracts) with next-intl. Use plural forms
 for the remaining seconds.
@@ -309,7 +350,8 @@ for the remaining seconds.
 | Invalid email          | Enter a valid email address.                                            |
 | Invalid code format    | Enter the six-digit code.                                               |
 | Verification rejected  | This code is invalid or has expired.                                    |
-| Rate limited           | Too many attempts. Please try again in {seconds} seconds.               |
+| Send limited           | Too many requests. Please wait before requesting another code.          |
+| Verification limited   | Too many attempts. Please wait before trying again.                     |
 | Service unavailable    | We’re unable to process your request right now. Please try again later. |
 
 Translate these additional messages. Show existing-account guidance consistently on registration.
@@ -441,10 +483,25 @@ cache restoration.
 
 ### Recovery completion
 
+For recovery and email changes, capture both
+[normalized addresses](08-security.md#email-normalization) at submission. Use that pair for
+verification, resends and confirmation. Clear the OTP and any saved recovery code on step changes.
+
+When current-email verification returns HTTP 429, a server error or no response, the server may have
+[consumed the code](08-security.md#identity-changes) before issuing the next one. Clear the current
+code and remove **Verify**. Keep both addresses and the independent send and verification deadlines.
+Offer **Resend code** for the current address as soon as sending is allowed. Require a fresh entry
+before verification can resume.
+
 For [regular recovery](08-security.md#regular-user-recovery), collect the original email, saved code
-and proposed replacement address. Clear the initial code from application-controlled form state
-after processing. Never persist it across steps. Require the user to type or paste the same code
-again alongside the replacement email OTP at final confirmation.
+and proposed replacement address. Clear the submitted saved code even on failure or interruption.
+Require the user to type or paste the same code again alongside the replacement email OTP at final
+confirmation.
+
+If the initial recovery OTP request loses its response, stay on the details step and keep both
+addresses. Allow a deliberate retry subject to the [cooldown](#otp-resend). Never resend
+automatically. If final confirmation may have changed the account, remove the active form and show
+the uncertain change warning and reconciliation actions below.
 
 Show the exact normalized replacement address before confirmation. Translate these messages.
 

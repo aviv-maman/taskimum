@@ -26,51 +26,44 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
   const [intent, setIntent] = useState<"sign-in" | "register">("sign-in");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
-  const [unknown, setUnknown] = useState(false);
+  const [step, setStep] = useState<"email" | "code" | "unknown">("email");
+  const [emailError, setEmailError] = useState("");
+  const sent = step === "code";
+  const unknown = step === "unknown";
   const [recover, setRecover] = useState(isRecovery);
   const [existing, setExisting] = useState(isRecovery);
-  const state = useFormState();
+  const address = normalizeEmail(email);
+  const state = useFormState(address);
+  const blocked = sent ? state.submitLimited : state.seconds > 0;
   const registering = intent === "register";
   const title = registering ? t("register") : t("signIn");
 
   const handleStart = (mode: "sign-in" | "register"): void => {
     setCode("");
-    state.cancelWait();
     state.setCodeError("");
-    setSent(false);
+    setStep("email");
     setIntent(mode);
     state.setMessage("");
-    setUnknown(false);
+    setEmailError("");
   };
 
   const handleSend = async (): Promise<void> => {
-    const address = normalizeEmail(email);
-    if (!address) {
-      state.setMessage(t("badEmail"));
-
-      return;
-    }
     const result = await requestCode({ email: address, intent });
     if (!result.ok) {
-      state.error(result);
+      state.error(result, undefined, "send");
 
       return;
     }
     setCode("");
     setEmail(address);
-    setSent(true);
+    setStep("code");
+    state.setCodeError("");
     state.wait(result.data.resendAfterSeconds);
     state.setMessage(t(registering ? "registered" : "accepted"));
   };
   const uncertain = t(registering ? "interruptedRegister" : "interruptedSignIn");
 
   const handleVerify = async (): Promise<void> => {
-    if (!/^[0-9]{6}$/.test(code)) {
-      state.setCodeError(t("badCode"));
-
-      return;
-    }
     const result = await verifyCode({
       code,
       email,
@@ -93,10 +86,30 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
 
       return;
     }
-    setExisting(true);
     state.cancelWait();
-    setUnknown(true);
+    setEmail("");
+    setStep("unknown");
     state.setMessage(uncertain);
+  };
+
+  const handleSubmit = (): void => {
+    if (unknown || state.pending || blocked) return;
+    if (sent) {
+      if (!/^[0-9]{6}$/.test(code)) {
+        state.setCodeError(t("badCode"));
+
+        return;
+      }
+      void state.run(handleVerify, uncertain);
+
+      return;
+    }
+    if (!address) {
+      setEmailError(t("badEmail"));
+
+      return;
+    }
+    void state.run(handleSend);
   };
 
   if (recover)
@@ -112,88 +125,101 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
     );
 
   return (
-    <Panel title={sent ? t("checkEmail") : title}>
-      <Text as="p">{sent ? email : registering ? t("registerHelp") : t("emailHelp")}</Text>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void state.run(sent ? handleVerify : handleSend, sent ? uncertain : undefined);
-        }}
-      >
-        <FormLayout>
-          {sent ? (
-            <Otp onChange={setCode} state={state} value={code} />
-          ) : (
-            <Email label={t("email")} onChange={setEmail} value={email} />
-          )}
-          <Notice isWarning={unknown} message={state.message} />
-          {unknown ? (
-            <Button
-              label={t("check")}
-              onClick={() => location.replace("/sign-in?existing=1")}
-              type="button"
-            />
-          ) : (
-            <Button
-              isLoading={state.pending}
-              label={
-                sent
-                  ? registering
-                    ? t("create")
-                    : t("signIn")
-                  : registering
-                    ? t("sendVerification")
-                    : t("send")
-              }
-              type="submit"
-              variant="primary"
-            />
-          )}
-          {sent && !unknown ? (
-            <>
-              <Text as="p">{t("latest")}</Text>
-              <Resend onClick={() => state.run(handleSend)} state={state} />
-              <Button
-                isDisabled={state.pending}
-                label={t("edit")}
-                onClick={() => handleStart(intent)}
-                type="button"
-                variant="ghost"
-              />
-            </>
-          ) : null}
-        </FormLayout>
-      </form>
-      {registering ? (
+    <Panel isOutcome={unknown} title={unknown ? t("interrupted") : sent ? t("checkEmail") : title}>
+      <Notice isWarning={unknown} message={state.message} />
+      {unknown ? (
         <Button
-          isDisabled={state.pending}
-          label={t("existing")}
-          onClick={() => handleStart("sign-in")}
+          label={t("check")}
+          onClick={() => location.replace("/sign-in?existing=1")}
+          type="button"
         />
       ) : (
         <>
-          {!sent && !existing && isRegistrationAvailable ? (
+          <Text as="p">{sent ? email : registering ? t("registerHelp") : t("emailHelp")}</Text>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSubmit();
+            }}
+          >
+            <FormLayout>
+              {sent ? (
+                <Otp onChange={setCode} state={state} value={code} />
+              ) : (
+                <Email
+                  error={emailError}
+                  isDisabled={state.pending}
+                  label={t("email")}
+                  onChange={(value) => {
+                    setEmail(value);
+                    setEmailError("");
+                  }}
+                  value={email}
+                />
+              )}
+              <Button
+                isDisabled={blocked}
+                isLoading={state.pending}
+                label={
+                  sent
+                    ? registering
+                      ? t("create")
+                      : t("signIn")
+                    : state.seconds
+                      ? t("wait", { seconds: state.seconds })
+                      : registering
+                        ? t("sendVerification")
+                        : t("send")
+                }
+                type="submit"
+                variant="primary"
+              />
+              {sent ? (
+                <>
+                  <Text as="p">{t("latest")}</Text>
+                  <Resend onClick={() => state.run(handleSend)} state={state} />
+                  <Button
+                    isDisabled={state.pending}
+                    label={t("edit")}
+                    onClick={() => handleStart(intent)}
+                    type="button"
+                    variant="ghost"
+                  />
+                </>
+              ) : null}
+            </FormLayout>
+          </form>
+          {registering ? (
             <Button
               isDisabled={state.pending}
-              label={t("register")}
-              onClick={() => handleStart("register")}
+              label={t("existing")}
+              onClick={() => handleStart("sign-in")}
             />
-          ) : null}
-          {!sent && !existing && isRegistrationAvailable === false ? (
-            <Text as="p">{t("disabled")}</Text>
-          ) : null}
-          <Button
-            isDisabled={state.pending}
-            label={t("recover")}
-            onClick={() => {
-              setCode("");
-              setEmail("");
-              state.cancelWait();
-              setRecover(true);
-            }}
-            variant="ghost"
-          />
+          ) : (
+            <>
+              {!sent && !existing && isRegistrationAvailable ? (
+                <Button
+                  isDisabled={state.pending}
+                  label={t("register")}
+                  onClick={() => handleStart("register")}
+                />
+              ) : null}
+              {!sent && !existing && isRegistrationAvailable === false ? (
+                <Text as="p">{t("disabled")}</Text>
+              ) : null}
+              <Button
+                isDisabled={state.pending}
+                label={t("recover")}
+                onClick={() => {
+                  setCode("");
+                  setEmail("");
+                  setRecover(true);
+                }}
+                variant="ghost"
+              />
+            </>
+          )}
         </>
       )}
     </Panel>

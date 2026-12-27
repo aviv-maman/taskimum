@@ -86,6 +86,31 @@ test("another saved code, regenerated set and stale account cannot authorize rep
   assert(!(await identity.finish(flow, second.code, budget())));
   assert(!(await identity.issue({ ...flow, replacementEmail: address() }, budget())));
 });
+test("replacement cooldown consumes the current proof and requires a fresh email change sequence", async () => {
+  const { context, flow } = await recovery();
+  const current = {
+    ip: "192.0.2.151",
+    kind: "email-change-current" as const,
+    replacementEmail: flow.replacementEmail,
+    session: context,
+  };
+  const next = { ...current, kind: "email-change-new" as const };
+  // A different purpose shares the same destination cooldown.
+  assert(await identity.issue({ ...flow, ip: current.ip }, budget()));
+  const initial = await identity.issue(current, budget());
+  assert(initial);
+  await assert.rejects(identity.issue(next, budget(), initial.code), Throttled);
+  const spent = identifier(context.email, current.kind);
+  assert.equal((await pool`select id from verifications where identifier=${spent}`).length, 0);
+
+  await age(next.replacementEmail);
+  assert.equal(await identity.issue(next, budget()), null);
+  await age(context.email);
+  const fresh = await identity.issue(current, budget());
+  assert(fresh);
+  const replacement = await identity.issue(next, budget(), fresh.code);
+  assert(replacement?.email === next.replacementEmail);
+});
 test("ordinary change requires the current proof and preserves the session deadline across resends", async () => {
   const { context } = await grant(undefined, 700);
   const current = {

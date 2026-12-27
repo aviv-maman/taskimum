@@ -6,12 +6,13 @@ import { Text } from "@astryxdesign/core/Text";
 type NoticeProps = Readonly<{ message: string; isWarning?: boolean }>;
 
 export const Notice: FC<NoticeProps> = ({ message, isWarning = false }) => {
-  if (isWarning && message)
-    return <Banner isDismissable={false} role="status" status="warning" title={message} />;
-
   return (
-    <Text as="p" role="status">
-      {message}
+    <Text as="div" role="status">
+      {isWarning && message ? (
+        <Banner isDismissable={false} status="warning" title={message} />
+      ) : (
+        message
+      )}
     </Text>
   );
 };

@@ -19,6 +19,47 @@ Check navigation, labels, validation, error recovery and unnecessary steps. Perf
 identify the affected step and describe the impact. State what could not be verified. Obtain
 approval before material design changes.
 
+### Authentication form regressions
+
+Use [private diagnostics](#playwright-diagnostics-and-reports) and disposable accounts. Run the
+critical recovery and interrupted verification cases in Chromium, Firefox and WebKit. Confirm each
+project actually runs them even where shared inbox tests are excluded.
+
+- Test delayed success, rejection and interruption across the
+  [authentication forms](07-ui-ux.md#authentication-forms). Attempt edits, duplicate submissions,
+  resends and intent changes while pending. Verify a single submission and no lost drafts or stale
+  overwrites, including display-name saves during onboarding and profile editing. Check cancellation
+  and session reconciliation during reauthentication.
+- For recovery and email changes, attempt to change the destination during issuance. Verify the
+  displayed address, resend and confirmation match the submitted normalized addresses. Check that
+  step changes clear credentials and recovery requires deliberate saved-code re-entry.
+- Interrupt the initial recovery request and final confirmation separately. The first must retain
+  the addresses on the details step, clear the saved code and respect the cooldown before a manual
+  retry. The second must replace the form with the
+  [reconciliation actions](07-ui-ux.md#recovery-completion). Verify neither interruption replays the
+  request.
+- Interrupt the final authenticated email change. Verify that the replacement card focuses its
+  heading, updates an initially empty status region with one warning, offers both reconciliation
+  actions and never automatically retries.
+- Put the replacement address on cooldown. Verify that the API consumes the current code before
+  returning HTTP 429 and accepts a fresh proof after the cooldown. In the browser, cover both
+  throttling and response loss between proofs. Check the original deadlines, preserved destination,
+  explicit resend to the current address and empty input before entering the fresh code.
+- Interrupt final verification for both sign-in and registration. Compare the general status DOM
+  element before and after the transition by identity. Check one warning, no active form or resend
+  countdown and focus on the outcome heading. Press Enter there and verify zero requests and an
+  unchanged warning. Test Enter and Space separately on **Check session**. Each must start one
+  deliberate session check without submitting credentials or requesting a code.
+- After HTTP 429, enter a malformed OTP and press Enter. Verify no additional request and no change
+  to the warning or original deadline. Check immediately before and at expiry, including overlapping
+  resend and verification deadlines. Verify no automatic retry and allow verification during a
+  resend-only cooldown. Change email without editing the address, switch between registration and
+  sign-in and return to a previously limited address with different casing. Verify that deadlines
+  follow each address and the live warning stays constant as the countdown changes.
+- Check email and display-name error associations and clear stale errors or save confirmations on
+  edit. Preserve applicable service errors. Verify each warning or ordinary message appears in one
+  live region. Check actual announcements separately with a screen reader.
+
 ## Test runner and methodology
 
 Use Playwright Test as the sole MVP runner for unit, API, integration and browser tests. Use Fastify

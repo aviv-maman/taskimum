@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 import { checkPrivate, fillPrivate } from "./auth-test";
 
@@ -61,7 +61,9 @@ export async function register(page: Page, target?: "/settings/profile" | "/sett
   await fillPrivate(page.getByRole("textbox", { name: "Verification code" }), code);
   await page.getByRole("button", { exact: true, name: "Create account" }).click();
   await page.getByRole("heading", { name: "Set up your account" }).waitFor();
-  await fillPrivate(page.getByRole("textbox", { name: "Display name" }), "Synthetic");
+  const name = page.getByRole("textbox", { name: "Display name" });
+  await expect(name).toBeEditable();
+  await fillPrivate(name, "Synthetic");
   await page.getByRole("button", { exact: true, name: "Continue" }).click();
   await page.getByRole("button", { exact: true, name: "Generate codes" }).click();
   let first = "";
