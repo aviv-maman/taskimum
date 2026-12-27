@@ -158,6 +158,42 @@ async function checkCopyReplacement(page: Page): Promise<void> {
   await clipboard.dispose();
 }
 
+async function checkDraftIsolation(page: Page): Promise<void> {
+  // Isolate the switch so the owner can still finish the original explicit save.
+  const other = await page
+    .context()
+    .browser()
+    ?.newPage({ baseURL: new URL(page.url()).origin });
+  if (!other) throw new Error("Expected a separate browser page");
+  try {
+    await checkPrivate(async () => {
+      const session = (await page.context().cookies()).find(
+        (cookie) => cookie.name === "taskimum.session_token",
+      );
+      if (!session) return false;
+      await other.context().addCookies([session]);
+      return true;
+    });
+    await other.goto("/admin/registration");
+    let submissions = 0;
+    other.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/admin/registration")
+        submissions++;
+    });
+    const selection = other.getByRole("radio", { name: "Disabled" });
+    await selection.click();
+    await expect(other.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await browserAccount(other);
+    await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(other.getByRole("heading", { name: "All projects" })).toBeVisible();
+    await expect(other.getByRole("link", { name: "Administration" })).toHaveCount(0);
+    await expect(selection).toHaveCount(0);
+    expect(submissions).toBe(0);
+  } finally {
+    await other.close();
+  }
+}
+
 authTest("owner sign-in verifies the email and skips regular recovery setup", async ({ page }) => {
   authTest.setTimeout(60000);
   const address = "owner@example.test";
@@ -296,6 +332,9 @@ authTest("owner sign-in verifies the email and skips regular recovery setup", as
   await observer.goto("/admin/registration");
   await expect(observer.getByRole("radio", { name: "Open" })).toBeChecked();
   await observer.close();
+  await authTest.step("account replacement discards the unsaved registration draft", () =>
+    checkDraftIsolation(page),
+  );
   await save.click();
   await expect(page.getByText("Registration settings saved.")).toBeVisible();
   await page.getByRole("radio", { name: "Open" }).click();

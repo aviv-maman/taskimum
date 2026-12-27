@@ -1564,8 +1564,9 @@ shared workspaces are introduced.
 - Exercise [registration settings](07-ui-ux.md#administration-registration-page) with the keyboard.
   Verify descriptions, unsaved navigation warnings, cancellation and explicit saving. Cross the
   15-minute boundary while waiting for a lock. Verify OTP confirmation leaves the mode unchanged
-  until another explicit save. Revoke the initiating session during a lock wait and verify the save
-  fails without changing the mode.
+  until another explicit save. Switch to a regular account with an unsaved selection and check that
+  the private form disappears without submitting the draft. Revoke the initiating session during a
+  lock wait and verify the save fails without changing the mode.
 - Have two tabs load `open` and submit `disabled`. Expect one HTTP 200 and one HTTP 409, even though
   the second request asks for the saved mode. Preserve the selection, explain the conflict and show
   the current mode without retrying. With all three modes equal, expect HTTP 200, no write,

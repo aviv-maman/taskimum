@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { About } from "@/features/auth/about";
+import { About } from "@/features/administration/about";
 import { Protected } from "@/features/auth/access";
 import { Unavailable } from "@/features/auth/unavailable";
 import { adminAbout, currentSession } from "@/lib/api/client";

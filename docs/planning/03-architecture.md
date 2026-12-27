@@ -662,6 +662,16 @@ when there are no matches. Include only these fields per event.
 
 ### Administration contracts
 
+Keep the routes in `apps/web/src/app/admin/`. Place the shared administration panel, About,
+Registration, draft provider and draft context in `apps/web/src/features/administration/`. Import
+authentication controls directly from `features/auth/`. Authentication may link to `/admin` and
+enforce owner access without importing the administration feature.
+
+Keep `authorizeOwner` private to `administration/actions.ts` alongside the exported
+`readRegistration` and `saveRegistration` Server Actions. Personal activity stays in
+`auth/settings-actions.ts`. Key `RegistrationDraft` by user ID above `Protected` so a selection
+survives session rotation for the same owner and resets on account replacement.
+
 Apply [owner authorization](08-security.md#application-administration) to all three routes. Use the
 [Next.js data flow](#frontend), strict Zod request and response schemas, generated OpenAPI and
 TypeScript contracts and `Cache-Control: no-store`. Reject query parameters and unexpected fields.

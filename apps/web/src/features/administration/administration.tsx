@@ -4,7 +4,7 @@ import { HStack } from "@astryxdesign/core/Stack";
 import { Heading } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/guarded-link";
-import { Panel } from "./panel";
+import { Panel } from "@/features/auth/panel";
 
 type AdministrationProps = Readonly<{
   page: "about" | "registration";

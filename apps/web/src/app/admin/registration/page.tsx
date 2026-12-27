@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
+import { Registration } from "@/features/administration/registration";
+import { RegistrationDraft } from "@/features/administration/registration-draft";
 import { Protected } from "@/features/auth/access";
-import { Registration } from "@/features/auth/registration";
-import { RegistrationDraft } from "@/features/auth/registration-draft";
 import { Unavailable } from "@/features/auth/unavailable";
 import { adminPath, callApi, currentSession, registrationSetting } from "@/lib/api/client";
 
