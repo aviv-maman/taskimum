@@ -12,25 +12,30 @@ import { useSession } from "./browser-session";
 import { Notice } from "./notice";
 import { loadActivity } from "./settings-actions";
 
-type RecentActivityProps = Readonly<{
-  initial: Promise<Result<ListSecurityEventsResponse>>;
-}>;
+type ActivityResult = Result<ListSecurityEventsResponse>;
+type RecentActivityProps = Readonly<{ initial: Promise<ActivityResult> }>;
+type Retry = Readonly<{ source: Promise<ActivityResult>; result?: ActivityResult }>;
 
 export const RecentActivity: FC<RecentActivityProps> = ({ initial }) => {
-  const [result, update] = useState(use(initial));
-  const [pending, setPending] = useState(false);
+  const serverResult = use(initial);
+  const [retry, setRetry] = useState<Retry>();
+  // A refresh supplies a new promise even when it returns the same error.
+  const current = retry?.source === initial ? retry : undefined;
+  const result = current?.result ?? serverResult;
+  const pending = current !== undefined && !current.result;
   const { sessionId } = useSession();
   const t = useTranslations("Activity");
   const auth = useTranslations("Auth");
 
   const handleRetry = async (): Promise<void> => {
-    setPending(true);
-    try {
-      const next = await loadActivity(sessionId).catch(() => undefined);
-      if (next) update(next);
-    } finally {
-      setPending(false);
-    }
+    const attempt = { source: initial };
+    setRetry(attempt);
+    const next = await loadActivity(sessionId).catch(() => undefined);
+    setRetry((active) => {
+      if (active !== attempt) return active;
+
+      return next?.ok ? { ...attempt, result: next } : undefined;
+    });
   };
   const occurrences = new Map<string, number>();
 
