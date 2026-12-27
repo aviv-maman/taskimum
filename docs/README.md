@@ -4,9 +4,10 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The [authentication form fixes](planning/07-ui-ux.md#authentication-forms) and
-[regression cases](planning/09-testing.md#authentication-form-regressions) are approved for
-implementation. Keep changes local for review.
+The [authentication form](planning/07-ui-ux.md#authentication-forms) follow-up is approved for local
+implementation and review. M2.1 planning is on hold until the
+[remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
+complete.
 
 ## Local development
 

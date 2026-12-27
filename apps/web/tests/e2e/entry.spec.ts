@@ -25,6 +25,7 @@ authTest(
     expect(checked).toBe(true);
     await expect(page).toHaveURL("/settings/profile");
     const name = page.getByRole("textbox", { name: "Display name" });
+    await checkPrivate(async () => (await name.inputValue()) === "Synthetic");
     const avatar = page.getByTestId("profile-avatar");
     await expect(avatar).toHaveAttribute("aria-hidden", "true");
     for (const [value, initials] of [
