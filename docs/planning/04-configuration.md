@@ -550,8 +550,9 @@ credentials.
 
 ### Test database configuration
 
-Restrict both test roles to `taskimum_test`. Apply the
-[runtime and migration permissions](#postgresql-roles) separately.
+Create `taskimum_test` and its two roles only on a
+[fresh disposable PostgreSQL 19 instance](../development/postgresql.md#disposable-test-setup) for
+each API integration or browser run. Restrict both roles to that database.
 
 | Process                         | Role                     | Local file                     | Variable                 |
 | ------------------------------- | ------------------------ | ------------------------------ | ------------------------ |
@@ -560,16 +561,16 @@ Restrict both test roles to `taskimum_test`. Apply the
 
 Resolve local files relative to the API package regardless of the working directory. For browser
 tests, Playwright supplies `APP_URL` and `PORT` to Fastify. Keep database settings in `.env.test`.
-Limit test migration credentials to `pnpm db:migrate:test`, `pnpm db:permissions:test` and their
-disposable CI regression checks. In CI, provide isolated credentials to each process. Stop if test
-configuration is missing. Never fall back to development settings or give tests access to
-production.
+Limit test migration credentials to `pnpm db:migrate:test`, `pnpm db:permissions:test`,
+`pnpm auth:init:test` and disposable CI regression checks. In CI, provide isolated credentials to
+each process. Stop if test configuration is missing. Never fall back to development settings or give
+tests access to production.
 
 ### PostgreSQL roles
 
-Apply [local connection restrictions](../development/postgresql.md#restrict-local-connections) to
-all four Taskimum roles. Development roles may connect only to `taskimum` and test roles only to
-`taskimum_test`. Preserve access for other roles.
+On a fresh development instance, create only the two Taskimum roles below. Apply
+[local connection restrictions](../development/postgresql.md#restrict-local-connections) so each can
+connect only to `taskimum`. Preserve existing access restrictions and unrelated roles.
 
 | Process                                           | Role                | Required variable        | Application database privileges                                                 |
 | ------------------------------------------------- | ------------------- | ------------------------ | ------------------------------------------------------------------------------- |

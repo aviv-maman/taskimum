@@ -4,8 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-[Recovery code repair verification](planning/08-security.md#recovery-code-repair) is approved for
-local implementation and review. M2.1 planning is on hold until the
+[PostgreSQL setup documentation](development/postgresql.md) is approved for local editing and
+review. M2.1 planning is on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.
 
@@ -22,8 +22,8 @@ project data.
 2. Configure [Git hooks](../CONTRIBUTING.md#git-hooks) and
    [branch cleanup](planning/10-development-workflow.md#merged-branch-cleanup) in each clone. Run
    `pnpm check:hooks`.
-3. Follow the [PostgreSQL setup guide](development/postgresql.md) to configure the database,
-   environment files and permissions. For a new installation, initialize the
+3. Follow the [development database setup](development/postgresql.md#first-setup) for `taskimum`,
+   its two roles and private configuration. For a new installation, initialize the
    [authentication keys](planning/04-configuration.md#authentication-configuration) and configure
    the [initial owner](planning/08-security.md#initial-application-owner).
 4. Copy `apps/web/.env.example` to `apps/web/.env.local` if missing. Run `pnpm env:check`.

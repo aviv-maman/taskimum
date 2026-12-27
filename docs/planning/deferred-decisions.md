@@ -48,8 +48,11 @@ verification and approval.
 - **Verification deferrals** — Keep all seven deferrals open. Their full list is unconfirmed. Check
   the available documentation and merged PRs before closing any item. Report gaps and preserve
   unresolved restrictions, including those not yet identified.
-- **Database provisioning** — Keep the separate provisioning issue open. Leave existing databases
-  untouched and use [disposable test instances](09-testing.md#local-test-runs) for verification.
+- **Database provisioning** — The
+  [original provisioning failure](https://github.com/aviv-maman/taskimum/pull/22) on the configured
+  local test database remains open and undiagnosed. Leave existing databases and access restrictions
+  untouched. Passing [disposable runs](09-testing.md#local-test-runs) cannot establish the cause.
+  Revisit before any proposed reuse of that database.
 - **Recovery code repair policy** — Before public deployment, reassess whether a
   [fresh session](08-security.md#recovery-code-repair) should still permit repair after loss of
   email access or whether a new mailbox challenge is warranted.
