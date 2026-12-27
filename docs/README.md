@@ -4,7 +4,7 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The [session verification fix](planning/03-architecture.md#cross-tab-authentication) is approved for
+The [browser session refactor](planning/03-architecture.md#browser-session-renewal) is approved for
 local implementation and review. M2.1 planning is on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.

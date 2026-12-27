@@ -1305,6 +1305,12 @@ shared workspaces are introduced.
   Next.js build in all supported browser engines. Inspect notification types and exclude private
   data. Check channel closure on unmount, immediate local cleanup and correct behavior without
   messaging, without Web Locks and with suspended or unresponsive tabs.
+- Test required boundary and authenticated session access, optional recovery review and valid
+  context reads. Check subscription replacement, stale cleanup, unknown signals, unavailable
+  messaging and temporary sender cleanup after both successful and failed sends.
+- Hide the tab again while a verification waits for an earlier request. Complete that request while
+  hidden. Require no new lookup or renewal until return, then one fresh read and no disclosure
+  before confirmation. Also exercise permission loss during recursive coordination.
 - Without JavaScript, require a neutral status and no private profile markup. Keep public sign-in
   and recovery forms inert until hydration. Delay scripts on a hidden profile, replace the shared
   cookie without messaging and confirm the switch independently. Return before hydration and detect

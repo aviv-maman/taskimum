@@ -2,7 +2,7 @@
 import { type FC, type ReactNode, useState } from "react";
 import type { GetCurrentSessionResponse as Session } from "@/lib/api/generated/types.gen";
 import { Boundary } from "./boundary";
-import { RecoveryReviewContext, type ReviewedCodes } from "./browser-session";
+import { RecoveryReviewContext, type ReviewedCodes } from "./session-context";
 
 type AccountBoundaryProps = Readonly<{
   children: ReactNode;

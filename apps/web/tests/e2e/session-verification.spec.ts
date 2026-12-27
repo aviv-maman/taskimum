@@ -109,6 +109,31 @@ for (const stale of ["same session", "revoked", "changed account"] as const) {
   });
 }
 
+authTest("a second hide cancels a waiting verification until the next return", async ({ page }) => {
+  const { field, reads, renewals } = await openProfile(page);
+  const first = await startRead(page, reads);
+  const watch = await watchConcealment(page);
+  await returnToTab(page);
+  await visibility(page, "hidden");
+  const completed = page.waitForResponse(current);
+  await first.continue();
+  await (await completed).finished();
+  await expect(field).toBeHidden();
+  expect(await watch.evaluate((revealed) => revealed())).toBe(false);
+  expect(reads.length).toBe(1);
+  expect(renewals.length).toBe(0);
+
+  await visibility(page, "visible");
+  const latest = await waitForRequest(reads, 2);
+  expect(await watch.evaluate((revealed) => revealed())).toBe(false);
+  await latest.continue();
+  await expect(field).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Unsaved draft");
+  expect(reads.length).toBe(2);
+  expect(renewals.length).toBe(0);
+});
+
 authTest("a fresh outage conceals drafts and dismisses the old dialog", async ({ page }) => {
   const { field, reads, retry } = await openProfile(page);
   await page.getByRole("button", { exact: true, name: "Sign out" }).click();

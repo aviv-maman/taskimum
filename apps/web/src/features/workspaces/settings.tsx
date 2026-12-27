@@ -8,17 +8,12 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/guarded-link";
-import {
-  isCurrentSession,
-  observeBrowser,
-  reset,
-  useBoundary,
-  useSession,
-} from "@/features/auth/browser-session";
+import { isCurrentSession, observeBrowser, reset } from "@/features/auth/browser-session";
 import { Exit } from "@/features/auth/exit";
 import { useFormState } from "@/features/auth/form-state";
 import { Notice } from "@/features/auth/notice";
 import { Panel } from "@/features/auth/panel";
+import { useBoundary, useSession } from "@/features/auth/session-context";
 import { useUnsavedChanges } from "@/features/auth/use-unsaved-changes";
 import type { UpdateWorkspaceData, Workspace } from "@/lib/api/generated/types.gen";
 import { readWorkspace, saveWorkspace } from "./actions";

@@ -8,8 +8,8 @@ import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { useTranslations } from "next-intl";
 import type { Result } from "@/lib/api/client";
 import type { ListSecurityEventsResponse } from "@/lib/api/generated/types.gen";
-import { useSession } from "./browser-session";
 import { Notice } from "./notice";
+import { useSession } from "./session-context";
 import { loadActivity } from "./settings-actions";
 
 type ActivityResult = Result<ListSecurityEventsResponse>;

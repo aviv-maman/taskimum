@@ -13,12 +13,10 @@ import {
   isCurrentSession,
   observeBrowser,
   reset,
-  useBoundary,
-  usePrivateOverlay,
-  useSession,
 } from "./browser-session";
 import { useCompletion } from "./completion-state";
 import { Notice } from "./notice";
+import { useBoundary, usePrivateOverlay, useSession } from "./session-context";
 
 type ExitProps = Readonly<{ isGlobal?: boolean; isDirty?: boolean }>;
 

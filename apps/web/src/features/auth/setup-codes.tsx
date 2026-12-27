@@ -10,17 +10,12 @@ import type {
   RecoveryCodeStatusResponse as Status,
 } from "@/lib/api/generated/types.gen";
 import { finishSetup, issueCodes, regenerate, repair } from "./actions";
-import {
-  confirmBrowser,
-  leaveOnboarding,
-  usePrivateOverlay,
-  useRecoveryReview,
-  useSession,
-} from "./browser-session";
+import { confirmBrowser, leaveOnboarding } from "./browser-session";
 import { Codes } from "./codes";
 import { useFormState } from "./form-state";
 import { Fresh } from "./fresh";
 import { Notice } from "./notice";
+import { usePrivateOverlay, useRecoveryReview, useSession } from "./session-context";
 
 type SetupCodesProps = Readonly<{
   initial: Status;

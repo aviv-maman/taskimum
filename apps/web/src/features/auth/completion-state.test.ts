@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "@playwright/test";
-import { useRecoveryReview } from "./browser-session";
 import { CompletionContext, useCompletion } from "./completion-state";
+import { useRecoveryReview } from "./session-context";
 
 function show(): void {}
 
