@@ -5,18 +5,12 @@ import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { useTranslations } from "next-intl";
 import { requestFresh, verifyFresh } from "./actions";
-import {
-  broadcast,
-  isCurrentSession,
-  observeBrowser,
-  reset,
-  useBoundary,
-  useSession,
-} from "./browser-session";
+import { broadcast, isCurrentSession, observeBrowser, reset } from "./browser-session";
 import { useFormState } from "./form-state";
 import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Resend } from "./resend";
+import { useBoundary, useSession } from "./session-context";
 import { useOtpField } from "./use-otp-field";
 
 type FreshProps = Readonly<{

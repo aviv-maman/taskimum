@@ -141,6 +141,21 @@ Use one small client component in the authenticated layout. Centralize
 in-memory scheduling state. Use no interaction history, persistent scheduling data, cross-tab leader
 election, background worker, extra library or database column.
 
+In `apps/web/src/features/auth/`, import each operation directly from its owner.
+
+- `browser-session.ts` owns the per-tab coordinator and cross-tab transport. Keep mutable state
+  private and independent of React. Use `synchronizeSession` for identity and scheduling,
+  `observeBrowser` for fresh reads and `renewIfDue` for eligible interactions.
+- `session-context.ts` defines providers' contexts and consumer hooks, including
+  `usePrivateOverlay`. It depends on neither the coordinator nor the lifecycle hook.
+- `use-browser-session.ts` calls the coordinator. Keep visibility versions, pending verification,
+  browser listeners, disclosure decisions and focus restoration local to the lifecycle effect.
+  `boundary.tsx` connects the hook to the provider. Preserve account and session keys.
+
+When a view supplies `canStart` to `observeBrowser`, recheck permission after waiting for
+outstanding work and before starting any subsequent lookup, including recursive coordination.
+Mutation callers omit the guard. The effect checks freshness again before applying the result.
+
 - Check eligibility on intentional foreground navigation, task creation or editing, authenticated
   form use, keyboard actions and touch. Renewal and unrelated user actions must not depend on each
   other's success.
@@ -168,7 +183,9 @@ Use
 for best-effort notifications within the same origin and storage partition. Send only predefined
 event types for sign-in, sign-out, session replacement and confirmed account changes. Never send
 user or session IDs, credentials or personal information. Close the channel on component unmount.
-Keep no persistent synchronization state. Defer
+Each `subscribeToSession` cleanup closes only its own channel. Clear the active reference only when
+it still points to that channel. Without a subscription, close the temporary sender even if posting
+fails. Keep no persistent synchronization state. Defer
 [Web Locks](deferred-decisions.md#open-planning-questions).
 
 Apply [cleanup](07-ui-ux.md#session-expiry-and-sign-out) directly in the initiating tab. Never wait

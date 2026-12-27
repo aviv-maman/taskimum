@@ -6,11 +6,12 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { HStack } from "@astryxdesign/core/Stack";
 import { useTranslations } from "next-intl";
 import { Administration } from "./administration";
-import { isCurrentSession, usePrivateOverlay, useSession } from "./browser-session";
+import { isCurrentSession } from "./browser-session";
 import { useFormState } from "./form-state";
 import { Fresh } from "./fresh";
 import { Notice } from "./notice";
 import { useRegistrationDraft } from "./registration-context";
+import { usePrivateOverlay, useSession } from "./session-context";
 import { readRegistration, saveRegistration } from "./settings-actions";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 

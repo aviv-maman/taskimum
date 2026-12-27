@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useTranslations } from "next-intl";
 import type { GetCurrentSessionResponse as Session } from "@/lib/api/generated/types.gen";
 import { changeEmail, verifyNew, verifyOriginal } from "./actions";
-import { broadcast, confirmBrowser, reset, usePrivateOverlay } from "./browser-session";
+import { broadcast, confirmBrowser, reset } from "./browser-session";
 import { useCompletion } from "./completion-state";
 import { Email } from "./email";
 import { normalizeEmail, useFormState } from "./form-state";
@@ -15,6 +15,7 @@ import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Panel } from "./panel";
 import { Resend } from "./resend";
+import { usePrivateOverlay } from "./session-context";
 import { useIsHydrating } from "./use-is-hydrating";
 import { useOtpField } from "./use-otp-field";
 

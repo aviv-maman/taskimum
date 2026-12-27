@@ -2,7 +2,8 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { historyPosition } from "@/lib/history";
-import { isCurrentSession, useSession } from "./browser-session";
+import { isCurrentSession } from "./browser-session";
+import { useSession } from "./session-context";
 
 export function useUnsavedChanges(dirty: boolean): void {
   const { sessionId } = useSession();

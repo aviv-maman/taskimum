@@ -12,12 +12,12 @@ import type {
   RecoveryCodeStatusResponse,
 } from "@/lib/api/generated/types.gen";
 import { revoke } from "./actions";
-import { usePrivateOverlay, useSession } from "./browser-session";
 import { EmailChange } from "./email-change";
 import { Exit } from "./exit";
 import { useFormState } from "./form-state";
 import { Notice } from "./notice";
 import { Panel } from "./panel";
+import { usePrivateOverlay, useSession } from "./session-context";
 import { SetupCodes } from "./setup-codes";
 
 type SecurityProps = Readonly<{

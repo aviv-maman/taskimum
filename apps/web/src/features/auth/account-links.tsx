@@ -3,8 +3,8 @@ import type { FC } from "react";
 import { HStack } from "@astryxdesign/core/Stack";
 import { useTranslations } from "next-intl";
 import { GuardedLink } from "@/components/guarded-link";
-import { useSession } from "./browser-session";
 import { Exit } from "./exit";
+import { useSession } from "./session-context";
 
 export const AccountLinks: FC = () => {
   const t = useTranslations("Auth");
