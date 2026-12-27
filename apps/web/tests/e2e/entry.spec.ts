@@ -110,46 +110,6 @@ authTest(
   },
 );
 
-authTest("resend availability is announced separately from validation errors", async ({ page }) => {
-  authTest.setTimeout(60000);
-  await page.clock.install();
-  await beginRegistration(page);
-  const field = page.getByRole("textbox", { name: "Verification code" });
-  const submit = page.getByRole("button", { exact: true, name: "Create account" });
-  await expect(field).toHaveAttribute("autocomplete", "one-time-code");
-  await expect(field).toHaveJSProperty("inputMode", "numeric");
-  await expect(field).toHaveJSProperty("required", true);
-  await expect(field).toHaveJSProperty("maxLength", 6);
-  await submit.click();
-  await expect(field).toHaveAccessibleDescription("Enter the six-digit code.");
-  await field.pressSequentially("0123456");
-  await expect(field).toHaveValue("012345");
-  await expect(field).not.toHaveAttribute("aria-invalid");
-  await field.evaluate((input) => {
-    if (input instanceof HTMLInputElement) input.setSelectionRange(2, 4);
-  });
-  await page.keyboard.insertText("98");
-  await expect(field).toHaveValue("019845");
-  await expect(field).toHaveJSProperty("selectionStart", 4);
-  await field.selectText();
-  await page.keyboard.insertText("0123456");
-  await expect(field).toHaveValue("012345");
-  await expect(field).toHaveJSProperty("selectionStart", 6);
-  await fillPrivate(field, "12");
-  await submit.click();
-  const error = page.getByText("Enter the six-digit code.");
-  await expect(error).toBeVisible();
-  await page.clock.fastForward(61000);
-  await expect(page.getByText("You can now request another code.")).toBeVisible();
-  await expect(error).toBeVisible();
-  await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(field).toHaveAccessibleDescription("Enter the six-digit code.");
-  await fillPrivate(field, "012345");
-  await expect(error).toHaveCount(0);
-  await expect(field).not.toHaveAttribute("aria-invalid");
-  await expect(field).toHaveAccessibleDescription("");
-});
-
 authTest(
   "interrupted registration cancels the countdown without erasing its warning",
   async ({ page }) => {

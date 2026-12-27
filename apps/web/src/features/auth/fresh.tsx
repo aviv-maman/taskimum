@@ -137,7 +137,17 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
         }}
       >
         <FormLayout>
-          {sent ? <Otp onChange={setCode} state={state} value={code} /> : null}
+          {sent ? (
+            <Otp
+              error={state.codeError}
+              isDisabled={state.pending}
+              onChange={(value) => {
+                setCode(value);
+                state.setCodeError("");
+              }}
+              value={code}
+            />
+          ) : null}
           <Notice message={state.message} />
           <Button
             isDisabled={blocked}
@@ -146,7 +156,13 @@ export const Fresh: FC<FreshProps> = ({ onClose }) => {
             type="submit"
             variant="primary"
           />
-          {sent ? <Resend onClick={() => state.run(handleSend)} state={state} /> : null}
+          {sent ? (
+            <Resend
+              isDisabled={state.pending}
+              onClick={() => state.run(handleSend)}
+              seconds={state.seconds}
+            />
+          ) : null}
           <Button label={t("cancel")} onClick={handleCancel} type="button" />
         </FormLayout>
       </form>

@@ -2,7 +2,6 @@
 import type { FC } from "react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useTranslations } from "next-intl";
-import type { useFormState } from "./form-state";
 
 function configureOtpInput(input: HTMLInputElement | null): void {
   if (!input) return;
@@ -14,10 +13,11 @@ type OtpProps = Readonly<{
   value: string;
   onChange: (value: string) => void;
   label?: string;
-  state: ReturnType<typeof useFormState>;
+  error: string;
+  isDisabled: boolean;
 }>;
 
-export const Otp: FC<OtpProps> = ({ value, onChange, label, state }) => {
+export const Otp: FC<OtpProps> = ({ value, onChange, label, error, isDisabled }) => {
   const t = useTranslations("Auth");
 
   return (
@@ -28,16 +28,13 @@ export const Otp: FC<OtpProps> = ({ value, onChange, label, state }) => {
       hasSpellCheck={false}
       htmlName="code"
       inputMode="numeric"
-      isDisabled={state.pending}
+      isDisabled={isDisabled}
       isRequired
       label={label ?? t("code")}
-      onChange={(next) => {
-        state.setCodeError("");
-        onChange(next);
-      }}
+      onChange={onChange}
       type="text"
       value={value}
-      {...(state.codeError ? { status: { message: state.codeError, type: "error" as const } } : {})}
+      {...(error ? { status: { message: error, type: "error" as const } } : {})}
     />
   );
 };

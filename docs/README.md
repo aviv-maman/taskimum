@@ -4,8 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The [recent security activity](planning/07-ui-ux.md#personal-security-activity) refresh and retry
-fix is approved for local implementation and review. M2.1 planning is on hold until the
+The [authentication workflow split](planning/12-implementation-plan.md#authentication-workflows) is
+approved for local implementation and review. M2.1 planning is on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.
 

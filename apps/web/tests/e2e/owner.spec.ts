@@ -3,6 +3,38 @@ import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { browserAccount } from "./browser-account";
 import { inboxCode, latestMessage, waitForDeliverySlot } from "./registration";
 
+async function checkOwnerWarning(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Change email address" }).click();
+  const replacement = "replacement@example.invalid";
+  await fillPrivate(
+    page.getByRole("textbox", { name: "New email address" }),
+    replacement.toUpperCase(),
+  );
+  // Stop before confirmation. Neither proof should send mail or change the owner fixture.
+  await page.route(
+    page.url(),
+    (route) =>
+      route.fulfill({
+        body: `0:${JSON.stringify({ a: { data: { resendAfterSeconds: 60, status: "accepted" }, ok: true } })}\n`,
+        contentType: "text/x-component",
+      }),
+    { times: 2 },
+  );
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  await fillPrivate(
+    page.getByRole("textbox", { name: "Code sent to your current email" }),
+    "123456",
+  );
+  await page.getByRole("button", { exact: true, name: "Verify" }).click();
+  await page.getByRole("textbox", { name: "Code sent to your new email" }).waitFor();
+  await checkPrivate(
+    async () =>
+      (await page.getByText(/Your email address will change to/).innerText()) ===
+      `Your email address will change to ${replacement}. You will be signed out on all devices.`,
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
+}
+
 async function checkVersionCopy(page: Page): Promise<void> {
   const label = "Copy Application version";
   const copy = page.getByRole("button", { exact: true, name: label });
@@ -243,6 +275,7 @@ authTest("owner sign-in verifies the email and skips regular recovery setup", as
   await checkPrivate(
     async () => (await page.getByText("Recovery codes", { exact: true }).count()) === 0,
   );
+  await checkOwnerWarning(page);
   await browserAccount(page, "owner");
   await page.goto("/admin/registration");
   await disabled.click();
