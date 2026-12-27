@@ -4,8 +4,9 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-[Reauthentication event attribution](planning/08-security.md#security-events) is approved for local
-implementation and review. M2.1 planning is on hold until the
+[Recent authentication](planning/08-security.md#recent-authentication) is approved for local
+verification and review. Production changes require separate approval. M2.1 planning is on hold
+until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.
 

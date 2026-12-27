@@ -1141,9 +1141,13 @@ shared workspaces are introduced.
   project-level OTP.
 - Test [recent authentication](08-security.md#recent-authentication) immediately before and exactly
   at 900 seconds, including direct Fastify requests. Cross the boundary while waiting for locks.
-  Verify one post-lock time sample prevents a stale write. Activity, renewal and cookie-only
-  recovery must leave freshness unchanged. Check every protected action and preserve separate
-  authorization and email verification rules. Confirm ordinary work remains available.
+  Confirm PostgreSQL reports the request waiting while the session is still fresh. Release the lock
+  only after the database deadline. Check registration changes, recovery code issuance, regeneration
+  and repair, and email changes. Verify the rejection leaves protected data unchanged and sends no
+  success notifications. Distinguish a code already consumed in a separate transaction. Verify one
+  post-lock time sample prevents a stale write. Activity, renewal and cookie-only recovery must
+  leave freshness unchanged. Check every protected action and preserve separate authorization and
+  email verification rules. Confirm ordinary work remains available.
 - Exercise both [reauthentication endpoints](03-architecture.md#reauthentication-contracts) through
   Server Actions and Fastify. Verify strict bodies, origin and CSRF checks, response filtering,
   no-store headers and error precedence. A missing, expired or revoked session takes precedence over

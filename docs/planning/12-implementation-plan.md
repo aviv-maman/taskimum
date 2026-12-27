@@ -210,9 +210,10 @@ review.
 
 1. Separate the [administration feature](03-architecture.md#administration-contracts) from
    authentication. Preserve owner authorization, draft isolation and personal security activity.
-2. Complete manual screen-reader and physical-device checks. Identify and resolve the
+2. Identify and resolve the
    [outstanding M1 verification work](deferred-decisions.md#open-planning-questions), including all
-   seven historical deferrals. Keep unverified items open.
+   seven historical deferrals. The deferred manual screen-reader and physical-device checks do not
+   block M2.1 planning.
 3. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
    [project name comparison and uniqueness](03-architecture.md#project-name-uniqueness) and define
    which operations advance project versions, including deletion.
