@@ -653,13 +653,20 @@ authTest("validation and resend cannot reset a verification restriction", async 
 authTest.describe("server-rendered forms", () => {
   authTest.use({ javaScriptEnabled: false });
 
+  authTest("a profile withholds private content without JavaScript", async ({ page }) => {
+    const email = await browserAccount(page);
+    await page.goto("/settings/profile");
+    await expect(page.getByRole("status").filter({ hasText: "Checking session…" })).toBeVisible();
+    await expect(page.getByTestId("profile-avatar")).toHaveCount(0);
+    await expect(page.locator("form")).toHaveCount(0);
+    await checkPrivate(async () => (await page.getByText(email, { exact: true }).count()) === 0);
+  });
+
   for (const [label, url, action, count] of [
     ["sign-in", "/sign-in", "Send sign-in code", 1],
     ["recovery", "/sign-in?recovery=1", "Send verification code", 3],
-    ["profile", "/settings/profile", "Save", 1],
   ] as const) {
     authTest(`${label} waits for hydration before accepting input`, async ({ page }) => {
-      if (label === "profile") await browserAccount(page);
       await page.goto(url);
       const form = page.locator("form");
       const focusedForm = page.locator("form:focus-within");

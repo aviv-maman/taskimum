@@ -244,7 +244,6 @@ export function useSession(): Session {
 export function useBrowserSession(
   session: Session | null,
   serverTime: number,
-  verifyWorkspace: boolean,
 ): BrowserSessionState {
   const container = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
@@ -253,7 +252,7 @@ export function useBrowserSession(
   const dismissedVersion = useRef(0);
   const [discarded, setDiscarded] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [ready, setReady] = useState(!verifyWorkspace);
+  const [ready, setReady] = useState(session === null);
 
   const restoreRetry = useRef(false);
   const sessionId = session?.sessionId;
@@ -268,7 +267,8 @@ export function useBrowserSession(
   useEffect(() => {
     let active = true;
     const root = container.current;
-
+    let visibilityVersion = 0;
+    let pendingVerification: number | undefined;
     let previous: HTMLElement | undefined;
 
     function hide(): void {
@@ -293,14 +293,32 @@ export function useBrowserSession(
     }
 
     function suspend(): void {
+      visibilityVersion++;
       hide();
       reset();
     }
 
+    function isCurrent(version: number): boolean {
+      return active && version === visibilityVersion && document.visibilityState === "visible";
+    }
+
     async function reconcile(): Promise<void> {
+      const version = visibilityVersion;
+      if (!isCurrent(version) || pendingVerification === version) return;
+      pendingVerification = version;
       hide();
-      const result = ready ? await coordinate() : await observeBrowser();
-      if (!active) return;
+      try {
+        // A lookup from before the tab returned cannot confirm its current credential.
+        if (busy) await busy;
+        if (!isCurrent(version)) return;
+        const result = await coordinate();
+        if (isCurrent(version)) applyVerification(result);
+      } finally {
+        if (pendingVerification === version) pendingVerification = undefined;
+      }
+    }
+
+    function applyVerification(result: Observation | undefined): void {
       if (result === undefined) {
         const focused = document.activeElement;
         restoreRetry.current = focused === document.body || !!root?.contains(focused);
@@ -319,7 +337,7 @@ export function useBrowserSession(
 
         return;
       }
-      if (root && document.visibilityState === "visible") {
+      if (root) {
         root.hidden = false;
         setHidden(false);
         setReady(true);
@@ -335,8 +353,14 @@ export function useBrowserSession(
     }
 
     function focus(): void {
-      if (document.visibilityState === "visible") void reconcile();
-      else hide();
+      if (document.visibilityState !== "visible") {
+        // Invalidate even when the previous verification already concealed the view.
+        visibilityVersion++;
+        hide();
+
+        return;
+      }
+      void reconcile();
     }
 
     function interact(event: Event): void {
@@ -349,8 +373,9 @@ export function useBrowserSession(
         (!recovery && performance.now() < due)
       )
         return;
+      const version = visibilityVersion;
       void coordinate(true).then((result) => {
-        if (active && result !== undefined && result?.sessionId !== sessionId) {
+        if (isCurrent(version) && result !== undefined && result?.sessionId !== sessionId) {
           discard();
           if (result) location.replace("/");
           else location.reload();
@@ -370,7 +395,7 @@ export function useBrowserSession(
     }
     // A delayed page response may belong to the account that just signed out.
     retry.current = reconcile;
-    if (!ready) void reconcile();
+    if (!ready || document.visibilityState !== "visible") focus();
     window.addEventListener("pagehide", suspend);
     window.addEventListener("pageshow", restored);
     window.addEventListener("focus", focus);

@@ -735,7 +735,11 @@ Use [Section](https://astryx.atmeta.com/components/Section) with `ref={container
 Capture focus before concealment and set the DOM element's `hidden` property immediately through the
 ref, before waiting for React or session verification.
 
-On an initial page load failure, **Try again** reloads the page. During a temporary verification
+While awaiting [initial verification](03-architecture.md#cross-tab-authentication), show **Checking
+session…** in the existing localized status region without account details. Replace it with the
+private view on confirmation or the retry panel on failure.
+
+On a server page load failure, **Try again** reloads the page. During a temporary verification
 outage, keep ordinary drafts mounted and hidden. Close private dialogs and overlays so
 [modal behavior](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal)
 cannot block recovery. **Try again** uses the existing

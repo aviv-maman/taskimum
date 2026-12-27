@@ -66,6 +66,7 @@
     "changeWarning": "Your email address will change to {email}. You will be signed out on all devices, and all 10 existing recovery codes will become invalid.",
     "check": "Check session",
     "checkEmail": "Check your email",
+    "checkingSession": "Checking session…",
     "code": "Verification code",
     "codes": "Recovery codes",
     "complete": "Email address updated. Sign in with your new address.",

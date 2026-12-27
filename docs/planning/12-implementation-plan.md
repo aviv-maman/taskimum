@@ -208,10 +208,12 @@ automated results.
 Finish all of the following before starting M2.1 planning. Keep each frontend topic separate for
 review.
 
-1. Separate [authentication form hooks](#authentication-form-hooks) and check the completion
-   provider.
-2. Review browser session coordination and folder structure. Resolve the review and complete
-   justified changes while preserving session rotation, cross-tab behavior and focus restoration.
+1. Fix
+   [session verification on initial load and tab return](03-architecture.md#cross-tab-authentication).
+   Establish [browser regressions](09-testing.md#product-coverage) first. Preserve session rotation,
+   request serialization, drafts and focus restoration.
+2. Reassess browser session organization and administration folder structure separately after the
+   verification fix.
 3. Complete manual screen-reader and physical-device checks. Identify and resolve the
    [outstanding M1 verification work](deferred-decisions.md#open-planning-questions), including all
    seven historical deferrals. Keep unverified items open.

@@ -1305,6 +1305,16 @@ shared workspaces are introduced.
   Next.js build in all supported browser engines. Inspect notification types and exclude private
   data. Check channel closure on unmount, immediate local cleanup and correct behavior without
   messaging, without Web Locks and with suspended or unresponsive tabs.
+- Without JavaScript, require a neutral status and no private profile markup. Keep public sign-in
+  and recovery forms inert until hydration. Delay scripts on a hidden profile, replace the shared
+  cookie without messaging and confirm the switch independently. Return before hydration and detect
+  even temporary disclosure through the pending lookup. Verify redirection on mismatch. For an
+  initial outage, keep private children unmounted through cooldown and explicit retry.
+- In all four browser projects, use disposable sessions without OTP issuance. Hold a session read
+  across a hide and return, then hold the next read. Check for even a temporary reveal. Cover stale
+  success, 401, account mismatch and outage responses, repeated visibility changes, initial hidden
+  loading, overlapping renewal and an active cooldown. Verify serialization, draft preservation,
+  dialog dismissal and focus restoration. Only a current check may confirm a session or redirect.
 - Test unsaved edits, cancellation, account-wide confirmation and the general warning about other
   tabs. Verify no silent save, automatic submission or loss of unrelated preferences. Check
   translated warnings for each outcome. Interrupt sign-out and require deliberate recovery without

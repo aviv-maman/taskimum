@@ -8,7 +8,6 @@ type AccountBoundaryProps = Readonly<{
   children: ReactNode;
   session: Session;
   serverTime: number;
-  isWorkspaceVerificationEnabled: boolean;
 }>;
 
 // A cookie replacement remounts the session subtree. Only a verified recovery

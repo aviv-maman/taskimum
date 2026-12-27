@@ -176,6 +176,26 @@ for other tabs. On sign-out, suppress renewal and cookie recovery across tabs an
 state. Notifications can invalidate state but cannot grant access. Preserve server enforcement when
 messages are missed or the channel is unavailable.
 
+Start every authenticated boundary unverified. Keep private children unmounted during server
+rendering and hydration. At the first visible opportunity after mounting, use the coordinator to
+read the browser's current session, even if the tab appears to have been visible throughout. Reveal
+the view only on a matching session ID. This adds a read per visible authenticated mount and
+requires JavaScript. Public sign-in, recovery and completion screens start ready.
+
+This prevents premature display. The
+[Next.js response payload](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+can still contain data authorized when the server handled the request. Continue enforcing access on
+every server read and write.
+
+When a tab becomes hidden, conceal private content immediately and invalidate pending verification
+for the view. Include pages initially loaded while hidden. Track visibility separately from session
+identity. Preserve renewal scheduling, recovery and the outage cooldown. On return, keep content
+concealed until a read started after the return confirms the same session. Coalesce overlapping
+focus and visibility checks through the [per-tab coordinator](#browser-session-renewal). Only the
+current verification may reveal, restore focus, show an outage or redirect. An obsolete completion
+must never clear a newer pending check. Explicit sign-out and cross-tab invalidation take
+precedence.
+
 Ignore stale results in client state. A delayed `Set-Cookie` can still change the browser
 credential, even after another account signs in. Confirmed revocation prevents restored access.
 After failed or unconfirmed sign-out, a delayed cookie may still identify a live session. If
