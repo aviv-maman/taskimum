@@ -423,10 +423,6 @@ support, if manual monitoring becomes unreliable, and before production deployme
   Reassess [cookie signing](08-security.md#session-cookies) if the credential format, trust
   boundaries or session storage model changes.
 
-- **Reauthentication events** — Resolve [actor attribution](08-security.md#security-events) before
-  closing M1 verification. A wrong code or rate-limited resend after session verification currently
-  produces an anonymous sign-in event. Decide which rule applies when a verified user fails
-  reauthentication and check the resulting personal activity.
 - **Security event design** — During security review, assess database enforcement of
   [security event deletion limits](04-configuration.md#postgresql-roles), including row-level
   security, because the runtime role can delete any row. After the MVP, reconsider tracking targeted

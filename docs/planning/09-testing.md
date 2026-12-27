@@ -1372,14 +1372,19 @@ shared workspaces are introduced.
   revocation and expiry cleanup remove session IPs without removing events. Test that permanent
   account deletion leaves the event and original UUID unchanged. Verify a new account using the same
   email cannot read the previous history. Test successful sign-ins and failed authenticated actions
-  with the verified ID. For incorrect codes and rate-limited sign-ins, verify a null user ID and
-  exclusion from personal activity even for a registered email. Verify renewal preserves the
-  original device and IP address and creates no security event. Reject client-supplied attribution
-  and names or emails in metadata. Test
+  with the verified ID. For incorrect codes and rate limits during ordinary sign-in, verify a null
+  user ID and exclusion from personal activity even for a registered email. Verify renewal preserves
+  the original device and IP address and creates no security event. Reject client-supplied
+  attribution and names or emails in metadata. Test
   [`SECURITY_EVENT_RETENTION_DAYS`](04-configuration.md#api-variables-from-planning) with omission
   (30 days) and both endpoints (1 and 365). Verify startup rejects blank, nonnumeric, fractional,
   zero, negative and above-limit values. Exercise daily cleanup before and after the default and
   configured cutoffs measured from event time.
+- Verify [reauthentication event attribution](08-security.md#security-events) for incorrect codes
+  and rate limits on code requests and confirmations. Check the initiating user's activity and a
+  second account's activity. Reject stale or missing sessions without assigning an actor. Verify an
+  early rate limit stays anonymous even with a valid cookie. Check shared IP suppression in both
+  orders across ordinary sign-in and reauthentication.
 - Test the [personal activity API](03-architecture.md#personal-security-activity) with a valid
   session older than 15 minutes and no OTP. Reject expired and revoked sessions, query parameters
   and client-supplied user IDs. Verify `Cache-Control: no-store`, generated contracts, the six

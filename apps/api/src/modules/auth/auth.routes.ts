@@ -84,6 +84,7 @@ export async function signInRoutes(
   const api = app.withTypeProvider<ZodTypeProvider>();
   type Issued = Awaited<ReturnType<typeof sessions.replace>>;
   const pending = new WeakMap<FastifyRequest, Issued>();
+  const reauthenticationActors = new WeakMap<FastifyRequest, string>();
   // Attach the credential only after Fastify has serialized a successful response.
   api.addHook("onSend", async (request, reply, payload) => {
     const session = pending.get(request);
@@ -138,7 +139,8 @@ export async function signInRoutes(
     reply.header("cache-control", "no-store");
   });
   api.addHook("onSend", async (request, reply, payload) => {
-    if (reply.statusCode === 429) await record(request, reply, "blocked");
+    if (reply.statusCode === 429)
+      await record(request, reply, "blocked", "sign_in", reauthenticationActors.get(request));
 
     return payload;
   });
@@ -235,11 +237,14 @@ export async function signInRoutes(
     const token = readSessionCookie(env.APP_URL, request.raw.headers.cookie);
     if (!token) throw new SessionRejected();
 
-    return sessions.authenticate(
+    const context = await sessions.authenticate(
       token.digest,
       expected,
       requestBudget(request.signal, reply.elapsedTime),
     );
+    reauthenticationActors.set(request, context.userId);
+
+    return context;
   }
   api.post(
     reauthCodes,
@@ -277,7 +282,7 @@ export async function signInRoutes(
         const budget = requestBudget(request.signal, reply.elapsedTime);
         const proof = await service.consume(context.email, context, request.body.code, budget);
         if (proof?.kind !== "sign-in") {
-          await record(request, reply, "failure");
+          await record(request, reply, "failure", "sign_in", context.userId);
 
           return reply.code(400).type("application/problem+json").send({
             code: invalid,

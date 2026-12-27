@@ -40,6 +40,8 @@
 
 ### Fixed
 
+- Recent security activity now includes failed code checks and recorded rate limits when you verify
+  your identity again while signed in.
 - Opening a private page or returning to its tab keeps content hidden until a fresh check confirms
   the same session, even if the account changed while the page was loading.
 - Recent security activity now shows the latest results after a page refresh, even if an earlier
