@@ -33,6 +33,11 @@ project actually runs them even where shared inbox tests are excluded.
 - For recovery and email changes, attempt to change the destination during issuance. Verify the
   displayed address, resend and confirmation match the submitted normalized addresses. Check that
   step changes clear credentials and recovery requires deliberate saved-code re-entry.
+- Replace the initiating session through reauthentication during an email change. Verify a
+  deliberate restart is required. Cancel reauthentication and verify the change never resumes
+  automatically. Check the exact owner warning omits recovery codes.
+- In sign-in, registration, recovery, email change and reauthentication, edit an invalid OTP. Verify
+  its field error clears while applicable send and verification limits remain in force.
 - Interrupt the initial recovery request and final confirmation separately. The first must retain
   the addresses on the details step, clear the saved code and respect the cooldown before a manual
   retry. The second must replace the form with the

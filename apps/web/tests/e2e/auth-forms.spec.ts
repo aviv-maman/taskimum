@@ -15,6 +15,15 @@ function respond(route: Route, result: unknown) {
   });
 }
 
+async function correctOtp(page: Page, field: Locator, value: string) {
+  await fillPrivate(field, "12");
+  await field.press("Enter");
+  await expect(field).toHaveAccessibleDescription("Enter the six-digit code.");
+  await fillPrivate(field, value);
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+}
+
 async function holdSubmission(page: Page, submit: Locator, fields: Locator[], result?: unknown) {
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -77,7 +86,7 @@ for (const registering of [false, true]) {
       .filter({ hasText: /eligible/ })
       .evaluateHandle((node) => node);
     const otp = page.getByRole("textbox", { name: "Verification code" });
-    await fillPrivate(otp, "123456");
+    await correctOtp(page, otp, "123456");
     await holdSubmission(
       page,
       page.getByRole("button", {
@@ -183,7 +192,7 @@ authTest("recovery distinguishes lost issuance from uncertain confirmation", asy
     async () => (await saved.inputValue()) === "" && (await otp.inputValue()) === "",
   );
   await fillPrivate(saved, secret);
-  await fillPrivate(otp, "123456");
+  await correctOtp(page, otp, "123456");
   await holdSubmission(page, confirm, [otp, saved]);
   await expect(
     page.getByRole("status").filter({ hasText: /confirm whether your email address/ }),
@@ -193,6 +202,57 @@ authTest("recovery distinguishes lost issuance from uncertain confirmation", asy
   await expect(page.getByRole("button", { name: "Sign in to an existing account" })).toBeVisible();
   expect(posts).toEqual([true, true, true, true, true]);
 });
+
+authTest(
+  "editing the recovery OTP preserves the verification deadline after HTTP 429",
+  async ({ page }) => {
+    const start = new Date("2026-01-01T00:00:00Z");
+    await page.clock.install({ time: start });
+    await page.goto("/sign-in?recovery=1");
+    const original = page.getByRole("textbox", { name: "Original email address" });
+    const replacement = page.getByRole("textbox", { name: "New email address" });
+    const saved = page.getByRole("textbox", { name: "Saved recovery code" });
+    const secret = randomUUID().replaceAll("-", "");
+    await expect(original).toBeEditable();
+    await fillPrivate(original, `${randomUUID()}@example.invalid`);
+    await fillPrivate(replacement, `${randomUUID()}@example.invalid`);
+    await fillPrivate(saved, secret);
+    await page.clock.pauseAt(new Date(start.getTime() + 60000));
+    let posts = 0;
+    await page.route(page.url(), (route) => respond(route, ++posts === 1 ? accepted : limited(90)));
+    await page.getByRole("button", { name: "Send verification code" }).click();
+    const otp = page.getByRole("textbox", { name: "Code sent to your new email" });
+    const confirm = page.getByRole("button", { exact: true, name: "Confirm" });
+    await otp.waitFor();
+    await fillPrivate(saved, secret);
+    await fillPrivate(otp, "123456");
+    await confirm.click();
+    const warning = page.getByText(/Too many attempts/);
+    await expect(warning).toBeVisible();
+    await checkPrivate(
+      async () => (await saved.inputValue()) === "" && (await otp.inputValue()) === "",
+    );
+
+    // Edit partway through the restriction so restarting its timer would also fail this test.
+    await page.clock.fastForward(30000);
+    await fillPrivate(saved, secret);
+    await fillPrivate(otp, "1");
+    await otp.press("Enter");
+    await fillPrivate(otp, "654321");
+    await otp.press("Enter");
+    await expect(warning).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await page.clock.fastForward(30000);
+    await expect(page.getByRole("button", { name: "Resend code" })).toBeEnabled();
+    await page.clock.fastForward(29999);
+    await expect(confirm).toBeDisabled();
+    await expect(warning).toBeVisible();
+    await page.clock.fastForward(1);
+    await expect(confirm).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    expect(posts).toBe(2);
+  },
+);
 
 for (const failure of ["HTTP 429", "HTTP 503", "response loss"] as const) {
   authTest(
@@ -266,6 +326,39 @@ for (const failure of ["HTTP 429", "HTTP 503", "response loss"] as const) {
   );
 }
 
+authTest("cancelling reauthentication never resumes an email change", async ({ page }) => {
+  await browserAccount(page, true);
+  await page.goto("/settings/security");
+  await page.getByRole("button", { name: "Change email address" }).click();
+  const address = page.getByRole("textbox", { name: "New email address" });
+  await fillPrivate(address, `${randomUUID()}@example.invalid`);
+  let posts = 0;
+  const url = page.url();
+  page.on("request", (request) => {
+    if (request.url() === url && request.method() === "POST") posts++;
+  });
+  const send = page.getByRole("button", { name: "Send verification code" });
+  await send.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.route(url, (route) => respond(route, accepted), { times: 1 });
+  await dialog.getByRole("button", { name: "Send code" }).click();
+  const otp = dialog.getByRole("textbox", { name: "Verification code" });
+  await correctOtp(page, otp, "123456");
+  const verify = dialog.getByRole("button", { exact: true, name: "Verify" });
+  await holdSubmission(page, verify, [otp], limited(90));
+  const warning = dialog.getByText(/Too many attempts/);
+  await expect(warning).toBeVisible();
+  await fillPrivate(otp, "1");
+  await expect(verify).toBeDisabled();
+  await expect(warning).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(send).toBeEnabled();
+  await expect(address).toBeEditable();
+  expect(posts).toBe(3);
+});
+
 authTest(
   "interrupted email change focuses the outcome and announces the warning once",
   async ({ page }) => {
@@ -286,7 +379,7 @@ authTest(
       accepted,
     );
     const current = page.getByRole("textbox", { name: "Code sent to your current email" });
-    await fillPrivate(current, "123456");
+    await correctOtp(page, current, "123456");
     await holdSubmission(
       page,
       page.getByRole("button", { exact: true, name: "Verify" }),
@@ -294,7 +387,7 @@ authTest(
       accepted,
     );
     const replacement = page.getByRole("textbox", { name: "Code sent to your new email" });
-    await fillPrivate(replacement, "654321");
+    await correctOtp(page, replacement, "654321");
     // The initiating page can disappear on cookie replacement. Capture the empty
     // status in the new card when its heading receives focus.
     const observed = await page.evaluateHandle(() => {
@@ -400,6 +493,53 @@ authTest(
   },
 );
 
+authTest("resend availability is announced separately from validation errors", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await fillPrivate(
+    page.getByRole("textbox", { name: "Email address" }),
+    `${randomUUID()}@example.invalid`,
+  );
+  await page.route(page.url(), (route) => respond(route, accepted), { times: 1 });
+  await page.getByRole("button", { name: "Send verification code" }).click();
+  const field = page.getByRole("textbox", { name: "Verification code" });
+  const submit = page.getByRole("button", { exact: true, name: "Create account" });
+  await expect(field).toHaveAttribute("autocomplete", "one-time-code");
+  await expect(field).toHaveJSProperty("inputMode", "numeric");
+  await expect(field).toHaveJSProperty("required", true);
+  await expect(field).toHaveJSProperty("maxLength", 6);
+  await submit.click();
+  await expect(field).toHaveAccessibleDescription("Enter the six-digit code.");
+  await field.pressSequentially("0123456");
+  await expect(field).toHaveValue("012345");
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await field.evaluate((input) => {
+    if (input instanceof HTMLInputElement) input.setSelectionRange(2, 4);
+  });
+  await page.keyboard.insertText("98");
+  await expect(field).toHaveValue("019845");
+  await expect(field).toHaveJSProperty("selectionStart", 4);
+  await field.selectText();
+  await page.keyboard.insertText("0123456");
+  await expect(field).toHaveValue("012345");
+  await expect(field).toHaveJSProperty("selectionStart", 6);
+  await fillPrivate(field, "12");
+  await submit.click();
+  // Astryx can also announce the message in a separate live region.
+  const error = page.locator("form").getByText("Enter the six-digit code.");
+  await expect(error).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(page.getByText("You can now request another code.")).toBeVisible();
+  await expect(error).toBeVisible();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription("Enter the six-digit code.");
+  await fillPrivate(field, "012345");
+  await expect(error).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  await expect(field).toHaveAccessibleDescription("");
+});
+
 authTest("validation and resend cannot reset a verification restriction", async ({ page }) => {
   const start = new Date("2026-01-01T00:00:00Z");
   await page.clock.install({ time: start });
@@ -450,12 +590,21 @@ authTest("validation and resend cannot reset a verification restriction", async 
   await requestCode.click();
   await expect(resend).toBeVisible();
   await expect(otp).toHaveAccessibleDescription("Enter the six-digit code.");
+  await fillPrivate(otp, "123456");
+  await expect(otp).not.toHaveAttribute("aria-invalid");
+  await expect(resend).toBeVisible();
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+  // Leave an error for the successful resend to clear independently of an edit.
+  await fillPrivate(otp, "1");
+  await otp.press("Enter");
+  await expect(otp).toHaveAccessibleDescription("Enter the six-digit code.");
   // Let WebKit schedule the countdown before advancing to its exact deadline.
   await page.clock.runFor(29999);
   await expect(resend).toBeVisible();
   await page.clock.runFor(1);
   await expect(resend).toHaveCount(0);
   await requestCode.click();
+  await expect(page.getByRole("button", { name: /Resend in/ })).toBeDisabled();
   await expect(otp).not.toHaveAttribute("aria-invalid");
   await checkPrivate(async () => (await otp.inputValue()) === "");
   expect(posts).toBe(5);

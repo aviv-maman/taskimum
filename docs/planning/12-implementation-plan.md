@@ -208,19 +208,35 @@ automated results.
 Finish all of the following before starting M2.1 planning. Keep each frontend topic separate for
 review.
 
-1. Fix [recent security activity](07-ui-ux.md#personal-security-activity) and verify refreshes and
-   overlapping retries against the [regression cases](09-testing.md#product-coverage).
-2. Separate account recovery and email changes in `Identity`. Narrow the `Otp` and `Resend` props
-   and reassess which behavior the workflows share.
-3. Review context organization, custom hooks, state and effects. Complete the agreed changes.
-4. Review browser session coordination and folder structure. Resolve the review and complete
+1. Separate the [authentication workflows](#authentication-workflows).
+2. Review context organization, custom hooks, state and effects. Complete the agreed changes.
+3. Review browser session coordination and folder structure. Resolve the review and complete
    justified changes while preserving session rotation, cross-tab behavior and focus restoration.
-5. Complete manual screen-reader and physical-device checks. Identify and resolve the
+4. Complete manual screen-reader and physical-device checks. Identify and resolve the
    [outstanding M1 verification work](deferred-decisions.md#open-planning-questions), including all
    seven historical deferrals. Keep unverified items open.
-6. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
+5. Resolve both [pre-M2 decisions](deferred-decisions.md#open-planning-questions). Finalize
    [project name comparison and uniqueness](03-architecture.md#project-name-uniqueness) and define
    which operations advance project versions, including deletion.
+
+### Authentication workflows
+
+Establish the [regression cases](09-testing.md#authentication-form-regressions) before splitting
+`Identity` in `apps/web/src/features/auth/`. Preserve the
+[existing behavior](07-ui-ux.md#recovery-completion), session safeguards, shared hooks and Astryx
+controls. Keep each workflow's requests and transitions local. Reassess shared logic after the
+split.
+
+- `Entry` opens `Recovery` in `recovery.tsx` with `onReturn`. Its steps are `details`,
+  `verifyNewEmail`, `unknown` and `complete`. It handles saved codes, reconciliation and `Codes`.
+- `Security` opens `EmailChange` in `email-change.tsx` with a required `session` and `onReturn`.
+  Derive the current email from the session and preserve the normalized pair submitted for each
+  sequence. Its steps are `details`, `verifyCurrentEmail`, `restart` and `verifyNewEmail`. Use
+  `Fresh` for reauthentication and `useCompletion` for final outcomes.
+- Pass only `value`, `onChange`, optional `label`, `error` and `isDisabled` to `Otp`. Each caller,
+  including `Fresh`, owns validation and clears the field error on edit. Pass `seconds`,
+  `isDisabled` and `onClick` to `Resend`. It owns the countdown, cooldown disabling and availability
+  announcement.
 
 ### Sub-milestone completion
 

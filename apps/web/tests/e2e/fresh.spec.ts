@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { authTest, checkPrivate, fillPrivate } from "./auth-test";
 import { browserAccount } from "./browser-account";
@@ -28,6 +29,56 @@ async function enterCode(page: Page, email: string) {
   await fillPrivate(field, await inboxCode(email));
   return dialog.getByRole("button", { exact: true, name: "Verify" });
 }
+
+authTest(
+  "a replacement session requires a deliberate restart of the email change",
+  async ({ page, context }) => {
+    authTest.setTimeout(60000);
+    const email = await browserAccount(page, true);
+    await page.goto(path);
+    await page.getByRole("button", { name: "Change email address" }).click();
+    const address = page.getByRole("textbox", { name: "New email address" });
+    await fillPrivate(address, `${randomUUID()}@example.invalid`);
+    const original = (await context.cookies()).find(
+      (cookie) => cookie.name === "taskimum.session_token",
+    );
+    const url = page.url();
+    let posts = 0;
+    page.on("request", (request) => {
+      if (request.url() === url && request.method() === "POST") posts++;
+    });
+    const send = page.getByRole("button", { name: "Send verification code" });
+    await send.click();
+    const verify = await enterCode(page, email);
+    await verify.click();
+    // Session replacement remounts Security and discards the old email-change sequence.
+    const change = page.getByRole("button", { name: "Change email address" });
+    await expect(change).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(address).toHaveCount(0);
+    expect(posts).toBe(3);
+    await change.click();
+    await checkPrivate(async () => {
+      const replacement = (await context.cookies()).find(
+        (cookie) => cookie.name === original?.name,
+      );
+      return (
+        !!original &&
+        !!replacement &&
+        original.value !== replacement.value &&
+        (await address.inputValue()) === ""
+      );
+    });
+    await expect(send).toBeEnabled();
+    await expect(
+      page.getByRole("textbox", { name: "Code sent to your current email" }),
+    ).toHaveCount(0);
+    expect(posts).toBe(3);
+    await send.click();
+    await expect(address).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(posts).toBe(3);
+  },
+);
 
 authTest(
   "a verified replacement returns to explicit recovery code confirmation",

@@ -13,9 +13,9 @@ import type {
 } from "@/lib/api/generated/types.gen";
 import { revoke } from "./actions";
 import { usePrivateOverlay, useSession } from "./browser-session";
+import { EmailChange } from "./email-change";
 import { Exit } from "./exit";
 import { useFormState } from "./form-state";
-import { Identity } from "./identity";
 import { Notice } from "./notice";
 import { Panel } from "./panel";
 import { SetupCodes } from "./setup-codes";
@@ -48,7 +48,7 @@ export const Security: FC<SecurityProps> = ({ activity, sessions, status }) => {
     location.reload();
   };
 
-  if (change) return <Identity onReturn={() => setChange(false)} session={session} />;
+  if (change) return <EmailChange onReturn={() => setChange(false)} session={session} />;
 
   return (
     <Panel title={t("security")}>

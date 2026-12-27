@@ -9,10 +9,10 @@ import { broadcast, confirmBrowser, reset } from "./browser-session";
 import { withDestination } from "./destination";
 import { Email } from "./email";
 import { normalizeEmail, useFormState } from "./form-state";
-import { Identity } from "./identity";
 import { Notice } from "./notice";
 import { Otp } from "./otp";
 import { Panel } from "./panel";
+import { Recovery } from "./recovery";
 import { Resend } from "./resend";
 import { useIsHydrating } from "./use-is-hydrating";
 
@@ -117,7 +117,7 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
 
   if (recover)
     return (
-      <Identity
+      <Recovery
         onReturn={() => {
           handleStart("sign-in");
           setExisting(true);
@@ -149,7 +149,15 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
           >
             <FormLayout>
               {sent ? (
-                <Otp onChange={setCode} state={state} value={code} />
+                <Otp
+                  error={state.codeError}
+                  isDisabled={inactive}
+                  onChange={(value) => {
+                    setCode(value);
+                    state.setCodeError("");
+                  }}
+                  value={code}
+                />
               ) : (
                 <Email
                   error={emailError}
@@ -182,7 +190,11 @@ export const Entry: FC<EntryProps> = ({ isRegistrationAvailable, isRecovery, nex
               {sent ? (
                 <>
                   <Text as="p">{t("latest")}</Text>
-                  <Resend onClick={() => state.run(handleSend)} state={state} />
+                  <Resend
+                    isDisabled={inactive}
+                    onClick={() => state.run(handleSend)}
+                    seconds={state.seconds}
+                  />
                   <Button
                     isDisabled={inactive}
                     label={t("edit")}
