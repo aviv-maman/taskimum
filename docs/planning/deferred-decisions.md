@@ -48,6 +48,11 @@ verification and approval.
 - **Verification deferrals** — Keep all seven deferrals open. Their full list is unconfirmed. Check
   the available documentation and merged PRs before closing any item. Report gaps and preserve
   unresolved restrictions, including those not yet identified.
+- **Manual screen-reader and physical-device checks** — Both remain unverified. When testing
+  resumes, record actual spoken announcements and test on available phones under the
+  [browser support requirements](09-testing.md#browser-support). The iPhone Safari history check
+  requires a Raspberry Pi deployment. Track both deferrals separately from the seven historical
+  items and from automated results.
 - **Database provisioning** — The
   [original provisioning failure](https://github.com/aviv-maman/taskimum/pull/22) on the configured
   local test database remains open and undiagnosed. Leave existing databases and access restrictions
@@ -446,9 +451,9 @@ support, if manual monitoring becomes unreliable, and before production deployme
   [simple matching](03-architecture.md#device-labels) misidentifies devices often enough to hinder
   session recognition.
 
-- **Sessions** — Review remaining field validation. Under DEF-013, verify
-  [freshness enforcement](08-security.md#recent-authentication) on protected endpoints and repeat
-  when adding account controls.
+- **Sessions** — Review remaining field validation. Under DEF-013, repeat
+  [freshness checks](08-security.md#recent-authentication) when adding protected actions or changing
+  account controls.
 
 - **Interrupted authentication** — Revisit
   [transaction status tracking](https://www.postgresql.org/docs/19/functions-info.html) if
