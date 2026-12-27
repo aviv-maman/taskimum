@@ -45,6 +45,19 @@ export function recoveryFixture() {
     >`select id,user_id as "userId",slot,code_digest as "codeDigest" from recovery_codes where user_id=${userId}`;
   }
 
+  async function damagedAccount() {
+    const account = await grant();
+    const { context } = account;
+    const first = await service.write(context, { kind: "issue" }, budget());
+    await service.confirm(context, first.setVersion, budget());
+    // Preserve slot 1 so stale regeneration has the right version but an incomplete set.
+    await pool`delete from recovery_codes where user_id=${context.userId} and slot=2`;
+    const rows = await records(context.userId);
+    assert(rows.length === 9 && rows.some((row) => row.slot === 1 && row.id === first.setVersion));
+
+    return { ...account, first };
+  }
+
   async function prepareRecovery() {
     await database.initialize();
     test.skip(!(await hasDisposableDatabase(pool)), "Requires the isolated integration cluster");
@@ -53,5 +66,16 @@ export function recoveryFixture() {
       await pool`insert into application_settings(owner_user_id,registration_mode) values(${await user()},'open')`;
   }
 
-  return { budget, database, env, grant, pool, prepareRecovery, records, service, sessions };
+  return {
+    budget,
+    damagedAccount,
+    database,
+    env,
+    grant,
+    pool,
+    prepareRecovery,
+    records,
+    service,
+    sessions,
+  };
 }

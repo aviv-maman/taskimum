@@ -10,12 +10,23 @@ import { recoveryRoutes } from "../../src/modules/auth/recovery.routes.ts";
 import { CodesChanged, createRecoveryService } from "../../src/modules/auth/recovery.service.ts";
 import { matchCode } from "../../src/modules/auth/recovery-codes.ts";
 import { authEvents } from "../../src/modules/auth/security-events.ts";
+import { readSessionCookie } from "../../src/modules/auth/session-cookie.ts";
 import { SessionRejected } from "../../src/modules/auth/session-guard.ts";
 import { lostCommit } from "./lost-commit.ts";
 import { recoveryFixture } from "./recovery-fixture.ts";
 
-const { budget, database, env, grant, pool, prepareRecovery, records, service, sessions } =
-  recoveryFixture();
+const {
+  budget,
+  damagedAccount,
+  database,
+  env,
+  grant,
+  pool,
+  prepareRecovery,
+  records,
+  service,
+  sessions,
+} = recoveryFixture();
 
 test.beforeAll(prepareRecovery);
 test.afterAll(() => database.close());
@@ -181,7 +192,7 @@ test("lost commit acknowledgements withhold recovery sets without replay", async
   }
 });
 
-test("onboarding binds forms to the initiating session and notifications contain no codes", async () => {
+function recoveryHttp(writeService = service) {
   const app = buildApp(env);
   const sent: Message[] = [];
   const delivery = createDelivery(
@@ -196,11 +207,18 @@ test("onboarding binds forms to the initiating session and notifications contain
     env,
     events: authEvents(database.db, () => {}),
     fromNext: () => false,
-    service,
+    service: writeService,
     sessions,
   });
+
+  return { app, delivery, sent };
+}
+
+test("onboarding binds forms to the initiating session and notifications contain no codes", async () => {
+  const { app, delivery, sent } = recoveryHttp();
   try {
-    const { context, headers, form } = await grant();
+    const original = await grant();
+    const { context, headers, form } = original;
     const other = await grant();
 
     const post = (url: string, payload: object, h = headers) =>
@@ -235,24 +253,21 @@ test("onboarding binds forms to the initiating session and notifications contain
       200,
     );
     const regenerate = { confirmed: true, expectedSetVersion: first.data.setVersion };
+    const additional = await grant(context.userId);
+    const before = await access(context.userId);
+    assert.equal(before.length, 2);
     const second = await post(`${path}/regenerate`, regenerate);
     assert.equal(second.statusCode, 200);
+    const regenerated = recoverySet.safeParse(second.json());
+    assert(regenerated.success);
+    assert.deepEqual(await access(context.userId), before);
+    await verifySessions(original, additional);
     assert.equal(
       (await post(`${path}/regenerate`, regenerate)).json().code,
       "RECOVERY_CODES_CHANGED",
     );
-    await pool`delete from recovery_codes where user_id=${context.userId} and slot=2`;
-    assert.equal((await post(`${path}/repair`, { ...form, confirmed: true })).statusCode, 200);
     await delivery.close();
-    assert(
-      sent.length === 2 &&
-        sent.every(
-          (m) => m.kind === "codes-replaced" && m.email === context.email && !("code" in m),
-        ),
-    );
-    const events =
-      await pool`select metadata from security_events where user_id=${context.userId} and event_type='recovery_codes_regenerate' and outcome='success'`;
-    assert(events.length === 2 && events.every((event) => event.metadata === null));
+    await verifyReplacement(context, sent);
     const [owner] = await pool<
       { id: string }[]
     >`select owner_user_id as id from application_settings`;
@@ -261,9 +276,150 @@ test("onboarding binds forms to the initiating session and notifications contain
     const admin = await grant(owner.id);
     assert.equal((await post(complete, admin.form, admin.headers)).statusCode, 200);
     assert.equal((await post(path, admin.form, admin.headers)).statusCode, 403);
+    assert.equal(
+      (await post(`${path}/repair`, { ...admin.form, confirmed: true }, admin.headers)).statusCode,
+      403,
+    );
   } finally {
     await delivery.close();
     await app.close();
+  }
+});
+
+async function access(id: string) {
+  const rows =
+    await pool`select s.id, u.auth_version::text from users u join sessions s on s.user_id=u.id
+    where u.id=${id} order by s.id`;
+
+  return rows.map((row) => [row.id, row.auth_version]);
+}
+
+async function verifySessions(...grants: Awaited<ReturnType<typeof grant>>[]) {
+  for (const { context, headers } of grants) {
+    const token = readSessionCookie(env.APP_URL, headers.cookie);
+    assert(token);
+    const current = await sessions.authenticate(token.digest, undefined, budget());
+    assert.equal(current.sessionId, context.sessionId);
+    assert.equal(current.userId, context.userId);
+  }
+}
+
+async function verifyReplacement(context: { userId: string; email: string }, sent: Message[]) {
+  const [mail] = sent;
+  assert(
+    sent.length === 1 &&
+      mail?.kind === "codes-replaced" &&
+      mail.email === context.email &&
+      !("code" in mail),
+  );
+  const events = await pool`select metadata is null as empty from security_events
+    where user_id=${context.userId} and event_type='recovery_codes_regenerate' and outcome='success'`;
+  assert(events.length === 1 && events[0]?.empty);
+}
+
+test("one competing HTTP repair succeeds without mailbox access and the loser cannot replace it", async () => {
+  const { app, delivery, sent } = recoveryHttp();
+  try {
+    const original = await damagedAccount();
+    const { context, form, headers, first } = original;
+    const additional = await grant(context.userId);
+    const before = await access(context.userId);
+    assert.equal(before.length, 2);
+    const submit = () =>
+      app.inject({
+        headers,
+        method: "POST",
+        payload: { ...form, confirmed: true },
+        url: `${path}/repair`,
+      });
+    const responses = await Promise.all([submit(), submit()]);
+    const success = responses.find((response) => response.statusCode === 200);
+    const conflict = responses.find((response) => response.statusCode === 409);
+    assert(success && conflict);
+    assert.equal(success.headers["cache-control"], "no-store");
+    assert.equal(conflict.json().code, "RECOVERY_CODES_CHANGED");
+    assert(!("codes" in conflict.json()));
+    const repaired = recoverySet.safeParse(success.json());
+    assert(repaired.success && repaired.data.setVersion !== first.setVersion);
+    await delivery.close();
+    const current = await records(context.userId);
+    assert(repaired.data.codes.every((code) => matchCode(code, context.userId, current)));
+    assert(first.codes.every((code) => !matchCode(code, context.userId, current)));
+    assert.deepEqual(await access(context.userId), before);
+    await verifySessions(original, additional);
+    await verifyReplacement(context, sent);
+  } finally {
+    await delivery.close();
+    await app.close();
+  }
+});
+
+test("repair confirmation cannot follow a different account or session", async () => {
+  const { app, delivery, sent } = recoveryHttp();
+  try {
+    const original = await grant();
+    const other = await grant();
+    const replacement = await grant(original.context.userId);
+    const ids = [original.context.userId, other.context.userId];
+    for (const { context } of [original, other]) {
+      await service.write(context, issue, budget());
+      await pool`delete from recovery_codes where user_id=${context.userId} and slot=1`;
+    }
+    const snapshot = async () =>
+      Promise.all(ids.map(async (id) => (await records(id)).map((row) => row.id).sort()));
+    const before = await snapshot();
+    const submit = (headers: typeof original.headers, payload: object) =>
+      app.inject({ headers, method: "POST", payload, url: `${path}/repair` });
+    for (const payload of [
+      original.form,
+      { ...original.form, confirmed: false },
+      { confirmed: true },
+    ])
+      assert.equal((await submit(original.headers, payload)).statusCode, 400);
+    for (const { headers } of [other, replacement]) {
+      const response = await submit(headers, { ...original.form, confirmed: true });
+      assert.equal(response.statusCode, 409);
+      assert.equal(response.json().code, "SESSION_CHANGED");
+    }
+    await delivery.close();
+    assert.deepEqual(await snapshot(), before);
+    assert.equal(sent.length, 0);
+    const successes = await pool`select id from security_events where user_id in ${pool(ids)}
+      and event_type='recovery_codes_regenerate' and outcome='success'`;
+    assert.equal(successes.length, 0);
+  } finally {
+    await delivery.close();
+    await app.close();
+  }
+});
+
+test("an unacknowledged HTTP repair returns no codes, success event or notification", async () => {
+  const { context, form, headers } = await grant();
+  const first = await service.write(context, issue, budget());
+  await service.confirm(context, first.setVersion, budget());
+  await pool`delete from recovery_codes where user_id=${context.userId}`;
+  const fault = await lostCommit(env);
+  const { app, delivery, sent } = recoveryHttp(createRecoveryService(fault.db, () => {}));
+  try {
+    const response = await app.inject({
+      headers,
+      method: "POST",
+      payload: { ...form, confirmed: true },
+      url: `${path}/repair`,
+    });
+    assert.equal(response.statusCode, 503);
+    assert(!("codes" in response.json()));
+    await delivery.close();
+    assert.equal(sent.length, 0);
+    const events = await pool`select id from security_events where user_id=${context.userId}
+      and event_type='recovery_codes_regenerate' and outcome='success'`;
+    assert.equal(events.length, 0);
+    const status = await service.status(context, budget());
+    assert(status.status === "complete" && status.setVersion !== first.setVersion);
+  } finally {
+    await delivery.close();
+    await app.close();
+    await fault.close();
   }
 });
 

@@ -4,8 +4,8 @@ Taskimum is an open-source project management application for individuals and sm
 
 ## Current topic
 
-The [administration feature refactor](planning/03-architecture.md#administration-contracts) is
-approved for local implementation and review. M2.1 planning is on hold until the
+[Recovery code repair verification](planning/08-security.md#recovery-code-repair) is approved for
+local implementation and review. M2.1 planning is on hold until the
 [remaining M1 work](planning/12-implementation-plan.md#before-planning-the-application-shell) is
 complete.
 

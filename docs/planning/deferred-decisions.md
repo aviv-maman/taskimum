@@ -50,9 +50,7 @@ verification and approval.
   unresolved restrictions, including those not yet identified.
 - **Database provisioning** — Keep the separate provisioning issue open. Leave existing databases
   untouched and use [disposable test instances](09-testing.md#local-test-runs) for verification.
-- **Recovery code repair verification** — Verify the
-  [repair safeguards](09-testing.md#product-coverage) under concurrent changes, interrupted requests
-  and database failures. Before public deployment, reassess whether a
+- **Recovery code repair policy** — Before public deployment, reassess whether a
   [fresh session](08-security.md#recovery-code-repair) should still permit repair after loss of
   email access or whether a new mailbox challenge is warranted.
 - **Deletion versions and activity** — Before M2 define which operations advance project versions,

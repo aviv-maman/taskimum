@@ -23,7 +23,11 @@ approval before material design changes.
 
 Use [private diagnostics](#playwright-diagnostics-and-reports) and disposable accounts. Run the
 critical recovery and interrupted verification cases in Chromium, Firefox and WebKit. Confirm each
-project actually runs them even where shared inbox tests are excluded.
+project actually runs them even where shared inbox tests are excluded. The four projects can exhaust
+the shared [loopback OTP allowance](08-security.md#otp-rate-limits). Check the full run before
+adding requests. For repair reauthentication, issue the OTP through the disposable fixture with its
+own test IP. Simulate only the send acknowledgement and exercise real verification and session
+rotation.
 
 - Test delayed success, rejection and interruption across the
   [authentication forms](07-ui-ux.md#authentication-forms). Attempt edits, duplicate submissions,
@@ -969,10 +973,16 @@ shared workspaces are introduced.
   the session between confirmation and submission and cross 900 seconds while waiting for locks.
   Verify a fresh session still permits repair after loss of email access.
 - Race two repairs, repair with manual regeneration and repair with ordinary email replacement.
-  Permit at most one repair. Verify a competing repair that finds a restored set returns
-  `409 RECOVERY_CODES_CHANGED` and never overwrites it. Check rollback, uncertain commits, status
-  checks without replay and one-time display. Confirm preserved sessions and `auth_version`,
-  notification to the current address and `recovery_codes_regenerate` with SQL `NULL` metadata.
+  Force both lock orders. Capture the complete set version, then remove a slot other than 1.
+  Regeneration must reject the incomplete set before repair and the old version after repair. Verify
+  the repaired set survives. If email replacement commits first, reject repair under the old
+  session. If repair commits first, a valid email replacement must invalidate its codes.
+- Permit at most one repair. Check the competing HTTP response for `409 RECOVERY_CODES_CHANGED`.
+  Check rollback, uncertain commits, status checks without replay and one-time display. Require new
+  confirmation after reauthentication. For repair and regeneration independently, confirm preserved
+  sessions and `auth_version`, one notification attempt to the current address and one successful
+  `recovery_codes_regenerate` event with SQL `NULL` metadata. Rejected writes must produce neither a
+  notification nor a success event.
 - Lose the acknowledgement of initial issuance and simulate uncertain commits for both writes.
   Verify translated warnings distinguish confirmed generation with interrupted display from
   uncertain issuance and regeneration. Withhold unconfirmed codes, success events and mail.
